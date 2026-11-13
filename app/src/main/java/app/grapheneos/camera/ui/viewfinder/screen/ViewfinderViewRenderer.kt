@@ -19,14 +19,17 @@ import app.grapheneos.camera.ui.activities.MainActivity
 import app.grapheneos.camera.ui.core.theme.cameraColorScheme
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.FlipCameraUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.EndButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.PreviewUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SelfTimerUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThirdOptionUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
+import app.grapheneos.camera.util.formatVideoDuration
 import app.grapheneos.camera.util.setBlurBitmapCompat
 import com.google.android.material.color.MaterialColors
 
@@ -64,9 +67,8 @@ internal class ViewfinderViewRenderer(
         renderQr(state.qr)
         modeStripRenderer.render(state.modeTabs)
         renderCancelButton(state.cancelButtonVisible)
-        renderCaptureButton(state.captureButton)
-        renderFlipCamera(state.flipCamera)
-        renderThirdOption(state.thirdOption)
+        renderShutterRow(state.shutterRow)
+        renderLensFacing(state.lensFacing)
         renderSelfTimer(state.selfTimer)
         renderRecording(state.recording)
         renderKeepScreenOn(state.keepScreenOn)
@@ -86,11 +88,6 @@ internal class ViewfinderViewRenderer(
     }
 
     private fun renderCaptureResult(result: CaptureResultUiModel) {
-        val binding = activity.binding
-        binding.flipCameraIconContent.visibility = visibleOrInvisible(!result.visible)
-        binding.retakeIcon.visibility = visibleOrInvisible(result.visible)
-        binding.confirmButton.visibility = visibleOrInvisible(result.visible)
-
         val isNewResult = result.visible &&
             (!renderedResultVisible || result.image !== renderedResultImage)
         renderedResultVisible = result.visible
@@ -163,21 +160,64 @@ internal class ViewfinderViewRenderer(
         activity.cancelButtonView.visibility = visibleOrInvisible(visible)
     }
 
-    private fun renderCaptureButton(captureButton: CaptureButtonUiModel) {
-        activity.captureButton.render(captureButton)
+    private fun renderShutterRow(shutterRow: ShutterRowUiModel) {
+        renderStartButton(shutterRow.startButton)
+        renderCaptureButton(shutterRow.captureButton)
+        renderEndButton(shutterRow.endButton)
     }
 
-    private fun renderFlipCamera(flipCamera: FlipCameraUiModel) {
-        activity.flipCameraCircle.visibility = visibleOrInvisible(flipCamera.visible)
-        activity.setFlipCameraIcon(
-            icon = flipCamera.icon,
-            description = flipCamera.description,
-        )
+    private fun renderStartButton(button: StartButtonUiModel?) {
+        val isRetake = button == StartButtonUiModel.Retake
 
-        if (renderedLensFacing != null && flipCamera.lensFacing != renderedLensFacing) {
+        activity.flipCameraCircle.visibility = visibleOrInvisible(button != null)
+        activity.binding.flipCameraIconContent.visibility = visibleOrInvisible(!isRetake)
+        activity.binding.retakeIcon.visibility = visibleOrInvisible(isRetake)
+
+        when (button) {
+            null, StartButtonUiModel.Retake -> Unit
+            is StartButtonUiModel.PauseResume -> renderPauseResume(button.isPaused)
+            is StartButtonUiModel.ScanAllCodes -> renderScanAllCodes(button.isOn)
+
+            is StartButtonUiModel.LensSwitch -> activity.setFlipCameraIcon(
+                icon = R.drawable.flip_camera,
+                description = R.string.flip_camera,
+            )
+        }
+    }
+
+    private fun renderPauseResume(isPaused: Boolean) {
+        when {
+            isPaused -> activity.setFlipCameraIcon(
+                icon = R.drawable.play,
+                description = R.string.resume_recording,
+            )
+
+            else -> activity.setFlipCameraIcon(
+                icon = R.drawable.pause,
+                description = R.string.pause_recording,
+            )
+        }
+    }
+
+    private fun renderScanAllCodes(isOn: Boolean) {
+        when {
+            isOn -> activity.setFlipCameraIcon(
+                icon = R.drawable.cancel,
+                description = R.string.stop_scanning_all_formats,
+            )
+
+            else -> activity.setFlipCameraIcon(
+                icon = R.drawable.auto,
+                description = R.string.scan_all_formats,
+            )
+        }
+    }
+
+    private fun renderLensFacing(lensFacing: LensFacing) {
+        if (renderedLensFacing != null && lensFacing != renderedLensFacing) {
             spinFlipCamera()
         }
-        renderedLensFacing = flipCamera.lensFacing
+        renderedLensFacing = lensFacing
     }
 
     private fun spinFlipCamera() {
@@ -195,15 +235,35 @@ internal class ViewfinderViewRenderer(
         activity.flipCameraCircle.startAnimation(spin)
     }
 
-    private fun renderThirdOption(thirdOption: ThirdOptionUiModel) {
-        activity.thirdOption.visibility = visibleOrInvisible(thirdOption.visible)
-        activity.setThirdCircleIcon(
-            icon = thirdOption.icon,
-            description = thirdOption.description,
-        )
+    private fun renderCaptureButton(captureButton: CaptureButtonUiModel) {
+        val isConfirm = captureButton.kind == CaptureButtonKind.Confirm
 
-        renderThumbnailLoader(thirdOption.thumbnailLoaderVisible)
-        renderThumbnail(thirdOption.thumbnail)
+        activity.captureButton.render(captureButton)
+        activity.binding.confirmButton.visibility = visibleOrInvisible(
+            captureButton.visible && isConfirm,
+        )
+    }
+
+    private fun renderEndButton(button: EndButtonUiModel?) {
+        activity.thirdOption.visibility = visibleOrInvisible(button != null)
+
+        when (button) {
+            null, EndButtonUiModel.PlayResult -> Unit
+
+            EndButtonUiModel.Snapshot -> activity.setThirdCircleIcon(
+                icon = R.drawable.camera_shutter,
+                description = R.string.capture,
+            )
+
+            is EndButtonUiModel.Gallery -> activity.setThirdCircleIcon(
+                icon = R.drawable.option_circle,
+                description = R.string.open_gallery,
+            )
+        }
+
+        val gallery = button as? EndButtonUiModel.Gallery
+        renderThumbnailLoader(gallery?.isSaving == true)
+        gallery?.let { renderThumbnail(it.thumbnail) }
     }
 
     private fun renderSelfTimer(selfTimer: SelfTimerUiModel) {
@@ -219,7 +279,7 @@ internal class ViewfinderViewRenderer(
         activity.muteToggle.visibility = visibleOrGone(recording.muteToggleVisible)
         activity.setMuteToggleState(muted = recording.isMuted)
         activity.timerView.visibility = visibleOrGone(recording.timerVisible)
-        activity.timerView.text = recording.timerText
+        activity.timerView.text = formatVideoDuration(recording.duration.inWholeSeconds)
     }
 
     private fun renderKeepScreenOn(keepScreenOn: Boolean) {

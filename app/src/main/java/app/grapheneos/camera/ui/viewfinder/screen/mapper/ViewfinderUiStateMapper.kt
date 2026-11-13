@@ -1,19 +1,19 @@
 package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
-import app.grapheneos.camera.R
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.FlipCameraUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.EndButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ModeTabsUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.PreviewUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SelfTimerUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThirdOptionUiModel
-import app.grapheneos.camera.util.formatVideoDuration
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlinx.collections.immutable.toImmutableSet
@@ -27,11 +27,10 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
     override fun map(state: ViewfinderState): ViewfinderUiState {
         return ViewfinderUiState(
             mode = state.mode,
+            lensFacing = state.session.lensFacing,
             preview = preview(state),
             modeTabs = modeTabs(state),
-            captureButton = captureButton(state),
-            flipCamera = flipCamera(state),
-            thirdOption = thirdOption(state),
+            shutterRow = shutterRow(state),
             cancelButtonVisible = cancelButtonVisible(state),
             selfTimer = selfTimer(state),
             recording = recording(state),
@@ -41,6 +40,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             keepScreenOn = keepScreenOn(state),
             isSelfIlluminating = state.selfIlluminates(),
             isSettingsPanelAvailable = state.isSettingsPanelAvailable(),
+            isTakingPicture = state.capture.isTakingPicture,
             handlesVolumeKeys = state.settings.volumeKeyAction != VolumeKeyAction.VOLUME,
             dialog = state.dialog,
         )
@@ -72,132 +72,91 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             !state.capture.isSelfTimerRunning()
     }
 
+    private fun shutterRow(state: ViewfinderState): ShutterRowUiModel {
+        return ShutterRowUiModel(
+            startButton = startButton(state),
+            captureButton = captureButton(state),
+            endButton = endButton(state),
+        )
+    }
+
+    private fun startButton(state: ViewfinderState): StartButtonUiModel? {
+        return when {
+            state.capture.hasResult() -> StartButtonUiModel.Retake
+            state.capture.isSelfTimerRunning() -> null
+
+            state.isQrMode() -> StartButtonUiModel.ScanAllCodes(
+                isOn = state.settings.scanAllCodes,
+            )
+
+            state.recording.isRecording() -> StartButtonUiModel.PauseResume(
+                isPaused = state.recording.isPaused,
+            )
+
+            else -> StartButtonUiModel.LensSwitch
+        }
+    }
+
     private fun captureButton(state: ViewfinderState): CaptureButtonUiModel {
-        val isTorchOn = state.session.isTorchOn
-        val common = CaptureButtonUiModel(
-            visible = !state.capture.hasResult() && !state.capture.isShutterHeld,
-            enabled = !state.capture.isTakingPicture && !state.capture.isShutterHeld,
-            recording = state.recording.isActive(),
+        val isShutterHeld = state.capture.isShutterHeld
+
+        return CaptureButtonUiModel(
+            kind = captureButtonKind(state),
+            visible = !isShutterHeld,
+            enabled = !state.capture.isTakingPicture && !isShutterHeld,
         )
+    }
+
+    private fun captureButtonKind(state: ViewfinderState): CaptureButtonKind {
+        val selfTimerRemaining = state.capture.selfTimerRemaining
 
         return when {
-            state.isQrMode() -> common.copy(
-                background = android.R.color.transparent,
-                icon = when {
-                    isTorchOn -> R.drawable.torch_on_button
-                    else -> R.drawable.torch_off_button
-                },
-                description = when {
-                    isTorchOn -> R.string.turn_torch_off
-                    else -> R.string.turn_torch_on
-                },
+            state.capture.hasResult() -> CaptureButtonKind.Confirm
+
+            state.isQrMode() -> CaptureButtonKind.Torch(
+                isOn = state.session.isTorchOn,
             )
 
-            else -> common.copy(
-                icon = when {
-                    state.isVideoMode() -> R.drawable.recording
-                    else -> R.drawable.camera_shutter
-                },
-                description = captureButtonDescription(state),
+            state.isVideoMode() -> CaptureButtonKind.Video(
+                isRecording = state.recording.isActive(),
+            )
+
+            selfTimerRemaining != null -> CaptureButtonKind.SelfTimer(
+                remaining = selfTimerRemaining,
+                total = state.settings.selfTimerDuration,
+            )
+
+            else -> CaptureButtonKind.Photo
+        }
+    }
+
+    private fun endButton(state: ViewfinderState): EndButtonUiModel? {
+        val isRecording = state.recording.isRecording()
+
+        return when {
+            state.isQrMode() || state.capture.isSelfTimerRunning() -> null
+            isRecording && state.requiresVideoModeOnly -> null
+            // A capture session must not reach the gallery; a video one only plays back its result.
+            state.isCaptureSession -> playResultButton(state)
+            isRecording -> EndButtonUiModel.Snapshot
+
+            else -> EndButtonUiModel.Gallery(
+                thumbnail = state.gallery.thumbnail,
+                isSaving = state.capture.isSavingPicture,
             )
         }
     }
 
-    private fun captureButtonDescription(state: ViewfinderState): Int {
+    private fun playResultButton(state: ViewfinderState): EndButtonUiModel? {
         return when {
-            state.recording.isRecording() -> R.string.stop_recording
-            state.isVideoMode() -> R.string.start_recording
-            // The cross is drawn over the button, but accessibility must announce cancellation.
-            state.capture.isSelfTimerRunning() -> R.string.cancel_timer
-            else -> R.string.capture
-        }
-    }
-
-    private fun flipCamera(state: ViewfinderState): FlipCameraUiModel {
-        val visible = !state.capture.isSelfTimerRunning()
-        val button = when {
-            state.isQrMode() -> scanAllCodesToggle(state.settings.scanAllCodes)
-
-            state.recording.isRecording() -> recordingPauseToggle(
-                paused = state.recording.isPaused,
-                visible = visible,
-            )
-
-            else -> FlipCameraUiModel(visible = visible)
-        }
-
-        return button.copy(lensFacing = state.session.lensFacing)
-    }
-
-    private fun scanAllCodesToggle(scanAllCodes: Boolean): FlipCameraUiModel {
-        return FlipCameraUiModel(
-            icon = when {
-                scanAllCodes -> R.drawable.cancel
-                else -> R.drawable.auto
-            },
-            description = when {
-                scanAllCodes -> R.string.stop_scanning_all_formats
-                else -> R.string.scan_all_formats
-            },
-        )
-    }
-
-    private fun recordingPauseToggle(
-        paused: Boolean,
-        visible: Boolean,
-    ): FlipCameraUiModel {
-        return FlipCameraUiModel(
-            visible = visible,
-            icon = when {
-                paused -> R.drawable.play
-                else -> R.drawable.pause
-            },
-            description = when {
-                paused -> R.string.resume_recording
-                else -> R.string.pause_recording
-            },
-        )
-    }
-
-    private fun thirdOption(state: ViewfinderState): ThirdOptionUiModel {
-        // While recording, the gallery button turns into a shutter for stills
-        val takesStills = !state.isQrMode() && state.recording.isRecording()
-
-        return ThirdOptionUiModel(
-            visible = !state.isQrMode() &&
-                thirdOptionVisible(state) &&
-                !state.capture.isSelfTimerRunning(),
-            icon = when {
-                takesStills -> R.drawable.camera_shutter
-                else -> R.drawable.option_circle
-            },
-            description = when {
-                takesStills -> R.string.capture
-                else -> R.string.open_gallery
-            },
-            thumbnail = state.gallery.thumbnail,
-            thumbnailLoaderVisible = state.capture.isSavingPicture,
-        )
-    }
-
-    /**
-     * The third circle opens the gallery, which a capture session must not reach; a video capture
-     * session shows it only to play back the recording under review.
-     */
-    private fun thirdOptionVisible(state: ViewfinderState): Boolean {
-        return when {
-            state.isCaptureSession -> {
-                state.requiresVideoModeOnly && state.capture.hasResult()
-            }
-
-            state.requiresVideoModeOnly -> !state.recording.isRecording()
-
-            else -> true
+            state.requiresVideoModeOnly && state.capture.hasResult() -> EndButtonUiModel.PlayResult
+            else -> null
         }
     }
 
     private fun cancelButtonVisible(state: ViewfinderState): Boolean {
-        return !state.isQrMode() &&
+        return state.isCaptureSession &&
+            !state.isQrMode() &&
             !state.capture.isSelfTimerRunning() &&
             !state.recording.isRecording()
     }
@@ -229,7 +188,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             muteToggleVisible = recording.isRecording() && includeAudio,
             micOffIconVisible = !state.isQrMode() && state.isVideoMode() && !includeAudio,
             timerVisible = !state.isQrMode() && recording.isRecording(),
-            timerText = formatVideoDuration(recording.duration.inWholeSeconds),
+            duration = recording.duration,
         )
     }
 
