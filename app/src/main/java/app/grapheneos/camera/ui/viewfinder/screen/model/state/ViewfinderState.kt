@@ -74,6 +74,12 @@ data class ViewfinderState(
         return isCaptureSession && requiresVideoModeOnly && isAwaitingReview
     }
 
+    fun canCancelCaptureSession(): Boolean {
+        return isCaptureSession &&
+            !capture.isSelfTimerRunning() &&
+            !recording.isRecording()
+    }
+
     fun includesLocation(): Boolean {
         return settings.geoTagging && AppPermission.LOCATION !in missingPermissions
     }

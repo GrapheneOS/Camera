@@ -203,6 +203,7 @@ class ViewfinderViewModel @AssistedInject constructor(
             is CaptureAction.SelfTimerStartClicked -> captureDelegate.startSelfTimer()
             is CaptureAction.SelfTimerCancelClicked -> captureDelegate.cancelSelfTimer()
             is CaptureAction.StorageLocationNotFound -> galleryDelegate.onStorageLocationNotFound()
+            is CaptureAction.CancelClicked -> captureDelegate.cancelSession()
             is CaptureAction.RetakeClicked -> retake()
             is CaptureAction.ConfirmClicked -> captureDelegate.confirmResult(outputUri)
             is CaptureAction.PlayResultClicked -> captureDelegate.playResult()

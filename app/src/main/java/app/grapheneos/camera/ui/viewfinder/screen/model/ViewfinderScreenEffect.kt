@@ -42,6 +42,8 @@ sealed interface ViewfinderScreenEffect {
 
     sealed interface CaptureResult : ViewfinderScreenEffect {
 
+        data object Cancelled : CaptureResult
+
         data object PhotoFailed : CaptureResult
 
         data object PhotoStored : CaptureResult

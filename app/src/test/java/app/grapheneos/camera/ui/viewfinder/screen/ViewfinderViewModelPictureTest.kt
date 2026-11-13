@@ -85,6 +85,17 @@ class ViewfinderViewModelPictureTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
+    fun cancelClicked_cancelsTheSession() {
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.onAction(CaptureAction.CancelClicked)
+
+            verify(exactly = 1) { captureDelegate.cancelSession() }
+        }
+    }
+
+    @Test
     fun confirmClicked_writesWhereTheCallerAsked() {
         runTest {
             val viewModel = createViewModel(outputUri = OUTPUT_URI)

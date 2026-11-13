@@ -31,8 +31,10 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as Na
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import app.grapheneos.camera.util.printStackTraceToString
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -256,6 +258,49 @@ class ViewfinderCaptureDelegateTest {
             val effects = collectEffects(stateHolder)
 
             delegate.confirmResult(outputUri = null)
+
+            assertTrue(effects.isEmpty())
+        }
+    }
+
+    @Test
+    fun cancelSession_closesACaptureSession() {
+        runTest {
+            val delegate = createDelegate()
+            val effects = collectEffects(stateHolder)
+            stateHolder.update { it.copy(isCaptureSession = true) }
+
+            delegate.cancelSession()
+
+            assertEquals(listOf(Effect.CaptureResult.Cancelled), effects)
+        }
+    }
+
+    @Test
+    fun cancelSession_outsideACaptureSession_doesNothing() {
+        runTest {
+            val delegate = createDelegate()
+            val effects = collectEffects(stateHolder)
+
+            delegate.cancelSession()
+
+            assertTrue(effects.isEmpty())
+        }
+    }
+
+    @Test
+    fun cancelSession_whileRecording_doesNothing() {
+        runTest {
+            val delegate = createDelegate()
+            val effects = collectEffects(stateHolder)
+            stateHolder.update {
+                it.copy(
+                    isCaptureSession = true,
+                    recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
+                )
+            }
+
+            delegate.cancelSession()
 
             assertTrue(effects.isEmpty())
         }

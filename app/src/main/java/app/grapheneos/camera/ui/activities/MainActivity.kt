@@ -586,6 +586,22 @@ open class MainActivity : AppCompatActivity() {
             return@setOnLongClickListener true
         }
 
+        cancelButtonView.setOnClickListener {
+            viewfinder.onAction(CaptureAction.CancelClicked)
+        }
+
+        binding.retakeIcon.setOnClickListener {
+            viewfinder.onAction(CaptureAction.RetakeClicked)
+        }
+
+        binding.confirmButton.setOnClickListener {
+            viewfinder.onAction(CaptureAction.ConfirmClicked)
+        }
+
+        binding.playPreview.setOnClickListener {
+            viewfinder.onAction(CaptureAction.PlayResultClicked)
+        }
+
         captureButton.setOnClickListener {
             // A mode the strip is still settling into has not reached the camera yet, and this
             // would otherwise capture in the mode being left behind.

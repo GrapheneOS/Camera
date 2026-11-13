@@ -82,6 +82,16 @@ class ViewfinderEffectHandlerTest {
     }
 
     @Test
+    fun cancelledCapture_returnsCancellationAndFinishes() {
+        handler.handle(CaptureResult.Cancelled)
+
+        verifyOrder {
+            activity.setResult(Activity.RESULT_CANCELED)
+            activity.finish()
+        }
+    }
+
+    @Test
     fun failedPhotoCapture_returnsCancellationAndFinishes() {
         handler.handle(CaptureResult.PhotoFailed)
 
