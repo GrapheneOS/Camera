@@ -96,6 +96,37 @@ class ViewfinderGalleryDelegateTest {
     }
 
     @Test
+    fun refreshThumbnail_ofTheItemAlreadyShown_keepsItsBitmap() {
+        runTest {
+            every { capturedItemSession.lastCapturedItem } returns ITEM
+            val delegate = createDelegate(
+                loadedThumbnail = loadingInTurn(THUMBNAIL, createBitmap(1, 1)),
+            )
+
+            delegate.refreshThumbnail()
+            delegate.refreshThumbnail()
+
+            assertSame(THUMBNAIL, thumbnail())
+        }
+    }
+
+    @Test
+    fun refreshThumbnail_ofANewItem_replacesTheBitmap() {
+        runTest {
+            val reloaded = createBitmap(1, 1)
+            every { capturedItemSession.lastCapturedItem } returnsMany listOf(ITEM, NEXT_ITEM)
+            val delegate = createDelegate(
+                loadedThumbnail = loadingInTurn(THUMBNAIL, reloaded),
+            )
+
+            delegate.refreshThumbnail()
+            delegate.refreshThumbnail()
+
+            assertSame(reloaded, thumbnail())
+        }
+    }
+
+    @Test
     fun bind_followsTheStoredLastCapturedItem() {
         runTest {
             createDelegate()
@@ -318,6 +349,12 @@ class ViewfinderGalleryDelegateTest {
         return delegate
     }
 
+    private fun loadingInTurn(vararg thumbnails: Bitmap): suspend () -> Bitmap? {
+        val remaining = ArrayDeque(thumbnails.toList())
+
+        return { remaining.removeFirst() }
+    }
+
     private companion object {
         val THUMBNAIL: Bitmap = createBitmap(1, 1)
         val THUMBNAIL_SIZE = ThumbnailSize(width = 64, height = 64)
@@ -325,6 +362,11 @@ class ViewfinderGalleryDelegateTest {
         val ITEM = CapturedItem(
             type = CapturedItemType.IMAGE,
             dateString = "20260920_120000_000",
+            uri = Uri.EMPTY,
+        )
+        val NEXT_ITEM = CapturedItem(
+            type = CapturedItemType.IMAGE,
+            dateString = "20260920_120001_000",
             uri = Uri.EMPTY,
         )
     }

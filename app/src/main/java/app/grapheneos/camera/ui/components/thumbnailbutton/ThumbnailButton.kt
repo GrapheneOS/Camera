@@ -11,11 +11,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.progress.model.RingProgress
 import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SHAPE
 import app.grapheneos.camera.ui.components.squarebutton.SquareButton
+import app.grapheneos.camera.ui.components.squarebutton.SquareButtonMarkContent
+import app.grapheneos.camera.ui.components.squarebutton.model.SquareButtonMark
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.PREVIEW_COOL_ICON
 import app.grapheneos.camera.ui.core.preview.PREVIEW_SCENE
@@ -37,6 +40,7 @@ internal fun ThumbnailButton(
     onLongClickLabel: String? = null,
     colors: ThumbnailButtonColors = ThumbnailButtonColors.fromTheme(),
     interactionSource: MutableInteractionSource? = null,
+    placeholderIcon: ImageVector? = null,
 ) {
     SquareButton(
         onClick = onClick,
@@ -47,6 +51,12 @@ internal fun ThumbnailButton(
         colors = colors.buttonColors,
         interactionSource = interactionSource,
     ) {
+        if (image == null && placeholderIcon != null) {
+            SquareButtonMarkContent(
+                mark = SquareButtonMark.Icon(icon = placeholderIcon),
+                iconTint = colors.buttonColors.contentColor,
+            )
+        }
         ThumbnailButtonImage(
             image = image,
             buttonShape = SQUARE_BUTTON_SHAPE,

@@ -13,11 +13,9 @@ import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
@@ -57,6 +55,7 @@ import app.grapheneos.camera.ui.camerascreen.HiddenStatusBar
 import app.grapheneos.camera.ui.camerasettings.navigation.CameraSettingsIntents
 import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.components.focusindicator.FOCUS_INDICATOR_SIZE
+import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
 import app.grapheneos.camera.ui.core.gesture.MIN_FLING_DISTANCE
 import app.grapheneos.camera.ui.core.gesture.SETTLE_VELOCITY
 import app.grapheneos.camera.ui.core.theme.CameraTheme
@@ -77,7 +76,6 @@ import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsViewModel
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarViewModel
 import app.grapheneos.camera.ui.videoplayer.navigation.VideoPlayerLauncher
 import app.grapheneos.camera.ui.viewfinder.components.BottomTabLayout
-import app.grapheneos.camera.ui.viewfinder.components.CaptureButton
 import app.grapheneos.camera.ui.viewfinder.components.qr.QROverlay
 import app.grapheneos.camera.ui.viewfinder.components.qr.QRToggle
 import app.grapheneos.camera.ui.viewfinder.components.qr.showMoreQrFormatOptions
@@ -200,9 +198,6 @@ open class MainActivity : AppCompatActivity() {
     @set:VisibleForTesting
     lateinit var tunePlayer: TunePlayer
 
-    val threeButtons: View
-        get() = binding.threeButtons
-
     val previewView: PreviewView
         get() = binding.preview
 
@@ -227,29 +222,11 @@ open class MainActivity : AppCompatActivity() {
     val azToggle: QRToggle
         get() = binding.aztecToggle
 
-    val flipCameraCircle: View
-        get() = binding.flipCameraCircle
-
-    val cancelButtonView: ImageView
-        get() = binding.cancelButton
-
     val tabLayout: BottomTabLayout
         get() = binding.cameraModeTabs
 
-    val captureButton: CaptureButton
-        get() = binding.captureButton
-
     val timerView: TextView
         get() = binding.timer
-
-    val thirdOption: View
-        get() = binding.thirdOption
-
-    val imagePreview: ShapeableImageView
-        get() = binding.imagePreview
-
-    val previewLoader: ProgressBar
-        get() = binding.previewLoading
 
     val qrOverlay: QROverlay
         get() = binding.qrOverlay
@@ -257,17 +234,8 @@ open class MainActivity : AppCompatActivity() {
     val mainOverlay: ImageView
         get() = binding.mainOverlay
 
-    val cbText: TextView
-        get() = binding.captureButtonText
-
-    val cbCross: ImageView
-        get() = binding.captureButtonCross
-
     val muteToggle: ShapeableImageView
         get() = binding.muteToggle
-
-    val micOffIcon: ImageView
-        get() = binding.micOff
 
     internal val previewFrames: PreviewFrameHolder by lazy {
         PreviewFrameHolderImpl(
@@ -452,10 +420,7 @@ open class MainActivity : AppCompatActivity() {
                         meteringPointFactory = previewView.meteringPointFactory,
                     ),
                     previewFrames = previewFrames,
-                    thumbnailSize = ThumbnailSize(
-                        width = imagePreview.layoutParams.width,
-                        height = imagePreview.layoutParams.height,
-                    ),
+                    thumbnailSize = thumbnailSize(),
                 ),
             ),
         )
@@ -508,6 +473,12 @@ open class MainActivity : AppCompatActivity() {
                     insets = overlayInsets,
                     onSheetOpenChange = ::showSettingsPanel,
                     onQuickSettingsNavigate = navigationHandler::handle,
+                    onCaptureButtonClick = {
+                        // A mode the strip is still settling into has not reached the camera yet,
+                        // and this would otherwise capture in the mode being left behind.
+                        tabLayout.settleNow()
+                        viewfinder.onAction(CaptureAction.CaptureButtonClicked)
+                    },
                 )
             }
         }
@@ -545,69 +516,6 @@ open class MainActivity : AppCompatActivity() {
                 else -> LifecycleAction.PreviewStreamingStopped
             }
             viewfinder.onAction(action)
-        }
-
-        var tapDownTimestamp: Long = 0
-        flipCameraCircle.setOnTouchListener { _, event ->
-            when (event?.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    if (tapDownTimestamp == 0L) {
-                        tapDownTimestamp = System.currentTimeMillis()
-                        flipCameraCircle.animate().scaleXBy(0.05f).setDuration(300).start()
-                        flipCameraCircle.animate().scaleYBy(0.05f).setDuration(300).start()
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    val dif = System.currentTimeMillis() - tapDownTimestamp
-                    if (dif < 300) {
-                        flipCameraCircle.performClick()
-                    }
-
-                    tapDownTimestamp = 0
-                    flipCameraCircle.animate().cancel()
-                    flipCameraCircle.animate().scaleX(1f).setDuration(300).start()
-                    flipCameraCircle.animate().scaleY(1f).setDuration(300).start()
-                }
-                else -> {
-                }
-            }
-            true
-        }
-        flipCameraCircle.setOnClickListener {
-            viewfinder.onAction(CameraAction.FlipCameraClicked)
-        }
-
-        binding.thirdCircle.setOnClickListener {
-            viewfinder.onAction(CaptureAction.ThirdCircleClicked)
-        }
-
-        binding.thirdCircle.setOnLongClickListener {
-            viewfinder.onAction(CaptureAction.ThirdCircleLongClicked)
-            return@setOnLongClickListener true
-        }
-
-        cancelButtonView.setOnClickListener {
-            viewfinder.onAction(CaptureAction.CancelClicked)
-        }
-
-        binding.retakeIcon.setOnClickListener {
-            viewfinder.onAction(CaptureAction.RetakeClicked)
-        }
-
-        binding.confirmButton.setOnClickListener {
-            viewfinder.onAction(CaptureAction.ConfirmClicked)
-        }
-
-        binding.playPreview.setOnClickListener {
-            viewfinder.onAction(CaptureAction.PlayResultClicked)
-        }
-
-        captureButton.setOnClickListener {
-            // A mode the strip is still settling into has not reached the camera yet, and this
-            // would otherwise capture in the mode being left behind.
-            tabLayout.settleNow()
-
-            viewfinder.onAction(CaptureAction.CaptureButtonClicked)
         }
 
         setContentView(binding.getRoot())
@@ -748,11 +656,20 @@ open class MainActivity : AppCompatActivity() {
                         bottom = previewBounds.bottom.toDp(),
                     ),
                     previewBottom = (overlay.height - previewBounds.bottom).toDp(),
-                    shutterRow = (overlay.bottom - threeButtons.top).toDp(),
+                    modeStrip = (overlay.bottom - tabLayout.top).toDp(),
                     bottomRow = (overlay.bottom - binding.bottomRow.bottom).toDp(),
                 )
             }
         }
+    }
+
+    private fun thumbnailSize(): ThumbnailSize {
+        val size = with(Density(context = this)) { SQUARE_BUTTON_SIZE.roundToPx() }
+
+        return ThumbnailSize(
+            width = size,
+            height = size,
+        )
     }
 
     private fun showSettingsPanel(visible: Boolean) {
@@ -798,27 +715,6 @@ open class MainActivity : AppCompatActivity() {
         callback: View.OnClickListener?,
     ) {
         showMessage(getString(msg), action, callback)
-    }
-
-    /**
-     * The icon in the left circle stands for whatever [flipCameraCircle] does right now — flip
-     * the camera, pause/resume the recording, or toggle scanning of every barcode format. Swap
-     * its description together with its drawable so that it is never announced as the wrong
-     * button.
-     */
-    fun setFlipCameraIcon(@DrawableRes icon: Int, @StringRes description: Int) {
-        binding.flipCameraIconContent.setImageResource(icon)
-        binding.flipCameraIconContent.contentDescription = getString(description)
-    }
-
-    /**
-     * `thirdCircle` is the view that carries the click listener, so it is the one that has to be
-     * described: it opens the gallery, except while a video is being recorded, when it takes a
-     * still instead.
-     */
-    fun setThirdCircleIcon(@DrawableRes icon: Int, @StringRes description: Int) {
-        binding.thirdCircle.setImageResource(icon)
-        binding.thirdCircle.contentDescription = getString(description)
     }
 
     /**
@@ -869,7 +765,7 @@ open class MainActivity : AppCompatActivity() {
             isPreviewStreaming = state.preview.isStreaming,
             isTransitionFrameVisible = state.preview.lastFrameVisible,
             isCaptureResultVisible = state.captureResult.visible,
-            selfTimerRemaining = state.selfTimer.remaining,
+            selfTimerRemaining = state.selfTimerRemaining,
         )
     }
 

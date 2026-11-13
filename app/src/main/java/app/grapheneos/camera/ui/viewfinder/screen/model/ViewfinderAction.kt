@@ -12,7 +12,7 @@ sealed interface ViewfinderAction {
 
     sealed interface CameraAction : ViewfinderAction {
 
-        data object FlipCameraClicked : CameraAction
+        data object LensSwitchClicked : CameraAction
 
         data class ModeSelected(
             val mode: CameraMode,
@@ -55,9 +55,9 @@ sealed interface ViewfinderAction {
 
         data object CaptureKeyPressed : CaptureAction
 
-        data object ThirdCircleClicked : CaptureAction
+        data object GalleryClicked : CaptureAction
 
-        data object ThirdCircleLongClicked : CaptureAction
+        data object GalleryLongClicked : CaptureAction
 
         data object SelfTimerStartClicked : CaptureAction
 
@@ -146,6 +146,10 @@ sealed interface ViewfinderAction {
     sealed interface SettingsAction : ViewfinderAction {
 
         data object QuickSettingsButtonClicked : SettingsAction
+
+        data class ScanAllCodesToggled(
+            val enabled: Boolean,
+        ) : SettingsAction
 
         data class StatusBarClicked(
             val setting: QuickSetting,

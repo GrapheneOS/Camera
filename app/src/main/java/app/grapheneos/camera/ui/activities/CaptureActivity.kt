@@ -20,10 +20,5 @@ open class CaptureActivity : MainActivity() {
         (previewView.layoutParams as MarginLayoutParams).let {
             it.setMargins(it.leftMargin, it.topMargin, it.rightMargin, 0)
         }
-
-        // Bring the three buttons a bit down in the UI
-        (threeButtons.layoutParams as MarginLayoutParams).let {
-            it.setMargins(it.leftMargin, it.topMargin, it.rightMargin, 0)
-        }
     }
 }

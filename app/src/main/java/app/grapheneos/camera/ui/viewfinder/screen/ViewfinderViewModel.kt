@@ -187,7 +187,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (action) {
             is CameraAction.ModeSelected -> switchMode(action.mode)
             is CameraAction.ModeStrip -> onModeStripAction(action)
-            is CameraAction.FlipCameraClicked -> onFlipCameraClicked()
+            is CameraAction.LensSwitchClicked -> onLensSwitchClicked()
             is CameraAction.Preview -> onPreviewAction(action)
             is CameraAction.DisplayRotationChanged -> onDisplayRotationChanged(action.rotation)
         }
@@ -198,8 +198,8 @@ class ViewfinderViewModel @AssistedInject constructor(
             is CaptureAction.ShutterClicked -> takePicture()
             is CaptureAction.CaptureButtonClicked -> onCaptureButtonClicked()
             is CaptureAction.CaptureKeyPressed -> onCaptureKeyPressed()
-            is CaptureAction.ThirdCircleClicked -> onThirdCircleClicked()
-            is CaptureAction.ThirdCircleLongClicked -> onThirdCircleLongClicked()
+            is CaptureAction.GalleryClicked -> onGalleryClicked()
+            is CaptureAction.GalleryLongClicked -> onGalleryLongClicked()
             is CaptureAction.SelfTimerStartClicked -> captureDelegate.startSelfTimer()
             is CaptureAction.SelfTimerCancelClicked -> captureDelegate.cancelSelfTimer()
             is CaptureAction.StorageLocationNotFound -> galleryDelegate.onStorageLocationNotFound()
@@ -254,6 +254,11 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (action) {
             is SettingsAction.StatusBarClicked -> settingsDelegate.openSettingsPanel(action.setting)
             is SettingsAction.QuickSettingsButtonClicked -> settingsDelegate.openSettingsPanel()
+
+            is SettingsAction.ScanAllCodesToggled -> {
+                settingsDelegate.setScanAllCodes(action.enabled)
+            }
+
             is SettingsAction.SettingsPanelVisibilityChanged -> {
                 settingsDelegate.onSettingsPanelVisibilityChanged(action.visible)
             }
@@ -404,16 +409,11 @@ class ViewfinderViewModel @AssistedInject constructor(
         }
     }
 
-    private fun onFlipCameraClicked() {
-        when {
-            state.isQrMode() -> settingsDelegate.toggleScanAllCodes()
-            state.recording.isActive() -> recordingDelegate.setPaused(!state.recording.isPaused)
+    private fun onLensSwitchClicked() {
+        val canSwitchLens = !state.isQrMode() && !state.recording.isActive()
 
-            else -> {
-                if (cameraDelegate.switchLens(state.mode.extensionMode)) {
-                    startCamera(forced = true)
-                }
-            }
+        if (canSwitchLens && cameraDelegate.switchLens(state.mode.extensionMode)) {
+            startCamera(forced = true)
         }
     }
 
@@ -443,20 +443,20 @@ class ViewfinderViewModel @AssistedInject constructor(
         onCaptureButtonClicked()
     }
 
-    private fun onThirdCircleClicked() {
-        when {
-            state.recording.isActive() -> takePicture()
-            state.isCaptureSession -> Unit
-            else -> galleryDelegate.openGallery()
+    private fun onGalleryClicked() {
+        if (isGalleryReachable()) {
+            galleryDelegate.openGallery()
         }
     }
 
-    private fun onThirdCircleLongClicked() {
-        when {
-            state.recording.isActive() -> takePicture()
-            state.isCaptureSession -> Unit
-            else -> galleryDelegate.shareLastCapturedItem()
+    private fun onGalleryLongClicked() {
+        if (isGalleryReachable()) {
+            galleryDelegate.shareLastCapturedItem()
         }
+    }
+
+    private fun isGalleryReachable(): Boolean {
+        return !state.isCaptureSession && !state.recording.isActive()
     }
 
     private fun toggleRecording(state: ViewfinderState) {

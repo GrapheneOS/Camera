@@ -238,10 +238,10 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
     }
 
     override fun toggleTorch() {
-        torch.enable(!torch.isOn)
+        torch.enable(!torch.isEnabled)
 
         stateHolder.update {
-            it.copy(session = it.session.copy(isTorchOn = torch.isOn))
+            it.copy(session = it.session.copy(isTorchEnabled = torch.isEnabled))
         }
     }
 
@@ -311,7 +311,7 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
                 session = it.session.copy(
                     lensFacing = session.lensFacing,
                     canTakePicture = session.imageCapture != null,
-                    isTorchOn = false,
+                    isTorchEnabled = false,
                     sensorOrientationDegrees = session.sensorOrientationDegrees,
                 ),
             )

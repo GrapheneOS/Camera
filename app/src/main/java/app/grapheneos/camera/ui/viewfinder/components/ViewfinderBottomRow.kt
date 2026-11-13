@@ -26,6 +26,7 @@ internal fun ViewfinderBottomRow(
     isVideoMode: Boolean,
     onQuickSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val cameraColors = MaterialTheme.cameraColors
     val description = when {
@@ -41,6 +42,7 @@ internal fun ViewfinderBottomRow(
         OverlayIconButton(
             onClick = onQuickSettingsClick,
             icon = Icons.Outlined.Tune,
+            enabled = enabled,
             modifier = Modifier.semantics { contentDescription = description },
             colors = OverlayIconButtonColors(
                 containerColor = cameraColors.controlContainer,
