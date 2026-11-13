@@ -65,6 +65,8 @@ sealed interface ViewfinderAction {
 
         data object StorageLocationNotFound : CaptureAction
 
+        data object CancelClicked : CaptureAction
+
         data object RetakeClicked : CaptureAction
 
         data object ConfirmClicked : CaptureAction

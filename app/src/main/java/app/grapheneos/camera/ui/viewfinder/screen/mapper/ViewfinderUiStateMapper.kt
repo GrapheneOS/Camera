@@ -31,7 +31,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             preview = preview(state),
             modeTabs = modeTabs(state),
             shutterRow = shutterRow(state),
-            cancelButtonVisible = cancelButtonVisible(state),
+            cancelButtonVisible = state.canCancelCaptureSession(),
             selfTimer = selfTimer(state),
             recording = recording(state),
             qr = qr(state),
@@ -152,13 +152,6 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             state.requiresVideoModeOnly && state.capture.hasResult() -> EndButtonUiModel.PlayResult
             else -> null
         }
-    }
-
-    private fun cancelButtonVisible(state: ViewfinderState): Boolean {
-        return state.isCaptureSession &&
-            !state.isQrMode() &&
-            !state.capture.isSelfTimerRunning() &&
-            !state.recording.isRecording()
     }
 
     private fun selfTimer(state: ViewfinderState): SelfTimerUiModel {

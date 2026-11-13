@@ -236,16 +236,19 @@ internal class ViewfinderViewRenderer(
     }
 
     private fun renderCaptureButton(captureButton: CaptureButtonUiModel) {
-        val isConfirm = captureButton.kind == CaptureButtonKind.Confirm
-
         activity.captureButton.render(captureButton)
         activity.binding.confirmButton.visibility = visibleOrInvisible(
-            captureButton.visible && isConfirm,
+            captureButton.visible && captureButton.kind == CaptureButtonKind.Confirm,
         )
     }
 
     private fun renderEndButton(button: EndButtonUiModel?) {
+        val isPlayResult = button == EndButtonUiModel.PlayResult
+
         activity.thirdOption.visibility = visibleOrInvisible(button != null)
+        activity.binding.whiteOptionCircle.visibility = visibleOrGone(!isPlayResult)
+        activity.imagePreview.visibility = visibleOrGone(!isPlayResult)
+        activity.binding.playPreview.visibility = visibleOrInvisible(isPlayResult)
 
         when (button) {
             null, EndButtonUiModel.PlayResult -> Unit

@@ -31,6 +31,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect a
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import app.grapheneos.camera.util.printStackTraceToString
 import java.io.IOException
 import javax.inject.Inject
@@ -70,6 +71,7 @@ interface ViewfinderCaptureDelegate {
 
     fun showResult(result: ViewfinderCaptureResult)
     fun confirmResult(outputUri: Uri?)
+    fun cancelSession()
     fun playResult()
     fun discardResult()
 
@@ -93,6 +95,9 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     private lateinit var scope: CoroutineScope
 
     private lateinit var stateHolder: ViewfinderStateHolder
+
+    private val state: ViewfinderState
+        get() = stateHolder.state.value
 
     private var host: ViewfinderHost? = null
     private var isScreenStarted = false
@@ -144,7 +149,6 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
 
     override fun takePicture() {
         val thumbnailSize = host?.thumbnailSize ?: return
-        val state = stateHolder.state.value
         val pending = PendingCapture()
 
         pendingCapture = pending
@@ -201,7 +205,7 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     }
 
     override fun confirmResult(outputUri: Uri?) {
-        when (val result = stateHolder.state.value.capture.result) {
+        when (val result = state.capture.result) {
             null -> Unit
 
             is ViewfinderCaptureResult.Photo -> {
@@ -214,8 +218,14 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
         }
     }
 
+    override fun cancelSession() {
+        if (!state.canCancelCaptureSession()) return
+
+        postEffect(Effect.CaptureResult.Cancelled)
+    }
+
     override fun playResult() {
-        val video = stateHolder.state.value.capture.result as? ViewfinderCaptureResult.Video
+        val video = state.capture.result as? ViewfinderCaptureResult.Video
 
         video?.let { stateHolder.postNavEvent(NavEvent.OpenVideo(uri = it.uri)) }
     }
@@ -225,23 +235,21 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     }
 
     override fun startSelfTimer() {
-        if (stateHolder.state.value.capture.isShutterHeld) return
+        if (state.capture.isShutterHeld) return
 
         cancelSelfTimer()
 
-        val settings = stateHolder.state.value.settings
+        val settings = state.settings
         setSelfTimerRemaining(settings.selfTimerDuration)
 
         selfTimer = scope.launch {
-            val timer = this
-
             selfTimerCountdown(settings.selfTimerDuration).collect { secondsLeft ->
                 setSelfTimerRemaining(secondsLeft.seconds)
                 playCameraSound(tickSound(secondsLeft))
 
                 val flashes = timerLightFlashes(secondsLeft)
                 if (settings.timerLight && flashes > 0) {
-                    timer.launch { blinkTimerLight(flashes) }
+                    this@launch.launch { blinkTimerLight(flashes) }
                 }
             }
 
@@ -361,7 +369,7 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
             playCameraSound(CameraSound.SHUTTER)
         }
 
-        postEffect(Effect.FlashPreview(stateHolder.state.value.selfIlluminates()))
+        postEffect(Effect.FlashPreview(state.selfIlluminates()))
     }
 
     private fun onPictureThumbnailReady(thumbnail: Bitmap?) {

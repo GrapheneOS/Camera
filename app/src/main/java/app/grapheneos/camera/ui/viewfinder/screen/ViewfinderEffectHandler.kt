@@ -72,6 +72,7 @@ internal class ViewfinderEffectHandlerImpl(
 
     private fun handleCaptureResult(effect: Effect.CaptureResult) {
         when (effect) {
+            is Effect.CaptureResult.Cancelled -> cancelCapture()
             is Effect.CaptureResult.PhotoFailed -> abandonCapture()
             is Effect.CaptureResult.PhotoStored -> finishCapture(stored = true)
             is Effect.CaptureResult.PhotoStoreFailed -> finishCapture(stored = false)
@@ -211,10 +212,14 @@ internal class ViewfinderEffectHandlerImpl(
         activity.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
     }
 
-    private fun abandonCapture() {
-        activity.showMessage(R.string.unable_to_capture_image)
+    private fun cancelCapture() {
         activity.setResult(AppCompatActivity.RESULT_CANCELED)
         activity.finish()
+    }
+
+    private fun abandonCapture() {
+        activity.showMessage(R.string.unable_to_capture_image)
+        cancelCapture()
     }
 
     private fun finishCapture(stored: Boolean) {

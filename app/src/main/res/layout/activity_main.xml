@@ -318,8 +318,8 @@
                 android:id="@+id/cancel_button"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:src="@drawable/cancel"
                 android:background="?actionBarItemBackground"
-                android:importantForAccessibility="no"
                 android:contentDescription="@string/cancel"/>
 
         </FrameLayout>
