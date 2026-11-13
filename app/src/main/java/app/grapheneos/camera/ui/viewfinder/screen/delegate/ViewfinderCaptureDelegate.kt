@@ -259,11 +259,6 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     }
 
     override fun cancelSelfTimer() {
-        // Cancelling puts back the controls the countdown hid. Doing that when no countdown is up
-        // would resurrect the ones the current mode hid for its own reasons: QR mode hides
-        // thirdOption and cancelButtonView, and the badge stays hidden with no timer set.
-        if (selfTimer?.isActive != true) return
-
         selfTimer?.cancel()
         setSelfTimerRemaining(null)
     }

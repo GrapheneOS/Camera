@@ -31,7 +31,7 @@ interface ViewfinderSettingsDelegate {
     /** Emits after each write of a setting the camera binds with, once the state holds it. */
     fun rebindRequests(): Flow<Unit>
 
-    fun toggleScanAllCodes()
+    fun setScanAllCodes(enabled: Boolean)
     fun setIncludeAudio(enabled: Boolean)
     fun selectModeSlot(slot: ModeSlot)
 
@@ -106,8 +106,8 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
         ).map { reload() }
     }
 
-    override fun toggleScanAllCodes() {
-        update { it.copy(scanAllCodes = !it.scanAllCodes) }
+    override fun setScanAllCodes(enabled: Boolean) {
+        update { it.copy(scanAllCodes = enabled) }
     }
 
     override fun setIncludeAudio(enabled: Boolean) {

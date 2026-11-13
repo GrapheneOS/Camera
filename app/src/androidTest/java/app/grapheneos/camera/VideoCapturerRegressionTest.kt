@@ -3,16 +3,11 @@ package app.grapheneos.camera
 import android.Manifest
 import android.content.ContentValues
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
-import android.util.StateSet
-import android.view.View
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,11 +23,11 @@ import app.grapheneos.camera.ui.activities.VideoOnlyActivity
 import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.just
 import io.mockk.mockk
-import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -60,6 +55,9 @@ class VideoCapturerRegressionTest {
     /** Recording only starts once the preview window is visible and producing frames. */
     @get:Rule
     val screenAwake = ScreenAwakeRule()
+
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
 
     /** Reports the sound played twice, like a MediaPlayer error followed by normal completion. */
     private fun doubleFiringTunePlayer(activity: MainActivity): TunePlayer {
@@ -217,53 +215,30 @@ class VideoCapturerRegressionTest {
     }
 
     /**
-     * Regression test for the production crash: skinned devices wrap the capture button shape
-     * in a selector or layer-list, and the corner-radius animation cast the wrapper straight
-     * to GradientDrawable (ClassCastException in onRecordingStart/afterRecordingStops).
+     * The capture button changes shape with the recording. The View it replaced crashed doing that
+     * on skinned devices, which wrap its drawable in selectors and layer-lists.
      */
     @Test
-    fun recordingUiAnimations_unwrapWrappedCaptureButtonDrawable() {
+    fun captureButton_startsAndStopsTheRecording() {
         recordingTest { scenario ->
-            val shape = GradientDrawable()
-            var dp8 = 0f
-            var dp16 = 0f
+            var includesAudio = true
             scenario.onActivity { activity ->
-                dp8 = 8 * activity.resources.displayMetrics.density
-                dp16 = 16 * activity.resources.displayMetrics.density
-                val selector = StateListDrawable().apply { addState(StateSet.WILD_CARD, shape) }
-                activity.captureButton.setImageDrawable(LayerDrawable(arrayOf(selector)))
                 activity.tunePlayer = immediateTunePlayer()
-                activity.viewfinder.onAction(RecordingAction.RecordingRequested)
+                val kind = activity.viewfinder.uiState.value.shutterRow.captureButton.kind
+                includesAudio = (kind as CaptureButtonKind.Video).includesAudio
+            }
+            val startDescription = when {
+                includesAudio -> R.string.start_recording
+                else -> R.string.rec_without_audio
             }
 
-            // The animation reaching the nested shape proves the unwrapping worked.
-            waitUntil(scenario, "corner radius animated to the recording shape") {
-                abs(shape.cornerRadius - dp8) < 0.5f
-            }
+            composeRule.onNodeWithContentDescription(startDescription).performClick()
+            waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
 
-            scenario.onActivity { stopRecording(it) }
+            composeRule.onNodeWithContentDescription(R.string.stop_recording).performClick()
             waitUntil(scenario, "recording is finalized") { !isRecording(it) }
-            waitUntil(scenario, "corner radius animated back") {
-                abs(shape.cornerRadius - dp16) < 0.5f
-            }
-        }
-    }
 
-    /** A drawable with no shape inside must skip the animation, not crash the recording. */
-    @Test
-    fun recordingUi_toleratesUnknownCaptureButtonDrawable() {
-        recordingTest { scenario ->
-            scenario.onActivity { activity ->
-                activity.captureButton.setImageDrawable(ColorDrawable(Color.RED))
-                activity.tunePlayer = immediateTunePlayer()
-                activity.viewfinder.onAction(RecordingAction.RecordingRequested)
-            }
-            waitUntil(scenario, "recording UI is shown") {
-                it.timerView.visibility == View.VISIBLE
-            }
-
-            scenario.onActivity { stopRecording(it) }
-            waitUntil(scenario, "recording is finalized") { !isRecording(it) }
+            composeRule.onNodeWithContentDescription(startDescription).assertExists()
         }
     }
 
@@ -379,7 +354,8 @@ class VideoCapturerRegressionTest {
             scenario.moveToState(Lifecycle.State.RESUMED)
 
             waitUntil(scenario, "the preview the finalize deferred arrives") {
-                it.binding.confirmButton.visibility == View.VISIBLE
+                it.viewfinder.uiState.value.shutterRow.captureButton.kind ==
+                    CaptureButtonKind.Confirm
             }
         }
     }

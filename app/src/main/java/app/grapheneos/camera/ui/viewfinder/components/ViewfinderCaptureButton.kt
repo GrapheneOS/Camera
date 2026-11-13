@@ -1,0 +1,73 @@
+package app.grapheneos.camera.ui.viewfinder.components
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
+import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
+import kotlin.time.Duration.Companion.seconds
+
+@Composable
+internal fun ViewfinderCaptureButton(
+    captureButton: CaptureButtonUiModel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val appearance = ShutterAppearance.of(captureButton.kind)
+    val description = stringResource(appearance.description)
+    val selfTimerProgress = rememberSelfTimerProgress(
+        selfTimer = captureButton.kind as? CaptureButtonKind.SelfTimer,
+    )
+
+    CaptureButton(
+        onClick = onClick,
+        core = appearance.core,
+        modifier = modifier.semantics { contentDescription = description },
+        tone = appearance.tone,
+        enabled = captureButton.enabled,
+        progress = selfTimerProgress,
+        trigger = appearance.trigger,
+        icon = appearance.icon,
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun ViewfinderCaptureButtonPreview() {
+    CameraPreviewTheme {
+        Row {
+            ViewfinderCaptureButton(
+                captureButton = CaptureButtonUiModel(kind = CaptureButtonKind.Photo),
+                onClick = {},
+            )
+            ViewfinderCaptureButton(
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.Video(
+                        isRecording = false,
+                        includesAudio = false,
+                    ),
+                ),
+                onClick = {},
+            )
+            ViewfinderCaptureButton(
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.SelfTimer(
+                        remaining = 3.seconds,
+                        total = 10.seconds,
+                    ),
+                ),
+                onClick = {},
+            )
+            ViewfinderCaptureButton(
+                captureButton = CaptureButtonUiModel(kind = CaptureButtonKind.Confirm),
+                onClick = {},
+            )
+        }
+    }
+}

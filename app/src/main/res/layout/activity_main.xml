@@ -72,8 +72,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:weightSum="3"
-            android:layout_above="@id/three_buttons"
-            android:layout_marginBottom="8dp">
+            android:layout_above="@id/camera_mode_tabs"
+            android:layout_marginBottom="110dp">
 
             <FrameLayout
                 android:layout_width="0dp"
@@ -112,175 +112,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <LinearLayout
-            android:id="@+id/three_buttons"
-            android:layout_height="wrap_content"
-            android:layout_width="match_parent"
-            android:orientation="horizontal"
-            android:weightSum="3"
-            android:layout_above="@id/camera_mode_tabs"
-            android:layout_marginBottom="18dp"
-            android:baselineAligned="false">
-
-            <FrameLayout
-                android:id="@+id/flip_camera_circle"
-                android:layout_weight="1"
-                android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:layout_gravity="center">
-
-                <ImageView
-                    android:id="@+id/flip_camera_icon"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:src="@drawable/circle"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"/>
-
-                <ImageView
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:src="@drawable/option_circle"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"/>
-
-                <ImageView
-                    android:id="@+id/flip_camera_icon_content"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:src="@drawable/flip_camera"
-                    android:layout_gravity="center"
-                    android:contentDescription="@string/flip_camera"/>
-
-                <ImageView
-                    android:id="@+id/retake_icon"
-                    android:visibility="invisible"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/retake"
-                    android:layout_gravity="center"
-                    android:contentDescription="@string/retake"/>
-
-            </FrameLayout>
-
-            <FrameLayout
-                android:layout_weight="1"
-                android:layout_width="match_parent"
-                android:layout_height="84dp"
-                android:layout_gravity="center">
-
-                <app.grapheneos.camera.ui.viewfinder.components.CaptureButton
-                    android:id="@+id/capture_button"
-                    android:layout_width="84dp"
-                    android:layout_height="84dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/camera_shutter"
-                    android:background="@drawable/cbutton_bg"
-                    android:contentDescription="@string/capture"/>
-
-                <ImageButton
-                    android:id="@+id/confirm_button"
-                    android:visibility="invisible"
-                    android:layout_width="84dp"
-                    android:layout_height="84dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/done"
-                    android:background="@drawable/cbutton_bg"
-                    android:contentDescription="@string/confirm"/>
-
-                <!-- Sp usage was ignore because -->
-                <TextView
-                    android:id="@+id/capture_button_text"
-                    android:layout_height="wrap_content"
-                    android:layout_width="wrap_content"
-                    android:layout_gravity="center"
-                    android:textSize="28dp"
-                    android:textStyle="bold"
-                    android:textColor="#333"
-                    tools:ignore="SpUsage"/>
-
-                <!-- Decoration drawn over the capture button, which announces the cancel itself -->
-                <ImageView
-                    android:id="@+id/capture_button_cross"
-                    android:layout_height="36dp"
-                    android:layout_width="36dp"
-                    android:src="@drawable/cancel"
-                    android:layout_gravity="center"
-                    android:visibility="invisible"
-                    android:importantForAccessibility="no"/>
-
-                <ImageView
-                    android:id="@+id/mic_off"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:src="@drawable/mic_off"
-                    android:alpha="0.8"
-                    android:visibility="gone"
-                    android:contentDescription="@string/rec_without_audio"/>
-
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/third_option"
-                android:layout_weight="1"
-                android:layout_width="match_parent"
-                android:layout_height="96dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no">
-
-                <ImageView
-                    android:id="@+id/white_option_circle"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:src="@drawable/white_option_circle"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"/>
-
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:id="@+id/image_preview"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:src="@drawable/circle"
-                    android:layout_gravity="center"
-                    android:scaleType="centerCrop"
-                    app:shapeAppearance="@style/ShapeAppearance.Image.PILL"
-                    android:importantForAccessibility="no"/>
-
-                <ImageView
-                    android:id="@+id/third_circle"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:src="@drawable/option_circle"
-                    android:layout_gravity="center"
-                    android:contentDescription="@string/open_gallery"/>
-
-                <ProgressBar
-                    android:indeterminateDrawable="@drawable/progress_bar_style"
-                    android:id="@+id/preview_loading"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
-                    android:layout_gravity="center"
-                    android:visibility="gone"
-                    android:indeterminate="true"/>
-
-                <ImageView
-                    android:id="@+id/play_preview"
-                    android:visibility="invisible"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:src="@drawable/play"
-                    android:layout_gravity="center"
-                    android:contentDescription="@string/play_preview"/>
-
-            </FrameLayout>
-
-        </LinearLayout>
-
         <View
             android:id="@+id/bottom_row"
             android:layout_width="match_parent"
@@ -306,34 +137,15 @@
             android:background="@android:color/transparent"
             android:layout_marginBottom="24dp" />
 
-        <FrameLayout
-            android:layout_height="26dp"
-            android:layout_width="26dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_alignParentTop="true"
-            android:layout_alignParentEnd="true">
-
-            <ImageView
-                android:id="@+id/cancel_button"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:src="@drawable/cancel"
-                android:background="?actionBarItemBackground"
-                android:contentDescription="@string/cancel"/>
-
-        </FrameLayout>
-
         <TextView
             android:id="@+id/timer"
             android:layout_marginEnd="12dp"
-            android:layout_marginTop="12dp"
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
             android:background="@drawable/timer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_below="@id/three_buttons"
+            android:layout_alignTop="@id/camera_mode_tabs"
             android:layout_centerHorizontal="true"
             android:visibility="gone"
             android:textColor="@android:color/white"

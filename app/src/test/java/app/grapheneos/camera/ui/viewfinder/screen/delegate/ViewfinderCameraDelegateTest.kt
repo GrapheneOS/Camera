@@ -248,13 +248,13 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun bindCamera_leavesTheTorchOff() {
-        every { torch.isOn } returns true
+        every { torch.isEnabled } returns true
 
         val delegate = createAttachedDelegate()
         delegate.toggleTorch()
         delegate.bindCamera(mockk(relaxed = true))
 
-        assertFalse(stateHolder.state.value.session.isTorchOn)
+        assertFalse(stateHolder.state.value.session.isTorchEnabled)
     }
 
     @Test
@@ -283,14 +283,14 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun toggleTorch_recordsWhatTheTorchReportsAfterwards() {
-        var torchOn = false
-        every { torch.isOn } answers { torchOn }
-        every { torch.enable(any()) } answers { torchOn = firstArg() }
+        var torchEnabled = false
+        every { torch.isEnabled } answers { torchEnabled }
+        every { torch.enable(any()) } answers { torchEnabled = firstArg() }
 
         val delegate = createAttachedDelegate()
         delegate.toggleTorch()
 
-        assertTrue(stateHolder.state.value.session.isTorchOn)
+        assertTrue(stateHolder.state.value.session.isTorchEnabled)
     }
 
     @Test

@@ -12,6 +12,7 @@ sealed interface CaptureButtonKind {
 
     data class Video(
         val isRecording: Boolean,
+        val includesAudio: Boolean,
     ) : CaptureButtonKind
 
     data class SelfTimer(
@@ -20,6 +21,6 @@ sealed interface CaptureButtonKind {
     ) : CaptureButtonKind
 
     data class Torch(
-        val isOn: Boolean,
+        val isEnabled: Boolean,
     ) : CaptureButtonKind
 }

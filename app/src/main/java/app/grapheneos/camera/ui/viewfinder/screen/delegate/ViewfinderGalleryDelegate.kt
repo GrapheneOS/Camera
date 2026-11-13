@@ -15,6 +15,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderDialog
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderGalleryState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -61,6 +62,9 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
 
     private lateinit var stateHolder: ViewfinderStateHolder
 
+    private val state: ViewfinderState
+        get() = stateHolder.state.value
+
     private val prepared = CompletableDeferred<Unit>()
 
     private var host: ViewfinderHost? = null
@@ -105,8 +109,13 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
                 )
             }
 
-            updateGallery { gallery ->
-                gallery.copy(thumbnail = thumbnail)
+            // Keep bitmap identity stable so resuming does not replay the new-shot animation.
+            val isAlreadyShown = thumbnail != null && item == state.gallery.thumbnailItem
+            if (!isAlreadyShown) {
+                setThumbnail(
+                    thumbnail = thumbnail,
+                    item = item,
+                )
             }
         }
     }
@@ -114,9 +123,10 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
     override fun showThumbnail(thumbnail: Bitmap?) {
         thumbnailLoad?.cancel()
 
-        updateGallery { gallery ->
-            gallery.copy(thumbnail = thumbnail)
-        }
+        setThumbnail(
+            thumbnail = thumbnail,
+            item = capturedItemSession.lastCapturedItem,
+        )
     }
 
     override fun recordCapturedItem(item: CapturedItem) {
@@ -130,7 +140,7 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
     }
 
     override fun openGallery() {
-        val gallery = stateHolder.state.value.gallery
+        val gallery = state.gallery
         // A loaded thumbnail is what proves the last captured item is still accessible.
         val lastCapturedItem = capturedItemSession.lastCapturedItem
             .takeIf { gallery.thumbnail != null }
@@ -177,6 +187,18 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
         applicationScope.launch(mainDispatcher) {
             revertToMediaStoreLocation()
             stateHolder.update { it.copy(dialog = ViewfinderDialog.StorageLocationNotFound) }
+        }
+    }
+
+    private fun setThumbnail(
+        thumbnail: Bitmap?,
+        item: CapturedItem?,
+    ) {
+        updateGallery { gallery ->
+            gallery.copy(
+                thumbnail = thumbnail,
+                thumbnailItem = item.takeIf { thumbnail != null },
+            )
         }
     }
 

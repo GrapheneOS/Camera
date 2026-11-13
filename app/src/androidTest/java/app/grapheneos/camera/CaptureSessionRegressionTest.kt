@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.provider.MediaStore
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -25,19 +27,19 @@ class CaptureSessionRegressionTest {
     @get:Rule
     val screenAwake = ScreenAwakeRule()
 
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
     @Test
     fun cancelButton_closesTheSessionWithoutAResult() {
-        val intent = Intent(
-            InstrumentationRegistry.getInstrumentation().targetContext,
-            CaptureActivity::class.java,
-        ).setAction(MediaStore.ACTION_IMAGE_CAPTURE)
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val intent = Intent(targetContext, CaptureActivity::class.java)
+            .setAction(MediaStore.ACTION_IMAGE_CAPTURE)
 
         ActivityScenario.launchActivityForResult<CaptureActivity>(intent).use { scenario ->
             waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
 
-            scenario.onActivity { activity ->
-                activity.cancelButtonView.performClick()
-            }
+            composeRule.onNodeWithContentDescription(R.string.cancel).performClick()
 
             assertEquals(Activity.RESULT_CANCELED, scenario.result.resultCode)
         }

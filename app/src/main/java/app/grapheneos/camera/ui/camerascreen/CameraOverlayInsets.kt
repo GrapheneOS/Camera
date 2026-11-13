@@ -15,6 +15,6 @@ internal data class CameraOverlayInsets(
         bottom = 0.dp,
     ),
     val previewBottom: Dp = 0.dp,
-    val shutterRow: Dp = 0.dp,
+    val modeStrip: Dp = 0.dp,
     val bottomRow: Dp = 0.dp,
 )

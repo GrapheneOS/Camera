@@ -8,8 +8,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ModeTabsUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.PreviewUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SelfTimerUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
+import kotlin.time.Duration
 
 @Immutable
 data class ViewfinderUiState(
@@ -18,7 +18,7 @@ data class ViewfinderUiState(
     val preview: PreviewUiModel = PreviewUiModel(),
     val modeTabs: ModeTabsUiModel = ModeTabsUiModel(),
     val shutterRow: ShutterRowUiModel = ShutterRowUiModel(),
-    val selfTimer: SelfTimerUiModel = SelfTimerUiModel(),
+    val selfTimerRemaining: Duration? = null,
     val recording: RecordingUiModel = RecordingUiModel(),
     val qr: QrUiModel = QrUiModel(),
     val captureResult: CaptureResultUiModel = CaptureResultUiModel(),

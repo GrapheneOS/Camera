@@ -2,6 +2,8 @@ package app.grapheneos.camera
 
 import android.Manifest
 import android.view.View
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,10 +11,10 @@ import androidx.test.rule.GrantPermissionRule
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
 import app.grapheneos.camera.ui.activities.MainActivity
-import app.grapheneos.camera.ui.activities.VideoOnlyActivity
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.RequiresIdleRecorder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +35,9 @@ class SelfTimerRegressionTest {
     /** An activity on a dozing device is already stopped, and cannot be paused again. */
     @get:Rule
     val screenAwake = ScreenAwakeRule()
+
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
 
     /**
      * A countdown left running in the background used to keep ticking and fire its capture into a
@@ -59,7 +64,7 @@ class SelfTimerRegressionTest {
             scenario.onActivity { activity ->
                 assertFalse(isSelfTimerRunning(activity))
                 assertNull(activity.previewOverlays.uiState.value.selfTimerRemaining)
-                assertEquals(View.INVISIBLE, activity.cbCross.visibility)
+                assertEquals(CaptureButtonKind.Photo, captureButtonKind(activity))
             }
 
             // Closing from a stopped state waits out the whole activity lifecycle timeout: the
@@ -95,29 +100,9 @@ class SelfTimerRegressionTest {
             scenario.onActivity { activity ->
                 activity.viewfinder.onAction(CaptureAction.SelfTimerCancelClicked)
 
-                assertEquals(View.INVISIBLE, activity.thirdOption.visibility)
-                assertEquals(View.INVISIBLE, activity.cancelButtonView.visibility)
-                assertEquals(View.INVISIBLE, activity.cbText.visibility)
-            }
-        }
-    }
-
-    /** The badge announces a pending self-timer, so it may only show where one can fire. */
-    @Test
-    fun selfTimerBadge_tracksThePendingDurationInPhotoMode() {
-        launchRestoringSelfTimer(MainActivity::class.java) { scenario ->
-            waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
-
-            scenario.onActivity { activity ->
-                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
-
-                activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(5.seconds))
-                assertEquals(View.VISIBLE, activity.cbText.visibility)
-                assertEquals("5s", activity.cbText.text.toString())
-
-                activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(0.seconds))
-                assertEquals(View.INVISIBLE, activity.cbText.visibility)
-                assertEquals("", activity.cbText.text.toString())
+                val uiState = activity.viewfinder.uiState.value
+                assertNull(uiState.shutterRow.endButton)
+                assertFalse(uiState.cancelButtonVisible)
             }
         }
     }
@@ -135,19 +120,20 @@ class SelfTimerRegressionTest {
             scenario.onActivity { activity ->
                 activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
                 activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(10.seconds))
+            }
 
-                activity.captureButton.performClick()
+            composeRule.onNodeWithContentDescription(R.string.capture).performClick()
 
+            scenario.onActivity { activity ->
                 assertTrue(isSelfTimerRunning(activity))
                 assertEquals(10.seconds, activity.previewOverlays.uiState.value.selfTimerRemaining)
-                assertEquals(View.VISIBLE, activity.cbCross.visibility)
+                assertTrue(captureButtonKind(activity) is CaptureButtonKind.SelfTimer)
                 assertFalse(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
                 assertEquals(View.INVISIBLE, activity.tabLayout.visibility)
-                assertEquals(
-                    activity.getString(R.string.cancel_timer),
-                    activity.captureButton.contentDescription
-                )
+            }
+            composeRule.onNodeWithContentDescription(R.string.cancel_timer).assertExists()
 
+            scenario.onActivity { activity ->
                 activity.viewfinder.onAction(CaptureAction.SelfTimerCancelClicked)
             }
         }
@@ -162,44 +148,30 @@ class SelfTimerRegressionTest {
             scenario.onActivity { activity ->
                 activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
                 activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(10.seconds))
-                val shutterDescription = activity.captureButton.contentDescription
-
-                activity.captureButton.performClick()
-                assertTrue(isSelfTimerRunning(activity))
-
-                activity.captureButton.performClick()
-
-                assertFalse(isSelfTimerRunning(activity))
-                assertNull(activity.previewOverlays.uiState.value.selfTimerRemaining)
-                assertEquals(View.INVISIBLE, activity.cbCross.visibility)
-                assertTrue(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
-                assertEquals(View.VISIBLE, activity.tabLayout.visibility)
-                assertEquals(View.VISIBLE, activity.cbText.visibility)
-                assertEquals(shutterDescription, activity.captureButton.contentDescription)
             }
-        }
-    }
 
-    /**
-     * The self-timer is inherited from the last photo session, so a video-only activity can hold a
-     * duration it will never use. It must not advertise one.
-     */
-    @Test
-    fun selfTimerBadge_staysHiddenWhereNoPhotoCanBeTaken() {
-        launchRestoringSelfTimer(VideoOnlyActivity::class.java) { scenario ->
-            waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
+            composeRule.onNodeWithContentDescription(R.string.capture).performClick()
+            scenario.onActivity { activity -> assertTrue(isSelfTimerRunning(activity)) }
+
+            composeRule.onNodeWithContentDescription(R.string.cancel_timer).performClick()
 
             scenario.onActivity { activity ->
-                activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(5.seconds))
-
-                assertTrue(activity.viewfinder.uiState.value.mode.isVideo)
-                assertEquals(View.INVISIBLE, activity.cbText.visibility)
+                assertFalse(isSelfTimerRunning(activity))
+                assertNull(activity.previewOverlays.uiState.value.selfTimerRemaining)
+                assertEquals(CaptureButtonKind.Photo, captureButtonKind(activity))
+                assertTrue(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
+                assertEquals(View.VISIBLE, activity.tabLayout.visibility)
             }
+            composeRule.onNodeWithContentDescription(R.string.capture).assertExists()
         }
     }
 
     private fun isSelfTimerRunning(activity: MainActivity): Boolean {
-        return activity.viewfinder.uiState.value.selfTimer.remaining != null
+        return activity.viewfinder.uiState.value.selfTimerRemaining != null
+    }
+
+    private fun captureButtonKind(activity: MainActivity): CaptureButtonKind {
+        return activity.viewfinder.uiState.value.shutterRow.captureButton.kind
     }
 
     private fun <T : MainActivity> launchRestoringSelfTimer(

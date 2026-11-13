@@ -15,7 +15,7 @@ internal class BlinkTimerLightImpl @Inject constructor(
 ) : BlinkTimerLight {
 
     override suspend fun invoke(flashes: Int) {
-        if (!torch.isAvailable || torch.isOn) return
+        if (!torch.isAvailable || torch.isEnabled) return
 
         val strengthLevel = torch.strengthLevel
         val isDimmable = torch.isStrengthSupported

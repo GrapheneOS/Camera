@@ -1,19 +1,23 @@
 package app.grapheneos.camera.ui.viewfinder.screen.model.ui
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 
 @Immutable
 sealed interface StartButtonUiModel {
 
-    data object LensSwitch : StartButtonUiModel
-
     data object Retake : StartButtonUiModel
+
+    data class Gallery(
+        val thumbnail: Bitmap? = null,
+        val isSaving: Boolean = false,
+    ) : StartButtonUiModel
 
     data class PauseResume(
         val isPaused: Boolean,
     ) : StartButtonUiModel
 
     data class ScanAllCodes(
-        val isOn: Boolean,
+        val isEnabled: Boolean,
     ) : StartButtonUiModel
 }

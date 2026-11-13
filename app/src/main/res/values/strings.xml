@@ -43,6 +43,7 @@
     <string name="rec_without_audio">Start recording without audio</string>
     <string name="resume_recording">Resume recording</string>
     <string name="retake">Retake</string>
+    <string name="share_last_capture">Share the last capture</string>
     <string name="start_recording">Start recording</string>
     <string name="start_value_timer">00:00</string>
     <string name="stop_recording">Stop recording</string>
