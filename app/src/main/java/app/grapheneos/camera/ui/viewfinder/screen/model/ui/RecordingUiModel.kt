@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.viewfinder.screen.model.ui
 
 import androidx.compose.runtime.Immutable
+import kotlin.time.Duration
 
 @Immutable
 data class RecordingUiModel(
@@ -9,5 +10,5 @@ data class RecordingUiModel(
     val muteToggleVisible: Boolean = false,
     val micOffIconVisible: Boolean = false,
     val timerVisible: Boolean = false,
-    val timerText: String = "",
+    val duration: Duration = Duration.ZERO,
 )

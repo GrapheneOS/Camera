@@ -368,7 +368,7 @@ class VideoCapturerRegressionTest {
             waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
             // A recording that wrote nothing is thrown away, and leaves no preview to defer
             waitUntil(scenario, "recording has content") {
-                it.viewfinder.uiState.value.recording.timerText != "00:00"
+                it.viewfinder.uiState.value.recording.duration >= 1.seconds
             }
 
             // Stops the activity, which stops the recording; the finalize event that used to crash

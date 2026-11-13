@@ -849,7 +849,7 @@ open class MainActivity : AppCompatActivity() {
     private fun previewContentOf(state: ViewfinderUiState): PreviewContentState {
         return PreviewContentState(
             mode = state.mode,
-            lensFacing = state.flipCamera.lensFacing,
+            lensFacing = state.lensFacing,
             isPreviewStreaming = state.preview.isStreaming,
             isTransitionFrameVisible = state.preview.lastFrameVisible,
             isCaptureResultVisible = state.captureResult.visible,
