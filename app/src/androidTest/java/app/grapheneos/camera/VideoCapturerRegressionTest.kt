@@ -171,10 +171,7 @@ class VideoCapturerRegressionTest {
 
             scenario.onActivity { activity ->
                 assertTrue(isRecording(activity))
-                assertEquals(
-                    activity.getString(R.string.start_value_timer),
-                    activity.timerView.text.toString(),
-                )
+                assertEquals(Duration.ZERO, activity.viewfinder.uiState.value.recording.duration)
                 setPaused(activity, paused = false)
                 stopRecording(activity)
             }

@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
@@ -19,8 +18,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.PreviewUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
-import app.grapheneos.camera.util.formatVideoDuration
 import app.grapheneos.camera.util.setBlurBitmapCompat
 import com.google.android.material.color.MaterialColors
 
@@ -38,7 +35,6 @@ internal class ViewfinderViewRenderer(
 
     private var renderedAspectRatio: AspectRatio? = null
     private var renderedSensorOrientationDegrees: Int? = null
-    private var renderedIconRotation: Float? = null
     private var renderedKeepScreenOn = false
     private var renderedSelfIlluminating = false
     private var litFraction = 0f
@@ -54,10 +50,8 @@ internal class ViewfinderViewRenderer(
         renderPreview(state)
         renderQr(state.qr)
         modeStripRenderer.render(state.modeTabs)
-        renderRecording(state.recording)
         renderKeepScreenOn(state.keepScreenOn)
         renderSelfIllumination(state.isSelfIlluminating)
-        renderRotation(state.iconRotationDegrees)
         renderSettingsPanelAvailability(state.isSettingsPanelAvailable)
     }
 
@@ -138,13 +132,6 @@ internal class ViewfinderViewRenderer(
     private fun renderQr(qr: QrUiModel) {
         activity.qrOverlay.visibility = visibleOrInvisible(qr.overlayVisible)
         activity.qrScanToggles.visibility = visibleOrGone(qr.scanTogglesVisible)
-    }
-
-    private fun renderRecording(recording: RecordingUiModel) {
-        activity.muteToggle.visibility = visibleOrGone(recording.muteToggleVisible)
-        activity.setMuteToggleState(muted = recording.isMuted)
-        activity.timerView.visibility = visibleOrGone(recording.timerVisible)
-        activity.timerView.text = formatVideoDuration(recording.duration.inWholeSeconds)
     }
 
     private fun renderKeepScreenOn(keepScreenOn: Boolean) {
@@ -252,37 +239,6 @@ internal class ViewfinderViewRenderer(
         }
     }
 
-    private fun renderRotation(degrees: Float) {
-        if (degrees != renderedIconRotation) {
-            renderedIconRotation = degrees
-
-            rotate(activity.muteToggle, degrees)
-        }
-    }
-
-    @Suppress("MagicNumber")
-    private fun rotate(
-        view: View,
-        degrees: Float,
-    ) {
-        view.animate().cancel()
-
-        // Ensuring that the rotation seems continuous
-        if (view.rotation == 0f && degrees == 270f) {
-            view.rotation = 360f
-        }
-
-        if (view.rotation == 270f && degrees == 0f) {
-            view.rotation = -90f
-        }
-
-        view.animate()
-            .rotation(degrees)
-            .setDuration(ROTATION_DURATION)
-            .setInterpolator(LinearInterpolator())
-            .start()
-    }
-
     private fun visibleOrInvisible(visible: Boolean): Int {
         return when {
             visible -> View.VISIBLE
@@ -298,7 +254,6 @@ internal class ViewfinderViewRenderer(
     }
 
     private companion object {
-        private const val ROTATION_DURATION = 400L
         private const val SELF_ILLUMINATION_DURATION = 300L
     }
 }

@@ -177,13 +177,13 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
             }
 
             viewModel.onAction(RecordingAction.RecordingPauseToggled(paused = true))
-            viewModel.onAction(RecordingAction.MuteToggleClicked)
+            viewModel.onAction(RecordingAction.MuteToggled(muted = true))
             viewModel.onAction(RecordingAction.StartSoundPlayed(recordingId = 12))
             viewModel.onAction(RecordingAction.RecordingStopRequested)
 
             verifyOrder {
                 recordingDelegate.setPaused(paused = true)
-                recordingDelegate.toggleMute()
+                recordingDelegate.setMuted(muted = true)
                 recordingDelegate.onStartSoundPlayed(recordingId = 12)
                 recordingDelegate.requestStop()
             }

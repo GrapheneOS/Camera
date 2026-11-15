@@ -1,7 +1,9 @@
 package app.grapheneos.camera.ui.camerascreen
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,6 +19,7 @@ import app.grapheneos.camera.ui.core.theme.LocalCameraColors
 import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
+import app.grapheneos.camera.ui.viewfinder.components.ViewfinderRecordingTimer
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderShutterRow
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
@@ -30,6 +33,8 @@ internal val CANCEL_BUTTON_SPACE = CANCEL_BUTTON_PADDING + OVERLAY_ICON_BUTTON_S
 internal fun BoxScope.CaptureControlsLayer(
     uiState: ViewfinderUiState,
     shutterRowBottomInset: Dp,
+    modeStripTopInset: Dp,
+    modeStripBottomInset: Dp,
     onPanel: Boolean,
     onCaptureButtonClick: () -> Unit,
     onAction: (ViewfinderAction) -> Unit,
@@ -56,6 +61,17 @@ internal fun BoxScope.CaptureControlsLayer(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = shutterRowBottomInset),
             )
+        }
+        if (uiState.recording.timerVisible) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = modeStripBottomInset)
+                    .height(modeStripTopInset - modeStripBottomInset),
+                contentAlignment = Alignment.Center,
+            ) {
+                ViewfinderRecordingTimer(recording = uiState.recording)
+            }
         }
         if (uiState.cancelButtonVisible) {
             ViewfinderCancelButton(

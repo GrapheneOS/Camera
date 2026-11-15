@@ -193,7 +193,10 @@ private fun SampleLayers(
         SelfIlluminationTheme(selfIlluminating = state.statusBar.isSelfIlluminating) {
             ViewfinderBottomRow(
                 isVideoMode = state.quickSettings.isVideoMode,
+                muteToggleVisible = false,
+                isMuted = false,
                 onQuickSettingsClick = { state.openSheet(highlight = null) },
+                onMutedChange = {},
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(bottom = NAVIGATION_BAR_HEIGHT + BOTTOM_ROW_BOTTOM_PADDING),

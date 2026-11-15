@@ -42,13 +42,11 @@
     <string name="play_preview">Play Preview</string>
     <string name="rec_without_audio">Start recording without audio</string>
     <string name="resume_recording">Resume recording</string>
+    <string name="recording_paused">PAUSED</string>
     <string name="retake">Retake</string>
     <string name="share_last_capture">Share the last capture</string>
     <string name="start_recording">Start recording</string>
-    <string name="start_value_timer">00:00</string>
     <string name="stop_recording">Stop recording</string>
-    <string name="tap_to_mute_audio">Tap to mute audio</string>
-    <string name="tap_to_unmute_audio">Tap to unmute audio</string>
     <string name="turn_torch_off">Turn torch off</string>
     <string name="turn_torch_on">Turn torch on</string>
     <string name="unmute_audio">Unmute audio</string>

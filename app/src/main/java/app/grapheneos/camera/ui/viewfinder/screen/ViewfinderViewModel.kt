@@ -215,7 +215,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (action) {
             is RecordingAction.RecordingRequested -> startRecording()
             is RecordingAction.RecordingStopRequested -> recordingDelegate.requestStop()
-            is RecordingAction.MuteToggleClicked -> recordingDelegate.toggleMute()
+            is RecordingAction.MuteToggled -> recordingDelegate.setMuted(action.muted)
             is RecordingAction.RecordingPauseToggled -> recordingDelegate.setPaused(action.paused)
 
             is RecordingAction.StartSoundPlayed -> {

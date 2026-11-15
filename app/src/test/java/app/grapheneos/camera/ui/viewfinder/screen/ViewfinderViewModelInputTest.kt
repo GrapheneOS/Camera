@@ -253,17 +253,6 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun muteToggleClicked_togglesTheRecordingMute() {
-        runTest {
-            val viewModel = createViewModel()
-
-            viewModel.onAction(RecordingAction.MuteToggleClicked)
-
-            verify(exactly = 1) { recordingDelegate.toggleMute() }
-        }
-    }
-
-    @Test
     fun gallery_whileRecording_staysShut() {
         runTest {
             val viewModel = createViewModel()

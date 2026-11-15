@@ -101,7 +101,7 @@ class ViewfinderRecordingDelegateTest {
 
             delegate.requestRecording()
             delegate.setPaused(paused = true)
-            delegate.toggleMute()
+            delegate.setMuted(muted = true)
             delegate.markStopped()
             delegate.requestRecording()
 
@@ -117,7 +117,7 @@ class ViewfinderRecordingDelegateTest {
 
             recorderEvents.emit(RecordedVideoEvent.Started)
             delegate.setPaused(paused = true)
-            delegate.toggleMute()
+            delegate.setMuted(muted = true)
             recorderEvents.emit(RecordedVideoEvent.Progressed(duration = 42.seconds))
             delegate.markStopped()
 
@@ -172,7 +172,7 @@ class ViewfinderRecordingDelegateTest {
 
             delegate.requestRecording()
             stateHolder.update { it.copy(settings = it.settings.copy(includeAudio = false)) }
-            delegate.toggleMute()
+            delegate.setMuted(muted = true)
             every { videoRecorder.startPaused(includeAudio = false) } returns 12
             delegate.startPreparedRecording()
 
@@ -191,7 +191,7 @@ class ViewfinderRecordingDelegateTest {
 
             delegate.requestRecording()
             delegate.setPaused(paused = true)
-            delegate.toggleMute()
+            delegate.setMuted(muted = true)
             delegate.onStartSoundPlayed(recordingId = 12)
 
             verify(exactly = 1) {
@@ -218,14 +218,14 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun toggleMute_saysWhetherTheRecordingIsMutedNow() {
+    fun setMuted_saysWhetherTheRecordingIsMutedNow() {
         runTest {
             val delegate = createDelegate()
             val effects = collectEffects(stateHolder)
             delegate.requestRecording()
 
-            delegate.toggleMute()
-            delegate.toggleMute()
+            delegate.setMuted(muted = true)
+            delegate.setMuted(muted = false)
 
             assertFalse(recording().isMuted)
             verifyOrder {
@@ -243,12 +243,12 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun toggleMute_outsideARecording_isIgnored() {
+    fun setMuted_outsideARecording_isIgnored() {
         runTest {
             val delegate = createDelegate()
             val effects = collectEffects(stateHolder)
 
-            delegate.toggleMute()
+            delegate.setMuted(muted = true)
 
             verify(exactly = 0) { videoRecorder.setMuted(any()) }
             assertTrue(effects.isEmpty())
