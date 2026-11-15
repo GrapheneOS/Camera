@@ -240,8 +240,10 @@ private fun SampleSheet(
             sheetState = sheetState,
             rowHighlight = rowHighlight,
             insets = insets,
+            recordingMuted = null,
             onSettle = state::settleSheet,
             onAction = state::onQuickSettingsAction,
+            onRecordingMutedChange = {},
         )
     }
 }

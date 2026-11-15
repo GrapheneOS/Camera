@@ -16,17 +16,20 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.ui.core.theme.CameraTheme
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsContent
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickChoiceUiModel
+import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsInsets
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,9 +84,11 @@ class QuickSettingsRowsTest {
                                 options = options,
                             ),
                         ),
+                        recordingMuted = null,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = {},
+                        onRecordingMutedChange = {},
                     )
                 }
             }
@@ -122,8 +127,10 @@ class QuickSettingsRowsTest {
                         sheetState = state,
                         rowHighlight = remember { RowHighlightState() },
                         insets = QuickSettingsInsets(),
+                        recordingMuted = null,
                         onSettle = {},
                         onAction = {},
+                        onRecordingMutedChange = {},
                     )
                 }
             }
@@ -190,6 +197,33 @@ class QuickSettingsRowsTest {
         assertHorizontalBounds(expected = optionBounds(), actual = intermediateBounds)
     }
 
+    @Test
+    fun audioRow_duringARecording_mutesTheRecordingAndLeavesTheSetting() {
+        val actions = mutableListOf<QuickSettingsAction>()
+        val mutes = mutableListOf<Boolean>()
+        composeRule.setContent {
+            CameraTheme {
+                Column(modifier = Modifier.width(400.dp)) {
+                    QuickSettingsRows(
+                        uiState = QuickSettingsUiState(),
+                        recordingMuted = false,
+                        enabled = true,
+                        rowHighlight = remember { RowHighlightState() },
+                        onAction = { action -> actions += action },
+                        onRecordingMutedChange = { muted -> mutes += muted },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(AUDIO_OFF_DESCRIPTION).performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(true), mutes)
+            assertTrue(actions.isEmpty())
+        }
+    }
+
     private fun optionBounds(): Rect {
         return composeRule.onNodeWithContentDescription(OPTION_DESCRIPTION)
             .fetchSemanticsNode().boundsInRoot
@@ -215,9 +249,11 @@ class QuickSettingsRowsTest {
                         uiState = QuickSettingsUiState(
                             selfTimer = TIMER.takeIf { showsTimer },
                         ),
+                        recordingMuted = null,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = {},
+                        onRecordingMutedChange = {},
                     )
                 }
             }
@@ -227,6 +263,7 @@ class QuickSettingsRowsTest {
     private companion object {
         const val MID_TRANSITION_MILLIS = 80L
         const val OPTION_DESCRIPTION = "Timer, 10s"
+        const val AUDIO_OFF_DESCRIPTION = "Include Audio, Off"
         val TIMER = QuickChoiceUiModel(
             selected = Duration.ZERO,
             options = persistentListOf(Duration.ZERO, 3.seconds, 5.seconds, 10.seconds),

@@ -213,54 +213,21 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun setMuted_saysWhetherTheRecordingIsMutedNow() {
+    fun pauseMuteAndTheStartSound_reachTheRecorderQuietly() {
         runTest {
             val delegate = createDelegate()
             val effects = collectEffects(stateHolder)
-            recorderState.value = VideoRecordingState.Starting()
-
-            delegate.setMuted(muted = true)
-            delegate.setMuted(muted = false)
-
-            verifyOrder {
-                videoRecorder.setMuted(true)
-                videoRecorder.setMuted(false)
-            }
-            assertEquals(
-                listOf(
-                    Effect.ShowMessage(R.string.video_audio_recording_muted),
-                    Effect.ShowMessage(R.string.video_audio_recording_unmuted),
-                ),
-                effects,
-            )
-        }
-    }
-
-    @Test
-    fun setMuted_outsideARecording_isIgnored() {
-        runTest {
-            val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
-
-            delegate.setMuted(muted = true)
-
-            verify(exactly = 0) { videoRecorder.setMuted(any()) }
-            assertTrue(effects.isEmpty())
-        }
-    }
-
-    @Test
-    fun pauseAndTheStartSound_reachTheRecorder() {
-        runTest {
-            val delegate = createDelegate()
 
             delegate.setPaused(paused = true)
+            delegate.setMuted(muted = true)
             delegate.onStartSoundPlayed(recordingId = 12)
 
             verifyOrder {
                 videoRecorder.setPaused(true)
+                videoRecorder.setMuted(true)
                 videoRecorder.onStartSoundPlayed(12)
             }
+            assertTrue(effects.isEmpty())
         }
     }
 

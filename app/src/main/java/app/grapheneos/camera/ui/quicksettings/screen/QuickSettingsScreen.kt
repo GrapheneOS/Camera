@@ -39,8 +39,10 @@ internal fun QuickSettingsScreen(
     visible: Boolean,
     insets: QuickSettingsInsets,
     highlight: QuickSetting?,
+    recordingMuted: Boolean?,
     onVisibleChange: (visible: Boolean) -> Unit,
     onNavigate: (QuickSettingsNavEvent) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by screenModel.uiState.collectAsStateWithLifecycle()
@@ -85,8 +87,10 @@ internal fun QuickSettingsScreen(
             sheetState = sheetState,
             rowHighlight = rowHighlight,
             insets = insets,
+            recordingMuted = recordingMuted,
             onSettle = onVisibleChange,
             onAction = screenModel::onAction,
+            onRecordingMutedChange = onRecordingMutedChange,
         )
     }
 
@@ -102,8 +106,10 @@ internal fun QuickSettingsContent(
     sheetState: QuickSettingsSheetState,
     rowHighlight: RowHighlightState,
     insets: QuickSettingsInsets,
+    recordingMuted: Boolean?,
     onSettle: (isShown: Boolean) -> Unit,
     onAction: (Action) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SelfIlluminationTheme(
@@ -139,9 +145,11 @@ internal fun QuickSettingsContent(
                 )
                 QuickSettingsRows(
                     uiState = uiState,
+                    recordingMuted = recordingMuted,
                     rowHighlight = rowHighlight,
                     enabled = enabled,
                     onAction = onAction,
+                    onRecordingMutedChange = onRecordingMutedChange,
                 )
             }
         }

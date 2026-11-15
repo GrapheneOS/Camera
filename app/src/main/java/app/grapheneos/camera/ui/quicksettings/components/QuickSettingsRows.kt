@@ -31,9 +31,11 @@ import app.grapheneos.camera.ui.settingvalues.videoQualityTitleId
 @Composable
 internal fun QuickSettingsRows(
     uiState: QuickSettingsUiState,
+    recordingMuted: Boolean?,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
     FlashRow(
         uiState = uiState,
@@ -49,9 +51,11 @@ internal fun QuickSettingsRows(
     )
     VideoRows(
         uiState = uiState,
+        recordingMuted = recordingMuted,
         enabled = enabled,
         rowHighlight = rowHighlight,
         onAction = onAction,
+        onRecordingMutedChange = onRecordingMutedChange,
     )
 }
 
@@ -121,9 +125,11 @@ private fun PhotoRows(
 @Composable
 private fun VideoRows(
     uiState: QuickSettingsUiState,
+    recordingMuted: Boolean?,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
     AnimatedSettingRow(
         setting = uiState.videoQuality,
@@ -160,15 +166,45 @@ private fun VideoRows(
             icon = { frameRate -> frameRateIcon(frameRate) },
         )
     }
-    AnimatedSettingRow(
-        setting = uiState.audio,
+    AudioRows(
+        audio = uiState.audio,
+        recordingMuted = recordingMuted,
         enabled = enabled,
-    ) { audio, rowEnabled ->
+        onAction = onAction,
+        onRecordingMutedChange = onRecordingMutedChange,
+    )
+}
+
+@Composable
+private fun AudioRows(
+    audio: Boolean?,
+    recordingMuted: Boolean?,
+    enabled: Boolean,
+    onAction: (Action) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
+) {
+    AnimatedSettingRow(
+        setting = audio,
+        enabled = enabled,
+    ) { includesAudio, rowEnabled ->
         QuickSettingsRow(
             enabled = rowEnabled,
             label = stringResource(R.string.include_audio),
-            checked = audio,
+            checked = includesAudio,
             onToggle = { onAction(RequiresIdleRecorder.AudioToggled(enabled = it)) },
+            offIcon = Icons.Outlined.MicOff,
+            onIcon = Icons.Outlined.Mic,
+        )
+    }
+    AnimatedSettingRow(
+        setting = recordingMuted,
+        enabled = enabled,
+    ) { muted, rowEnabled ->
+        QuickSettingsRow(
+            enabled = rowEnabled,
+            label = stringResource(R.string.include_audio),
+            checked = !muted,
+            onToggle = { audible -> onRecordingMutedChange(!audible) },
             offIcon = Icons.Outlined.MicOff,
             onIcon = Icons.Outlined.Mic,
         )

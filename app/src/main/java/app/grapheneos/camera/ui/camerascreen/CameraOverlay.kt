@@ -10,9 +10,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreen
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenModel
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.navigation.QuickSettingsNavKey
-import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsScreen
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsScreenModel
-import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsInsets
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsNavEvent
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreenModel
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderOverlay
@@ -70,18 +68,16 @@ internal fun CameraOverlay(
                 bottomInset = insets.bottomRow,
                 onAction = viewfinder::onAction,
             )
-            QuickSettingsScreen(
-                screenModel = quickSettings,
+            QuickSettingsLayer(
+                quickSettings = quickSettings,
                 sheetState = sheetState,
-                visible = sheet != null,
-                insets = QuickSettingsInsets(
-                    previewTop = insets.previewBounds.top,
-                    previewBottom = insets.previewBottom,
-                    shutterRow = shutterRowInset,
-                ),
-                highlight = sheet?.highlight,
-                onVisibleChange = onSheetOpenChange,
+                sheet = sheet,
+                insets = insets,
+                shutterRowInset = shutterRowInset,
+                recording = uiState.recording,
+                onSheetOpenChange = onSheetOpenChange,
                 onNavigate = onQuickSettingsNavigate,
+                onAction = viewfinder::onAction,
             )
             CaptureControlsLayer(
                 uiState = uiState,
