@@ -40,6 +40,7 @@ import app.grapheneos.camera.data.camera.model.BoundCamera
 import app.grapheneos.camera.data.camera.model.HighFrameRateLimit
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -472,10 +473,11 @@ private class CameraScreenSampleState {
 
     private fun boundCamera(): BoundCamera {
         val mode = SAMPLE_MODES[modeIndex]
+        val isVideoMode = mode.category == CameraModeCategory.VIDEO
 
         return BoundCamera(
             mode = mode,
-            isVideoMode = mode.isVideo,
+            isVideoMode = isVideoMode,
             lensFacing = when {
                 isFront -> LensFacing.FRONT
                 else -> LensFacing.BACK
@@ -483,7 +485,7 @@ private class CameraScreenSampleState {
             hasFlashUnit = hasFlashUnit,
             videoQualities = SAMPLE_QUALITIES,
             isLowLightBoostSupported = isLowLightBoostSupported,
-            highFrameRate = SAMPLE_HIGH_FRAME_RATES[highFrameRateIndex].takeIf { mode.isVideo },
+            highFrameRate = SAMPLE_HIGH_FRAME_RATES[highFrameRateIndex].takeIf { isVideoMode },
         )
     }
 

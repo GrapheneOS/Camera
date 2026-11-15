@@ -5,6 +5,8 @@ import app.grapheneos.camera.data.camera.model.BindOutcome
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.testutil.cameraEntryPoint
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.DialogAction
@@ -12,6 +14,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Lifecyc
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderBindTarget
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
 import io.mockk.coEvery
 import io.mockk.every
@@ -187,6 +190,73 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
                 cameraDelegate.canBeginBind(forced = true)
                 modeSwitchDelegate.followCamera()
             }
+        }
+    }
+
+    @Test
+    fun uiState_isMappedWithTheInteractionsOfTheSameState() {
+        runTest {
+            createViewModel()
+            stateHolder.update {
+                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+            }
+            val state = stateHolder.state.value
+
+            verify(exactly = 1) {
+                uiStateMapper.map(
+                    state = state,
+                    interactions = ViewfinderInteractionsMapperImpl().map(state),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun modeSelected_beforeTheModesAreKnown_selectsTheHostsMode() {
+        runTest {
+            val viewModel = createViewModel(
+                entryPoint = cameraEntryPoint(showsCameraModeTabs = false),
+            )
+
+            viewModel.onAction(CameraAction.ModeSelected(CameraMode.QR_SCAN))
+
+            verify(exactly = 1) { modeDelegate.select(CameraMode.QR_SCAN) }
+        }
+    }
+
+    @Test
+    fun modeSelected_whileARecordingStarts_leavesTheMode() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+            }
+
+            viewModel.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
+
+            verify(exactly = 0) { modeDelegate.select(any()) }
+        }
+    }
+
+    @Test
+    fun modeStripSettled_afterARecordingStarted_cancelsTheSwitch() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(
+                    modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.CAMERA),
+                    session = it.session.copy(
+                        availableModes = setOf(CameraMode.CAMERA, CameraMode.VIDEO),
+                    ),
+                    mode = CameraMode.VIDEO,
+                    recording = it.recording.copy(phase = RecordingPhase.STARTING),
+                )
+            }
+
+            viewModel.onAction(CameraAction.ModeStrip.Settled(CameraMode.CAMERA))
+
+            verify(exactly = 1) { modeSwitchDelegate.cancelSwitch() }
+            verify(exactly = 0) { modeDelegate.select(any()) }
         }
     }
 

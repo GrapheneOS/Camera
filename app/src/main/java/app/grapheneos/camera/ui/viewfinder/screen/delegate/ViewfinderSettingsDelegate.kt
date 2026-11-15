@@ -9,10 +9,13 @@ import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -48,6 +51,12 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
 
     private lateinit var stateHolder: ViewfinderStateHolder
 
+    private val state: ViewfinderState
+        get() = stateHolder.state.value
+
+    private val interactions: ViewfinderInteractions
+        get() = stateHolder.interactions.value
+
     private val currentSlot = MutableStateFlow<ModeSlot?>(null)
 
     override fun bind(stateHolder: ViewfinderStateHolder) {
@@ -73,8 +82,12 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
     }
 
     override suspend fun trackSettingsPanelAvailability() {
-        stateHolder.state
-            .map { state -> state.isSettingsPanelOpen && !state.isSettingsPanelAvailable() }
+        combine(
+            stateHolder.state,
+            stateHolder.interactions,
+        ) { state, interactions ->
+            state.isSettingsPanelOpen && !interactions.canOpenQuickSettings
+        }
             .distinctUntilChanged()
             .collect { isOpenWhileUnavailable ->
                 if (isOpenWhileUnavailable) {
@@ -123,13 +136,13 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
     }
 
     override fun openSettingsPanel(highlight: QuickSetting?) {
-        if (!stateHolder.state.value.isSettingsPanelAvailable()) return
+        if (!interactions.canOpenQuickSettings) return
 
         stateHolder.postNavEvent(NavEvent.OpenSettingsPanel(highlight = highlight))
     }
 
     override fun closeSettingsPanel() {
-        if (!stateHolder.state.value.isSettingsPanelOpen) return
+        if (!state.isSettingsPanelOpen) return
 
         stateHolder.postNavEvent(NavEvent.CloseSettingsPanel)
     }
@@ -139,9 +152,8 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
     }
 
     override fun openCameraSettings(capabilities: CameraCapabilities) {
-        val state = stateHolder.state.value
         when {
-            state.recording.isActive() -> stateHolder.postEffect(
+            !interactions.canOpenCameraSettings -> stateHolder.postEffect(
                 Effect.ShowMessage(R.string.camera_settings_unavailable_during_recording),
             )
 

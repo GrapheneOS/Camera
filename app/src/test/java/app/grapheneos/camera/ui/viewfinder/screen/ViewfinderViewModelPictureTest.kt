@@ -96,11 +96,21 @@ class ViewfinderViewModelPictureTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun confirmClicked_writesWhereTheCallerAsked() {
+    fun aResult_isConfirmedWhereTheCallerAskedByTheButtonButNotTheCaptureKey() {
         runTest {
             val viewModel = createViewModel(outputUri = OUTPUT_URI)
-            viewModel.onAction(CaptureAction.ConfirmClicked)
+            stateHolder.update { state ->
+                state.copy(
+                    capture = state.capture.copy(
+                        result = ViewfinderCaptureResult.Photo(image = createBitmap(1, 1)),
+                    ),
+                )
+            }
 
+            viewModel.onAction(CaptureAction.CaptureKeyPressed)
+            verify(exactly = 0) { captureDelegate.confirmResult(outputUri = any()) }
+
+            viewModel.onAction(CaptureAction.CaptureButtonClicked)
             verify(exactly = 1) { captureDelegate.confirmResult(outputUri = OUTPUT_URI) }
         }
     }

@@ -6,5 +6,5 @@ import androidx.compose.runtime.Immutable
 data class ShutterRowUiModel(
     val startButton: StartButtonUiModel? = StartButtonUiModel.Gallery(),
     val captureButton: CaptureButtonUiModel = CaptureButtonUiModel(),
-    val endButton: EndButtonUiModel? = EndButtonUiModel.LensSwitch,
+    val endButton: EndButtonUiModel? = EndButtonUiModel.LensSwitch(),
 )

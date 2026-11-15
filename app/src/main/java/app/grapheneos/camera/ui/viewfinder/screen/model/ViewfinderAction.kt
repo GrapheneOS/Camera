@@ -69,8 +69,6 @@ sealed interface ViewfinderAction {
 
         data object RetakeClicked : CaptureAction
 
-        data object ConfirmClicked : CaptureAction
-
         data object PlayResultClicked : CaptureAction
 
         sealed interface VolumeKeyEvent : CaptureAction {

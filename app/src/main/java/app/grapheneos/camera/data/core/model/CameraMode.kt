@@ -13,13 +13,17 @@ enum class CameraMode(
     VIDEO(null),
     ;
 
-    val isQr: Boolean
+    val category: CameraModeCategory
         get() {
-            return this == QR_SCAN
-        }
-
-    val isVideo: Boolean
-        get() {
-            return this == VIDEO
+            return when (this) {
+                QR_SCAN -> CameraModeCategory.QR
+                AUTO -> CameraModeCategory.PHOTO
+                FACE_RETOUCH -> CameraModeCategory.PHOTO
+                PORTRAIT -> CameraModeCategory.PHOTO
+                NIGHT -> CameraModeCategory.PHOTO
+                HDR -> CameraModeCategory.PHOTO
+                CAMERA -> CameraModeCategory.PHOTO
+                VIDEO -> CameraModeCategory.VIDEO
+            }
         }
 }

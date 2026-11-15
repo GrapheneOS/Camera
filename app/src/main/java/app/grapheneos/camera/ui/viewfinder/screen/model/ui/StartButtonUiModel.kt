@@ -11,6 +11,7 @@ sealed interface StartButtonUiModel {
     data class Gallery(
         val thumbnail: Bitmap? = null,
         val isSaving: Boolean = false,
+        val enabled: Boolean = true,
     ) : StartButtonUiModel
 
     data class PauseResume(

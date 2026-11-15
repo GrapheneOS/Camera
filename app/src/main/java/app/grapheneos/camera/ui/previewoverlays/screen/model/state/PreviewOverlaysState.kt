@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.model.state
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -51,19 +52,9 @@ internal data class PreviewOverlaysState(
 
     fun isLevelAvailable(): Boolean {
         val content = previewContent ?: return false
-        val isPhotoMode = when (content.mode) {
-            CameraMode.QR_SCAN -> false
-            CameraMode.VIDEO -> false
-            CameraMode.AUTO,
-            CameraMode.FACE_RETOUCH,
-            CameraMode.PORTRAIT,
-            CameraMode.NIGHT,
-            CameraMode.HDR,
-            CameraMode.CAMERA,
-            -> true
-        }
 
-        return settings.gyroscopeSuggestions && isPhotoMode &&
+        return settings.gyroscopeSuggestions &&
+            content.mode.category == CameraModeCategory.PHOTO &&
             content.lensFacing == LensFacing.BACK &&
             content.isPreviewStreaming &&
             content.selfTimerRemaining == null &&
