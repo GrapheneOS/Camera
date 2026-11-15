@@ -21,6 +21,7 @@ import app.grapheneos.camera.domain.capture.coordinator.VideoRecorderImpl
 import app.grapheneos.camera.domain.capture.model.CaptureLocation
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.domain.capture.usecase.CreateRecordingOutputImpl
 import app.grapheneos.camera.domain.capture.usecase.DiscardRecordingImpl
 import app.grapheneos.camera.domain.capture.usecase.PublishRecordingImpl
@@ -144,9 +145,6 @@ class StalledMediaProviderRegressionTest {
     private val events = CopyOnWriteArrayList<RecordedVideoEvent>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    @Volatile
-    private var isStillWanted = true
-
     private lateinit var recorder: VideoRecorder
 
     @Before
@@ -214,7 +212,8 @@ class StalledMediaProviderRegressionTest {
 
     /**
      * With the main thread free, the record button can be pressed again before MediaProvider
-     * answers. That press stops the start at once, and the output it was waiting on has to go.
+     * answers, and leaving the camera stops the recording too. Either stops the start at once, and
+     * the output it was waiting on has to go.
      */
     @Test
     fun stoppingARecording_whileMediaProviderStalls_abandonsItAndDiscardsItsOutput() {
@@ -227,27 +226,9 @@ class StalledMediaProviderRegressionTest {
         )
 
         onMainThread { recorder.stop() }
-        awaitEvent("the stop takes") { it == RecordedVideoEvent.Abandoned }
+        awaitCondition("the stop takes") { recorder.state.value == VideoRecordingState.Idle }
 
         mediaProvider.recover()
-        awaitCondition("the abandoned output is deleted") { pendingVideoCount() == pendingBefore }
-        assertFalse("A recording started", RecordedVideoEvent.ReadyToStart in events)
-    }
-
-    /** Leaving the camera stops a recording, including one still waiting on its output. */
-    @Test
-    fun leavingTheCamera_whileMediaProviderStalls_discardsTheOutput() {
-        val pendingBefore = pendingVideoCount()
-
-        prepare()
-        assertTrue(
-            "The recording never asked for its output",
-            mediaProvider.insertStall.awaitCall(),
-        )
-
-        isStillWanted = false
-        mediaProvider.recover()
-
         awaitCondition("the abandoned output is deleted") { pendingVideoCount() == pendingBefore }
         assertFalse("A recording started", RecordedVideoEvent.ReadyToStart in events)
     }
@@ -288,11 +269,7 @@ class StalledMediaProviderRegressionTest {
     }
 
     private fun prepare() {
-        onMainThread {
-            scope.launch {
-                recorder.prepare(request = REQUEST, isStillWanted = { isStillWanted })
-            }
-        }
+        onMainThread { recorder.prepare(REQUEST) }
     }
 
     private fun finishARecording() {
@@ -302,11 +279,7 @@ class StalledMediaProviderRegressionTest {
 
         onMainThread {
             val recordingId = requireNotNull(recorder.startPaused(includeAudio = false))
-            recorder.onStartSoundPlayed(
-                recordingId = recordingId,
-                paused = false,
-                muted = false,
-            )
+            recorder.onStartSoundPlayed(recordingId)
             onRecordingEvent.captured(RecordingEvent.Finalized(outcome = RecordingOutcome.Saved))
         }
     }

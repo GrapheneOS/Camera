@@ -3,9 +3,9 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 import androidx.core.graphics.createBitmap
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
@@ -42,7 +42,7 @@ class ViewfinderInteractionsMapperTest {
         val starting = state(
             mode = CameraMode.VIDEO,
             isCaptureSession = true,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.STARTING),
+            operation = VideoRecordingState.Starting(),
         )
 
         assertEquals(
@@ -160,7 +160,7 @@ class ViewfinderInteractionsMapperTest {
         val snapshot = state(
             mode = CameraMode.VIDEO,
             capture = taking,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
+            operation = VideoRecordingState.Recording(),
         )
 
         assertEquals(CaptureControl.NONE, mapper.map(state(capture = taking)).captureControl)
@@ -179,7 +179,7 @@ class ViewfinderInteractionsMapperTest {
         isCaptureSession: Boolean = false,
         settings: CameraSettings = CameraSettings(),
         capture: ViewfinderCaptureState = ViewfinderCaptureState(),
-        recording: ViewfinderRecordingState = ViewfinderRecordingState(),
+        operation: VideoRecordingState = VideoRecordingState.Idle,
     ): ViewfinderState {
         return ViewfinderState(
             mode = mode,
@@ -187,7 +187,7 @@ class ViewfinderInteractionsMapperTest {
             isCaptureSession = isCaptureSession,
             settings = settings,
             capture = capture,
-            recording = recording,
+            recording = ViewfinderRecordingState(operation = operation),
         )
     }
 }

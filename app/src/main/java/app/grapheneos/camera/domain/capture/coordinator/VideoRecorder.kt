@@ -16,6 +16,7 @@ import app.grapheneos.camera.domain.capture.model.CaptureLocation
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
 import app.grapheneos.camera.domain.capture.model.RecordingOutput
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.domain.capture.usecase.CreateRecordingOutput
 import app.grapheneos.camera.domain.capture.usecase.DiscardRecording
 import app.grapheneos.camera.domain.capture.usecase.PublishRecording
@@ -23,32 +24,33 @@ import app.grapheneos.camera.domain.capture.usecase.ResolveCaptureLocation
 import app.grapheneos.camera.domain.sound.usecase.PlayCameraSound
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 interface VideoRecorder {
 
+    val state: StateFlow<VideoRecordingState>
+
     val events: Flow<RecordedVideoEvent>
 
-    suspend fun prepare(
-        request: RecordVideoRequest,
-        isStillWanted: () -> Boolean,
-    )
+    /** Returns false, and prepares nothing, while another recording is underway. */
+    fun prepare(request: RecordVideoRequest): Boolean
 
     /** Returns the recording ID to pass to [onStartSoundPlayed], or null if it did not start. */
     fun startPaused(includeAudio: Boolean): Int?
 
-    fun onStartSoundPlayed(
-        recordingId: Int,
-        paused: Boolean,
-        muted: Boolean,
-    )
+    fun onStartSoundPlayed(recordingId: Int)
 
     fun setPaused(paused: Boolean)
 
@@ -69,21 +71,37 @@ internal class VideoRecorderImpl @Inject constructor(
     @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
 ) : VideoRecorder {
 
-    private var pendingRecording: PendingRecording? = null
-
-    private var lastRecordingId = 0
-    private var preparingRecordingId: Int? = null
+    private val _state = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
+    override val state: StateFlow<VideoRecordingState> = _state.asStateFlow()
 
     private val _events = Channel<RecordedVideoEvent>(capacity = Channel.BUFFERED)
     override val events: Flow<RecordedVideoEvent> = _events.receiveAsFlow()
 
-    override suspend fun prepare(
-        request: RecordVideoRequest,
-        isStillWanted: () -> Boolean,
-    ) {
+    private var lastRecordingId = 0
+    private var preparingRecordingId: Int? = null
+    private var pendingRecording: PendingRecording? = null
+
+    override fun prepare(request: RecordVideoRequest): Boolean {
+        if (_state.value != VideoRecordingState.Idle) return false
+
         val recordingId = ++lastRecordingId
         preparingRecordingId = recordingId
+        _state.value = VideoRecordingState.Starting()
 
+        applicationScope.launch(mainDispatcher) {
+            prepareOutput(
+                recordingId = recordingId,
+                request = request,
+            )
+        }
+
+        return true
+    }
+
+    private suspend fun prepareOutput(
+        recordingId: Int,
+        request: RecordVideoRequest,
+    ) {
         val storageLocation = capturedItemRepository.storageLocation.first()
         if (recordingId != preparingRecordingId) return
 
@@ -99,9 +117,12 @@ internal class VideoRecorderImpl @Inject constructor(
         }
 
         when {
-            !isCurrent || !isStillWanted() -> output?.let { discard(it) }
+            !isCurrent -> output?.let { discard(it) }
 
-            output == null -> _events.trySend(RecordedVideoEvent.OutputUnavailable)
+            output == null -> {
+                _state.value = VideoRecordingState.Idle
+                _events.trySend(RecordedVideoEvent.OutputUnavailable)
+            }
 
             else -> {
                 if (location == CaptureLocation.Unavailable) {
@@ -150,29 +171,45 @@ internal class VideoRecorderImpl @Inject constructor(
         }
     }
 
-    override fun onStartSoundPlayed(
-        recordingId: Int,
-        paused: Boolean,
-        muted: Boolean,
-    ) {
-        val pending = pendingRecording ?: return
-        if (pending.id != recordingId || pending.phase != Phase.WAITING_FOR_SOUND) return
+    override fun onStartSoundPlayed(recordingId: Int) {
+        val pending = pendingRecording?.takeIf { pending ->
+            pending.id == recordingId && pending.phase == Phase.WAITING_FOR_SOUND
+        }
+        val active = _state.value as? VideoRecordingState.Active
+
+        if (pending == null || active == null) return
 
         pending.phase = Phase.STARTED
-        recordingSession.setMuted(muted)
+        recordingSession.setMuted(active.isMuted)
 
-        if (!paused) {
+        if (!active.isPaused) {
             recordingSession.setPaused(false)
         }
     }
 
     override fun setPaused(paused: Boolean) {
+        _state.update { state ->
+            when (state) {
+                is VideoRecordingState.Idle -> state
+                is VideoRecordingState.Starting -> state.copy(isPaused = paused)
+                is VideoRecordingState.Recording -> state.copy(isPaused = paused)
+            }
+        }
+
         if (pendingRecording?.phase == Phase.STARTED) {
             recordingSession.setPaused(paused)
         }
     }
 
     override fun setMuted(muted: Boolean) {
+        _state.update { state ->
+            when (state) {
+                is VideoRecordingState.Idle -> state
+                is VideoRecordingState.Starting -> state.copy(isMuted = muted)
+                is VideoRecordingState.Recording -> state.copy(isMuted = muted)
+            }
+        }
+
         if (pendingRecording?.phase == Phase.STARTED) {
             recordingSession.setMuted(muted)
         }
@@ -193,41 +230,55 @@ internal class VideoRecorderImpl @Inject constructor(
         pending.phase = Phase.CANCELLED
         pendingRecording = null
         recordingSession.stop()
-        _events.trySend(RecordedVideoEvent.Abandoned)
+        _state.value = VideoRecordingState.Idle
     }
 
     private fun abandon(pending: PendingRecording) {
         pendingRecording = null
         discard(pending.output)
-        _events.trySend(RecordedVideoEvent.Abandoned)
+        _state.value = VideoRecordingState.Idle
     }
 
     private fun onRecordingEvent(
         recording: PendingRecording,
         event: RecordingEvent,
     ) {
-        if (recording === pendingRecording) {
-            _events.trySend(recordedVideoEvent(event))
-        }
+        val isCurrent = recording === pendingRecording
 
-        if (event is RecordingEvent.Finalized) {
-            finish(
+        when (event) {
+            is RecordingEvent.Started -> if (isCurrent) {
+                markStarted()
+            }
+
+            is RecordingEvent.Progressed -> if (isCurrent) {
+                setDuration(event.recordedDurationNanos.nanoseconds)
+            }
+
+            is RecordingEvent.Finalized -> finish(
                 recording = recording,
                 outcome = event.outcome,
             )
         }
     }
 
-    private fun recordedVideoEvent(event: RecordingEvent): RecordedVideoEvent {
-        return when (event) {
-            is RecordingEvent.Started -> RecordedVideoEvent.Started
+    private fun markStarted() {
+        _state.update { state ->
+            when (state) {
+                is VideoRecordingState.Starting -> VideoRecordingState.Recording(
+                    isPaused = state.isPaused,
+                    isMuted = state.isMuted,
+                )
 
-            is RecordingEvent.Progressed -> {
-                RecordedVideoEvent.Progressed(duration = event.recordedDurationNanos.nanoseconds)
+                else -> state
             }
+        }
+    }
 
-            is RecordingEvent.Finalized -> {
-                RecordedVideoEvent.Finished(outcome = event.outcome)
+    private fun setDuration(duration: Duration) {
+        _state.update { state ->
+            when (state) {
+                is VideoRecordingState.Recording -> state.copy(duration = duration)
+                else -> state
             }
         }
     }
@@ -238,6 +289,8 @@ internal class VideoRecorderImpl @Inject constructor(
     ) {
         if (recording === pendingRecording) {
             pendingRecording = null
+            _state.value = VideoRecordingState.Idle
+            _events.trySend(RecordedVideoEvent.Finished(outcome = outcome))
         }
 
         if (recording.phase == Phase.CANCELLED) {
@@ -260,7 +313,7 @@ internal class VideoRecorderImpl @Inject constructor(
         if (preparingRecordingId == null) return
 
         preparingRecordingId = null
-        _events.trySend(RecordedVideoEvent.Abandoned)
+        _state.value = VideoRecordingState.Idle
     }
 
     private fun save(output: RecordingOutput) {

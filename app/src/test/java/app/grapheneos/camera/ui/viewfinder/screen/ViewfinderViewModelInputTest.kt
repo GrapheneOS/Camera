@@ -3,6 +3,7 @@ package app.grapheneos.camera.ui.viewfinder.screen
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
@@ -12,7 +13,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Recordi
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -39,10 +39,14 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
             }
 
             viewModel.onAction(CaptureAction.VolumeKeyEvent.Pressed(VolumeKey.UP))
-            verify(exactly = 0) { recordingDelegate.requestRecording() }
+            verify(exactly = 0) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
 
             viewModel.onAction(CaptureAction.VolumeKeyEvent.Released(VolumeKey.UP))
-            verify(exactly = 1) { recordingDelegate.requestRecording() }
+            verify(exactly = 1) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
         }
     }
 
@@ -69,7 +73,9 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
                 viewModel.onAction(CaptureAction.VolumeKeyEvent.Released(VolumeKey.DOWN))
             }
 
-            verify(exactly = 0) { recordingDelegate.requestRecording() }
+            verify(exactly = 0) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
             verify(exactly = 0) { captureDelegate.takePicture() }
         }
     }
@@ -107,10 +113,12 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
             stateHolder.update { it.copy(mode = CameraMode.VIDEO) }
 
             viewModel.onAction(CaptureAction.CaptureButtonClicked)
-            verify(exactly = 1) { recordingDelegate.requestRecording() }
+            verify(exactly = 1) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
 
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
             viewModel.onAction(CaptureAction.CaptureKeyPressed)
             verify(exactly = 1) { recordingDelegate.requestStop() }
@@ -240,9 +248,9 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
         runTest {
             val viewModel = createViewModel()
 
-            RECORDING_PHASES.forEach { phase ->
+            ACTIVE_RECORDINGS.forEach { operation ->
                 stateHolder.update { state ->
-                    state.copy(recording = state.recording.copy(phase = phase))
+                    state.copy(recording = state.recording.copy(operation = operation))
                 }
                 viewModel.onAction(CameraAction.LensSwitchClicked)
             }
@@ -256,9 +264,9 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
         runTest {
             val viewModel = createViewModel()
 
-            RECORDING_PHASES.forEach { phase ->
+            ACTIVE_RECORDINGS.forEach { operation ->
                 stateHolder.update { state ->
-                    state.copy(recording = state.recording.copy(phase = phase))
+                    state.copy(recording = state.recording.copy(operation = operation))
                 }
                 viewModel.onAction(CaptureAction.GalleryClicked)
                 viewModel.onAction(CaptureAction.GalleryLongClicked)
@@ -367,6 +375,9 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     private companion object {
-        val RECORDING_PHASES = listOf(RecordingPhase.STARTING, RecordingPhase.RECORDING)
+        val ACTIVE_RECORDINGS = listOf(
+            VideoRecordingState.Starting(),
+            VideoRecordingState.Recording(),
+        )
     }
 }
