@@ -125,19 +125,8 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     override fun setMuted(muted: Boolean) {
-        if (operation !is VideoRecordingState.Active) return
-
         videoRecorder.setMuted(muted)
         syncWithRecorder()
-
-        postEffect(
-            Effect.ShowMessage(
-                when {
-                    muted -> R.string.video_audio_recording_muted
-                    else -> R.string.video_audio_recording_unmuted
-                },
-            ),
-        )
     }
 
     override fun requestStop() {
