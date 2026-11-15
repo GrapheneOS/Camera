@@ -13,7 +13,6 @@ import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -93,12 +92,10 @@ import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderViewRenderer
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
-import com.google.android.material.imageview.ShapeableImageView
 import com.google.android.material.snackbar.Snackbar
 import com.google.zxing.BarcodeFormat
 import dagger.hilt.android.AndroidEntryPoint
@@ -225,17 +222,11 @@ open class MainActivity : AppCompatActivity() {
     val tabLayout: BottomTabLayout
         get() = binding.cameraModeTabs
 
-    val timerView: TextView
-        get() = binding.timer
-
     val qrOverlay: QROverlay
         get() = binding.qrOverlay
 
     val mainOverlay: ImageView
         get() = binding.mainOverlay
-
-    val muteToggle: ShapeableImageView
-        get() = binding.muteToggle
 
     internal val previewFrames: PreviewFrameHolder by lazy {
         PreviewFrameHolderImpl(
@@ -612,10 +603,6 @@ open class MainActivity : AppCompatActivity() {
         azToggle.key = BarcodeFormat.AZTEC.name
 
         selectBarcodeFormatToggles()
-
-        muteToggle.setOnClickListener {
-            viewfinder.onAction(RecordingAction.MuteToggleClicked)
-        }
     }
 
     private fun setUpNavigation() {
@@ -656,7 +643,8 @@ open class MainActivity : AppCompatActivity() {
                         bottom = previewBounds.bottom.toDp(),
                     ),
                     previewBottom = (overlay.height - previewBounds.bottom).toDp(),
-                    modeStrip = (overlay.bottom - tabLayout.top).toDp(),
+                    modeStripTop = (overlay.bottom - tabLayout.top).toDp(),
+                    modeStripBottom = (overlay.bottom - tabLayout.bottom).toDp(),
                     bottomRow = (overlay.bottom - binding.bottomRow.bottom).toDp(),
                 )
             }
@@ -715,24 +703,6 @@ open class MainActivity : AppCompatActivity() {
         callback: View.OnClickListener?,
     ) {
         showMessage(getString(msg), action, callback)
-    }
-
-    /**
-     * The mute toggle signals its state through an icon, a background colour and a tooltip, and a
-     * tooltip is supplementary text rather than a view's label, so the state was never described
-     * to accessibility services at all. Set all four together here so they cannot drift apart.
-     */
-    fun setMuteToggleState(muted: Boolean) {
-        muteToggle.setImageResource(if (muted) R.drawable.mic_off else R.drawable.mic_on)
-        muteToggle.setBackgroundColor(
-            if (muted) getColor(android.R.color.darker_gray) else getColor(R.color.red)
-        )
-        muteToggle.tooltipText = getString(
-            if (muted) R.string.tap_to_unmute_audio else R.string.tap_to_mute_audio
-        )
-        muteToggle.contentDescription = getString(
-            if (muted) R.string.unmute_audio else R.string.mute_audio
-        )
     }
 
     fun showMessage(message: String) {

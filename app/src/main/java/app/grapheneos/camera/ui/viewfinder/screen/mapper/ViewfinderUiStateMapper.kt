@@ -158,6 +158,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
 
         return RecordingUiModel(
             isActive = recording.isActive(),
+            isPaused = recording.isPaused,
             isMuted = recording.isMuted,
             muteToggleVisible = recording.isRecording() && includeAudio,
             timerVisible = recording.isRecording(),

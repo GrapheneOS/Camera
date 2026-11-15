@@ -406,13 +406,14 @@ class ViewfinderUiStateMapperTest {
     }
 
     @Test
-    fun pausedRecording_offersToResume() {
+    fun pausedRecording_offersToResumeAndSaysItIsPaused() {
         val state = map(
             mode = CameraMode.VIDEO,
             recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING, isPaused = true),
         )
 
         assertEquals(StartButtonUiModel.PauseResume(isPaused = true), state.shutterRow.startButton)
+        assertTrue(state.recording.isPaused)
     }
 
     @Test

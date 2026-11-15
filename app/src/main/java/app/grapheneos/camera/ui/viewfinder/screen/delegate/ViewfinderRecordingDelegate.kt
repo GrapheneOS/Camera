@@ -41,7 +41,7 @@ interface ViewfinderRecordingDelegate {
     fun onStartSoundPlayed(recordingId: Int)
 
     fun setPaused(paused: Boolean)
-    fun toggleMute()
+    fun setMuted(muted: Boolean)
 
     fun requestStop()
     fun markStopped()
@@ -128,17 +128,15 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     // Any active phase, not only RECORDING: the user may have paused before the recording actually
     // started.
     override fun setPaused(paused: Boolean) {
-        if (!stateHolder.state.value.recording.isActive()) return
+        if (!state.recording.isActive()) return
 
         update { it.copy(isPaused = paused) }
         videoRecorder.setPaused(paused)
     }
 
-    override fun toggleMute() {
-        val recording = state.recording
-        if (!recording.isActive()) return
+    override fun setMuted(muted: Boolean) {
+        if (!state.recording.isActive()) return
 
-        val muted = !recording.isMuted
         update { it.copy(isMuted = muted) }
         videoRecorder.setMuted(muted)
 
@@ -197,7 +195,7 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     private fun onOutputUnavailable() {
-        if (!stateHolder.state.value.isCaptureSession) {
+        if (!state.isCaptureSession) {
             _recordingEvents.trySend(ViewfinderRecordingEvent.OutputUnavailable)
         }
 

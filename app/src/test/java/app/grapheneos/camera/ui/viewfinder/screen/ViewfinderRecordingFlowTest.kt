@@ -235,7 +235,7 @@ class ViewfinderRecordingFlowTest {
 
             viewModel.onAction(RecordingAction.RecordingRequested)
             viewModel.onAction(RecordingAction.RecordingPauseToggled(paused = true))
-            viewModel.onAction(RecordingAction.MuteToggleClicked)
+            viewModel.onAction(RecordingAction.MuteToggled(muted = true))
             finishStartSound(viewModel = viewModel, effects = effects)
 
             verify(exactly = 1) { recordingSession.start(request = any(), onEvent = any()) }

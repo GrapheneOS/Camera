@@ -1,14 +1,11 @@
 package app.grapheneos.camera.ui.camerascreen
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
-import app.grapheneos.camera.ui.components.motion.FADE_IN
-import app.grapheneos.camera.ui.components.motion.FADE_OUT
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreen
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenModel
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
@@ -37,7 +34,7 @@ internal fun CameraOverlay(
     onQuickSettingsNavigate: (QuickSettingsNavEvent) -> Unit,
     onCaptureButtonClick: () -> Unit,
 ) {
-    val shutterRowBottomInset = insets.modeStrip + SHUTTER_ROW_BOTTOM_PADDING
+    val shutterRowBottomInset = insets.modeStripTop + SHUTTER_ROW_BOTTOM_PADDING
     val shutterRowInset = shutterRowBottomInset + CaptureButtonSize.Regular.diameter
 
     ViewfinderOverlay(screenModel = viewfinder) { uiState ->
@@ -55,28 +52,23 @@ internal fun CameraOverlay(
                 screenModel = previewOverlays,
             )
 
-            AnimatedVisibility(
+            StatusBarLayer(
                 visible = statusBarVisible,
-                enter = FADE_IN,
-                exit = FADE_OUT,
-            ) {
-                StatusBarLayer(
-                    statusBar = statusBar,
-                    sheetState = sheetState,
-                    enabled = controlsEnabled && statusBarVisible,
-                    height = insets.previewBounds.top,
-                    reserveCancelButtonSpace = uiState.cancelButtonVisible,
-                    onItemClick = { setting ->
-                        viewfinder.onAction(SettingsAction.StatusBarClicked(setting))
-                    },
-                )
-            }
+                statusBar = statusBar,
+                sheetState = sheetState,
+                enabled = controlsEnabled,
+                height = insets.previewBounds.top,
+                reserveCancelButtonSpace = uiState.cancelButtonVisible,
+                onItemClick = { setting ->
+                    viewfinder.onAction(SettingsAction.StatusBarClicked(setting))
+                },
+            )
             SettingsButtonLayer(
                 uiState = uiState,
                 visible = controlsShown,
                 enabled = controlsEnabled,
                 bottomInset = insets.bottomRow,
-                onClick = { viewfinder.onAction(SettingsAction.QuickSettingsButtonClicked) },
+                onAction = viewfinder::onAction,
             )
             QuickSettingsScreen(
                 screenModel = quickSettings,
@@ -94,6 +86,8 @@ internal fun CameraOverlay(
             CaptureControlsLayer(
                 uiState = uiState,
                 shutterRowBottomInset = shutterRowBottomInset,
+                modeStripTopInset = insets.modeStripTop,
+                modeStripBottomInset = insets.modeStripBottom,
                 onPanel = insets.previewBottom >= shutterRowInset,
                 onCaptureButtonClick = onCaptureButtonClick,
                 onAction = viewfinder::onAction,
