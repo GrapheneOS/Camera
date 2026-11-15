@@ -1,7 +1,10 @@
 package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
@@ -18,26 +21,36 @@ import javax.inject.Inject
 import kotlinx.collections.immutable.toImmutableSet
 
 interface ViewfinderUiStateMapper {
-    fun map(state: ViewfinderState): ViewfinderUiState
+
+    fun map(
+        state: ViewfinderState,
+        interactions: ViewfinderInteractions,
+    ): ViewfinderUiState
 }
 
 internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiStateMapper {
 
-    override fun map(state: ViewfinderState): ViewfinderUiState {
+    override fun map(
+        state: ViewfinderState,
+        interactions: ViewfinderInteractions,
+    ): ViewfinderUiState {
         return ViewfinderUiState(
             mode = state.mode,
             lensFacing = state.session.lensFacing,
             preview = preview(state),
             modeTabs = modeTabs(state),
-            shutterRow = shutterRow(state),
-            cancelButtonVisible = state.canCancelCaptureSession(),
+            shutterRow = shutterRow(
+                state = state,
+                interactions = interactions,
+            ),
+            cancelButtonVisible = interactions.canCancelCaptureSession,
             recording = recording(state),
             qr = qr(state),
             iconRotationDegrees = iconRotationDegrees(state),
             captureResult = captureResult(state),
             keepScreenOn = keepScreenOn(state),
             isSelfIlluminating = state.selfIlluminates(),
-            isSettingsPanelAvailable = state.isSettingsPanelAvailable(),
+            isSettingsPanelAvailable = interactions.canOpenQuickSettings,
             selfTimerRemaining = state.capture.selfTimerRemaining,
             isTakingPicture = state.capture.isTakingPicture,
             handlesVolumeKeys = state.settings.volumeKeyAction != VolumeKeyAction.VOLUME,
@@ -71,7 +84,10 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             !state.capture.isSelfTimerRunning()
     }
 
-    private fun shutterRow(state: ViewfinderState): ShutterRowUiModel {
+    private fun shutterRow(
+        state: ViewfinderState,
+        interactions: ViewfinderInteractions,
+    ): ShutterRowUiModel {
         val controls = when {
             state.capture.hasResult() -> ShutterRowUiModel(
                 startButton = StartButtonUiModel.Retake,
@@ -109,46 +125,51 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
                     else -> StartButtonUiModel.Gallery(
                         thumbnail = state.gallery.thumbnail,
                         isSaving = state.capture.isSavingPicture,
+                        enabled = interactions.canOpenGallery,
                     )
                 },
-                endButton = EndButtonUiModel.LensSwitch,
+                endButton = EndButtonUiModel.LensSwitch(
+                    enabled = interactions.canSwitchLens,
+                ),
             )
         }
 
-        return controls.copy(captureButton = captureButton(state))
-    }
-
-    private fun captureButton(state: ViewfinderState): CaptureButtonUiModel {
-        val isShutterHeld = state.capture.isShutterHeld
-
-        return CaptureButtonUiModel(
-            kind = captureButtonKind(state),
-            visible = !isShutterHeld,
-            enabled = !state.capture.isTakingPicture && !isShutterHeld,
+        return controls.copy(
+            captureButton = CaptureButtonUiModel(
+                kind = captureButtonKind(state),
+                visible = !state.capture.isShutterHeld,
+                enabled = interactions.captureControl != CaptureControl.NONE,
+            ),
         )
     }
 
     private fun captureButtonKind(state: ViewfinderState): CaptureButtonKind {
-        val selfTimerRemaining = state.capture.selfTimerRemaining
-
         return when {
             state.capture.hasResult() -> CaptureButtonKind.Confirm
+            else -> modeCaptureButtonKind(state)
+        }
+    }
 
-            state.isQrMode() -> CaptureButtonKind.Torch(
-                isEnabled = state.session.isTorchEnabled,
-            )
+    private fun modeCaptureButtonKind(state: ViewfinderState): CaptureButtonKind {
+        val selfTimerRemaining = state.capture.selfTimerRemaining
 
-            state.isVideoMode() -> CaptureButtonKind.Video(
+        return when (state.mode.category) {
+            CameraModeCategory.PHOTO -> when (selfTimerRemaining) {
+                null -> CaptureButtonKind.Photo
+                else -> CaptureButtonKind.SelfTimer(
+                    remaining = selfTimerRemaining,
+                    total = state.settings.selfTimerDuration,
+                )
+            }
+
+            CameraModeCategory.VIDEO -> CaptureButtonKind.Video(
                 isRecording = state.recording.isActive(),
                 includesAudio = state.settings.includeAudio,
             )
 
-            selfTimerRemaining != null -> CaptureButtonKind.SelfTimer(
-                remaining = selfTimerRemaining,
-                total = state.settings.selfTimerDuration,
+            CameraModeCategory.QR -> CaptureButtonKind.Torch(
+                isEnabled = state.session.isTorchEnabled,
             )
-
-            else -> CaptureButtonKind.Photo
         }
     }
 

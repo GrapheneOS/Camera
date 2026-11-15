@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.model.state
 
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
@@ -36,26 +37,22 @@ data class ViewfinderState(
 ) {
 
     fun isQrMode(): Boolean {
-        return mode.isQr
+        return mode.category == CameraModeCategory.QR
     }
 
     fun isVideoMode(): Boolean {
-        return mode.isVideo
+        return mode.category == CameraModeCategory.VIDEO
     }
 
     fun modeStripTarget(): CameraMode {
         return modeStrip.pendingMode ?: mode
     }
 
-    fun isPhotoMode(): Boolean {
-        return !isQrMode() && !isVideoMode()
-    }
-
     fun aspectRatio(): AspectRatio {
-        return when {
-            isVideoMode() -> AspectRatio.RATIO_16_9
-            isQrMode() -> AspectRatio.RATIO_4_3
-            else -> settings.aspectRatio
+        return when (mode.category) {
+            CameraModeCategory.PHOTO -> settings.aspectRatio
+            CameraModeCategory.VIDEO -> AspectRatio.RATIO_16_9
+            CameraModeCategory.QR -> AspectRatio.RATIO_4_3
         }
     }
 
@@ -74,12 +71,6 @@ data class ViewfinderState(
         return isCaptureSession && requiresVideoModeOnly && isAwaitingReview
     }
 
-    fun canCancelCaptureSession(): Boolean {
-        return isCaptureSession &&
-            !capture.isSelfTimerRunning() &&
-            !recording.isRecording()
-    }
-
     fun includesLocation(): Boolean {
         return settings.geoTagging && AppPermission.LOCATION !in missingPermissions
     }
@@ -91,9 +82,5 @@ data class ViewfinderState(
     fun selfIlluminates(): Boolean {
         return modeSettings.flashMode == FlashMode.SELF_ILLUMINATION &&
             session.lensFacing == LensFacing.FRONT
-    }
-
-    fun isSettingsPanelAvailable(): Boolean {
-        return !(capture.isSelfTimerRunning() || isQrMode())
     }
 }

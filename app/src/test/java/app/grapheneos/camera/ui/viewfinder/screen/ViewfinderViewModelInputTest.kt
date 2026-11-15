@@ -10,7 +10,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Capture
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
@@ -19,8 +18,6 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -239,29 +236,33 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun lensSwitchClicked_whileRecording_leavesTheLens() {
+    fun lensSwitchClicked_fromTheStartOfARecording_leavesTheLens() {
         runTest {
             val viewModel = createViewModel()
-            stateHolder.update { state ->
-                state.copy(recording = state.recording.copy(phase = RecordingPhase.RECORDING))
-            }
 
-            viewModel.onAction(CameraAction.LensSwitchClicked)
+            RECORDING_PHASES.forEach { phase ->
+                stateHolder.update { state ->
+                    state.copy(recording = state.recording.copy(phase = phase))
+                }
+                viewModel.onAction(CameraAction.LensSwitchClicked)
+            }
 
             verify(exactly = 0) { cameraDelegate.switchLens(extensionMode = any()) }
         }
     }
 
     @Test
-    fun gallery_whileRecording_staysShut() {
+    fun gallery_fromTheStartOfARecording_staysShut() {
         runTest {
             val viewModel = createViewModel()
-            stateHolder.update { state ->
-                state.copy(recording = state.recording.copy(phase = RecordingPhase.RECORDING))
-            }
 
-            viewModel.onAction(CaptureAction.GalleryClicked)
-            viewModel.onAction(CaptureAction.GalleryLongClicked)
+            RECORDING_PHASES.forEach { phase ->
+                stateHolder.update { state ->
+                    state.copy(recording = state.recording.copy(phase = phase))
+                }
+                viewModel.onAction(CaptureAction.GalleryClicked)
+                viewModel.onAction(CaptureAction.GalleryLongClicked)
+            }
 
             verify(exactly = 0) { galleryDelegate.openGallery() }
             verify(exactly = 0) { galleryDelegate.shareLastCapturedItem() }
@@ -363,5 +364,9 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
             verify(exactly = 0) { galleryDelegate.openGallery() }
             verify(exactly = 0) { galleryDelegate.shareLastCapturedItem() }
         }
+    }
+
+    private companion object {
+        val RECORDING_PHASES = listOf(RecordingPhase.STARTING, RecordingPhase.RECORDING)
     }
 }

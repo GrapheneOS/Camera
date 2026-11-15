@@ -33,6 +33,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderModeDelegat
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderRecordingDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderSettingsDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
@@ -82,7 +83,7 @@ class ViewfinderRecordingFlowTest {
 
     private val mappedState = slot<ViewfinderState>()
     private val uiStateMapper = mockk<ViewfinderUiStateMapper>(relaxed = true) {
-        every { map(capture(mappedState)) } returns mockk()
+        every { map(state = capture(mappedState), interactions = any()) } returns mockk()
     }
     private val bindSettings = mockk<CameraBindSettings>()
     private val cameraBindSettingsMapper = mockk<CameraBindSettingsMapper> {
@@ -419,6 +420,7 @@ class ViewfinderRecordingFlowTest {
             locationDelegate = mockk(relaxed = true),
             uiStateMapper = uiStateMapper,
             cameraBindSettingsMapper = cameraBindSettingsMapper,
+            interactionsMapper = ViewfinderInteractionsMapperImpl(),
         )
     }
 

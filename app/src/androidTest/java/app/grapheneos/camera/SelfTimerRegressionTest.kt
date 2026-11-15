@@ -95,7 +95,9 @@ class SelfTimerRegressionTest {
             scenario.onActivity {
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.QR_SCAN))
             }
-            waitUntil(scenario, "QR mode is active") { it.viewfinder.uiState.value.mode.isQr }
+            waitUntil(scenario, "QR mode is active") {
+                it.viewfinder.uiState.value.mode == CameraMode.QR_SCAN
+            }
 
             scenario.onActivity { activity ->
                 activity.viewfinder.onAction(CaptureAction.SelfTimerCancelClicked)

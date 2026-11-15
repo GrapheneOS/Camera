@@ -19,6 +19,7 @@ import org.robolectric.RobolectricTestRunner
 class SwipeOutcomeMapperTest {
 
     private val mapper = SwipeOutcomeMapperImpl()
+    private val interactionsMapper = ViewfinderInteractionsMapperImpl()
 
     private val photoState = ViewfinderState(
         mode = CameraMode.CAMERA,
@@ -30,25 +31,25 @@ class SwipeOutcomeMapperTest {
     fun sidewaysSwipes_moveAcrossTheModeTabs() {
         assertEquals(
             SwipeOutcome.SelectAdjacentMode(offset = 1),
-            mapper.map(direction = SwipeDirection.LEFT, state = photoState),
+            outcome(direction = SwipeDirection.LEFT, state = photoState),
         )
         assertEquals(
             SwipeOutcome.SelectAdjacentMode(offset = -1),
-            mapper.map(direction = SwipeDirection.RIGHT, state = photoState),
+            outcome(direction = SwipeDirection.RIGHT, state = photoState),
         )
     }
 
     @Test
     fun verticalSwipes_outsideQrMode_doNothing() {
-        assertNull(mapper.map(direction = SwipeDirection.UP, state = photoState))
-        assertNull(mapper.map(direction = SwipeDirection.DOWN, state = photoState))
+        assertNull(outcome(direction = SwipeDirection.UP, state = photoState))
+        assertNull(outcome(direction = SwipeDirection.DOWN, state = photoState))
     }
 
     @Test
     fun sidewaysSwipes_whileTheSettingsAreOpen_doNotChangeTheMode() {
         val open = photoState.copy(isSettingsPanelOpen = true)
 
-        assertNull(mapper.map(direction = SwipeDirection.LEFT, state = open))
+        assertNull(outcome(direction = SwipeDirection.LEFT, state = open))
     }
 
     @Test
@@ -58,19 +59,19 @@ class SwipeOutcomeMapperTest {
 
         assertEquals(
             SwipeOutcome.ShowQrFormats,
-            mapper.map(direction = SwipeDirection.UP, state = qrState),
+            outcome(direction = SwipeDirection.UP, state = qrState),
         )
-        assertNull(mapper.map(direction = SwipeDirection.UP, state = scanningAll))
+        assertNull(outcome(direction = SwipeDirection.UP, state = scanningAll))
     }
 
     @Test
-    fun swipes_whileRecording_doNothing() {
-        val recording = photoState.copy(
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
-        )
+    fun swipes_fromTheStartOfARecording_doNothing() {
+        listOf(RecordingPhase.STARTING, RecordingPhase.RECORDING).forEach { phase ->
+            val recording = photoState.copy(recording = ViewfinderRecordingState(phase = phase))
 
-        SwipeDirection.entries.forEach { direction ->
-            assertNull(mapper.map(direction = direction, state = recording))
+            SwipeDirection.entries.forEach { direction ->
+                assertNull(outcome(direction = direction, state = recording))
+            }
         }
     }
 
@@ -81,7 +82,7 @@ class SwipeOutcomeMapperTest {
         )
 
         SwipeDirection.entries.forEach { direction ->
-            assertNull(mapper.map(direction = direction, state = counting))
+            assertNull(outcome(direction = direction, state = counting))
         }
     }
 
@@ -89,6 +90,17 @@ class SwipeOutcomeMapperTest {
     fun sidewaysSwipes_withoutModeTabs_doNothing() {
         val withoutTabs = photoState.copy(showsCameraModeTabs = false)
 
-        assertNull(mapper.map(direction = SwipeDirection.LEFT, state = withoutTabs))
+        assertNull(outcome(direction = SwipeDirection.LEFT, state = withoutTabs))
+    }
+
+    private fun outcome(
+        direction: SwipeDirection,
+        state: ViewfinderState,
+    ): SwipeOutcome? {
+        return mapper.map(
+            direction = direction,
+            state = state,
+            interactions = interactionsMapper.map(state),
+        )
     }
 }

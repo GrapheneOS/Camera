@@ -83,7 +83,6 @@ internal fun ViewfinderShutterRow(
             CenterButton(
                 captureButton = shutterRow.captureButton,
                 onCaptureButtonClick = onCaptureButtonClick,
-                onAction = onAction,
             )
         }
         ShutterRowSlot(size = SQUARE_BUTTON_SIZE) {
@@ -143,18 +142,12 @@ private fun StartButton(
 private fun CenterButton(
     captureButton: CaptureButtonUiModel,
     onCaptureButtonClick: () -> Unit,
-    onAction: (ViewfinderAction) -> Unit,
 ) {
     if (!captureButton.visible) return
 
     ViewfinderCaptureButton(
         captureButton = captureButton,
-        onClick = {
-            when (captureButton.kind) {
-                CaptureButtonKind.Confirm -> onAction(CaptureAction.ConfirmClicked)
-                else -> onCaptureButtonClick()
-            }
-        },
+        onClick = onCaptureButtonClick,
     )
 }
 
@@ -165,7 +158,7 @@ private fun EndButton(
     onAction: (ViewfinderAction) -> Unit,
 ) {
     when (button) {
-        EndButtonUiModel.LensSwitch -> {
+        is EndButtonUiModel.LensSwitch -> {
             val description = stringResource(R.string.flip_camera)
 
             LensSwitchButton(
@@ -173,6 +166,7 @@ private fun EndButton(
                 onClick = { onAction(CameraAction.LensSwitchClicked) },
                 icon = Icons.Rounded.Cached,
                 modifier = Modifier.semantics { contentDescription = description },
+                enabled = button.enabled,
             )
         }
 
@@ -216,6 +210,7 @@ private fun GalleryButton(
         image = image,
         onClick = { onAction(CaptureAction.GalleryClicked) },
         modifier = Modifier.semantics { contentDescription = description },
+        enabled = gallery.enabled,
         progress = when {
             showsProgress -> RingProgress.Indeterminate
             else -> RingProgress.None
@@ -293,6 +288,28 @@ private fun ViewfinderShutterRowPreview() {
     CameraPreviewTheme {
         ViewfinderShutterRow(
             shutterRow = ShutterRowUiModel(),
+            lensFacing = LensFacing.BACK,
+            onCaptureButtonClick = {},
+            onAction = {},
+        )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun ViewfinderShutterRowStartingPreview() {
+    CameraPreviewTheme {
+        ViewfinderShutterRow(
+            shutterRow = ShutterRowUiModel(
+                startButton = StartButtonUiModel.Gallery(enabled = false),
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.Video(
+                        isRecording = true,
+                        includesAudio = true,
+                    ),
+                ),
+                endButton = EndButtonUiModel.LensSwitch(enabled = false),
+            ),
             lensFacing = LensFacing.BACK,
             onCaptureButtonClick = {},
             onAction = {},

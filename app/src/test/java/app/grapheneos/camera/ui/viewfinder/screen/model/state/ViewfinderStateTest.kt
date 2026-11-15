@@ -9,7 +9,6 @@ import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
 import com.google.zxing.BarcodeFormat
-import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,10 +26,6 @@ class ViewfinderStateTest {
                 val state = state(mode = mode, requiresVideoModeOnly = requiresVideoModeOnly)
 
                 assertEquals(mode == CameraMode.VIDEO, state.isVideoMode())
-                assertEquals(
-                    mode != CameraMode.VIDEO && mode != CameraMode.QR_SCAN,
-                    state.isPhotoMode(),
-                )
             }
         }
     }
@@ -111,24 +106,6 @@ class ViewfinderStateTest {
         assertTrue(state(modeSettings = enabled, session = front).selfIlluminates())
         assertFalse(state(modeSettings = enabled, session = back).selfIlluminates())
         assertFalse(state(session = front).selfIlluminates())
-    }
-
-    @Test
-    fun isSettingsPanelAvailable_outsideTheSelfTimerAndQrMode() {
-        val photo = state()
-
-        assertTrue(photo.isSettingsPanelAvailable())
-        assertTrue(
-            photo
-                .copy(recording = ViewfinderRecordingState(phase = RecordingPhase.STARTING))
-                .isSettingsPanelAvailable(),
-        )
-        assertFalse(
-            photo
-                .copy(capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds))
-                .isSettingsPanelAvailable(),
-        )
-        assertFalse(state(mode = CameraMode.QR_SCAN).isSettingsPanelAvailable())
     }
 
     @Test

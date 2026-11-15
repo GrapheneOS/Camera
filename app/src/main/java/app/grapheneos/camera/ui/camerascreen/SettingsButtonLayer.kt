@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
@@ -25,7 +26,7 @@ internal fun BoxScope.SettingsButtonLayer(
 
     SelfIlluminationTheme(selfIlluminating = uiState.isSelfIlluminating) {
         ViewfinderBottomRow(
-            isVideoMode = uiState.mode.isVideo,
+            isVideoMode = uiState.mode.category == CameraModeCategory.VIDEO,
             muteToggleVisible = uiState.recording.muteToggleVisible,
             isMuted = uiState.recording.isMuted,
             onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },

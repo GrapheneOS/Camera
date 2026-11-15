@@ -6,6 +6,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
 
@@ -33,6 +34,9 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
     private val state: ViewfinderState
         get() = stateHolder.state.value
 
+    private val interactions: ViewfinderInteractions
+        get() = stateHolder.interactions.value
+
     override fun bind(stateHolder: ViewfinderStateHolder) {
         this.stateHolder = stateHolder
     }
@@ -41,6 +45,7 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
         val outcome = swipeOutcomeMapper.map(
             direction = direction,
             state = state,
+            interactions = interactions,
         )
 
         when (outcome) {
@@ -73,7 +78,7 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
         // The strip is untouchable during a recording but not while its start sound still plays,
         // and rebinding the camera there starts the queued recording on a dead recorder. The touch
         // may already have dragged the strip, so put it back on the mode the camera is really in.
-        if (state.recording.isActive()) {
+        if (!interactions.canSwitchMode) {
             moveStrip(pendingMode = null)
             return
         }

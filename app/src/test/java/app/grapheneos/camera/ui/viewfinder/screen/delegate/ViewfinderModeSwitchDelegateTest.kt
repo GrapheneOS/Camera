@@ -95,7 +95,7 @@ class ViewfinderModeSwitchDelegateTest {
     }
 
     @Test
-    fun sidewaysSwipes_moveAcrossTheModes() {
+    fun adjacentModeSwipes_moveAcrossTheModes() {
         delegate.onPreviewSwiped(SwipeDirection.LEFT)
         assertEquals(CameraMode.VIDEO, state().modeStripTarget())
 

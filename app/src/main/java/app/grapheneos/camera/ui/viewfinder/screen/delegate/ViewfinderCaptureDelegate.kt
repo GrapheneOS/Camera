@@ -29,6 +29,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderDialog
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
@@ -98,6 +99,9 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
 
     private val state: ViewfinderState
         get() = stateHolder.state.value
+
+    private val interactions: ViewfinderInteractions
+        get() = stateHolder.interactions.value
 
     private var host: ViewfinderHost? = null
     private var isScreenStarted = false
@@ -219,7 +223,7 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     }
 
     override fun cancelSession() {
-        if (!state.canCancelCaptureSession()) return
+        if (!interactions.canCancelCaptureSession) return
 
         postEffect(Effect.CaptureResult.Cancelled)
     }
