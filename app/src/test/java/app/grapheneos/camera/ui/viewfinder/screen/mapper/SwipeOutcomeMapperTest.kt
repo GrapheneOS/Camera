@@ -2,9 +2,9 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
@@ -66,8 +66,12 @@ class SwipeOutcomeMapperTest {
 
     @Test
     fun swipes_fromTheStartOfARecording_doNothing() {
-        listOf(RecordingPhase.STARTING, RecordingPhase.RECORDING).forEach { phase ->
-            val recording = photoState.copy(recording = ViewfinderRecordingState(phase = phase))
+        val operations = listOf(VideoRecordingState.Starting(), VideoRecordingState.Recording())
+
+        operations.forEach { operation ->
+            val recording = photoState.copy(
+                recording = ViewfinderRecordingState(operation = operation),
+            )
 
             SwipeDirection.entries.forEach { direction ->
                 assertNull(outcome(direction = direction, state = recording))

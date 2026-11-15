@@ -5,6 +5,7 @@ import app.grapheneos.camera.data.camera.model.BindOutcome
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
@@ -14,7 +15,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Lifecyc
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderBindTarget
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
 import io.mockk.coEvery
 import io.mockk.every
@@ -198,7 +198,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
         runTest {
             createViewModel()
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
             }
             val state = stateHolder.state.value
 
@@ -229,7 +229,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
         runTest {
             val viewModel = createViewModel()
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
             }
 
             viewModel.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
@@ -249,7 +249,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
                         availableModes = setOf(CameraMode.CAMERA, CameraMode.VIDEO),
                     ),
                     mode = CameraMode.VIDEO,
-                    recording = it.recording.copy(phase = RecordingPhase.STARTING),
+                    recording = it.recording.copy(operation = VideoRecordingState.Starting()),
                 )
             }
 

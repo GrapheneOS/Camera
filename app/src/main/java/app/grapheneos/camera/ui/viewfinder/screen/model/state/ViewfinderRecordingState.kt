@@ -1,23 +1,20 @@
 package app.grapheneos.camera.ui.viewfinder.screen.model.state
 
 import app.grapheneos.camera.data.core.model.DeviceOrientation
-import kotlin.time.Duration
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 
 data class ViewfinderRecordingState(
-    val phase: RecordingPhase = RecordingPhase.IDLE,
-    val duration: Duration = Duration.ZERO,
-    val isPaused: Boolean = false,
-    val isMuted: Boolean = false,
+    val operation: VideoRecordingState = VideoRecordingState.Idle,
     val isSaving: Boolean = false,
     val retriesOnceStreaming: Boolean = false,
     val orientationAtStart: DeviceOrientation? = null,
 ) {
 
     fun isActive(): Boolean {
-        return phase != RecordingPhase.IDLE
+        return operation is VideoRecordingState.Active
     }
 
     fun isRecording(): Boolean {
-        return phase == RecordingPhase.RECORDING
+        return operation is VideoRecordingState.Recording
     }
 }

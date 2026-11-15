@@ -3,21 +3,18 @@ package app.grapheneos.camera.ui.viewfinder.screen.delegate
 import android.net.Uri
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.RecordingOutcome
-import app.grapheneos.camera.di.core.ApplicationScope
-import app.grapheneos.camera.di.core.MainImmediateDispatcher
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorder
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -32,7 +29,6 @@ interface ViewfinderRecordingDelegate {
 
     fun onScreenDestroyed()
 
-    fun requestRecording()
     fun prepareRecording(
         includeLocation: Boolean,
         outputUri: Uri?,
@@ -44,7 +40,6 @@ interface ViewfinderRecordingDelegate {
     fun setMuted(muted: Boolean)
 
     fun requestStop()
-    fun markStopped()
 
     fun retryOnceStreaming()
     fun takeRetry(): Boolean
@@ -52,14 +47,15 @@ interface ViewfinderRecordingDelegate {
 
 internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     private val videoRecorder: VideoRecorder,
-    @ApplicationScope private val applicationScope: CoroutineScope,
-    @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
 ) : ViewfinderRecordingDelegate {
 
     private lateinit var stateHolder: ViewfinderStateHolder
 
     private val state: ViewfinderState
         get() = stateHolder.state.value
+
+    private val recorderState: VideoRecordingState
+        get() = videoRecorder.state.value
 
     private val _recordingEvents = Channel<ViewfinderRecordingEvent>(capacity = Channel.BUFFERED)
     override val recordingEvents: Flow<ViewfinderRecordingEvent> = _recordingEvents.receiveAsFlow()
@@ -69,76 +65,66 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     override suspend fun trackRecorder() {
-        videoRecorder.events.collect { event ->
-            onRecordedVideoEvent(event)
+        coroutineScope {
+            launch {
+                videoRecorder.state.collect { syncWithRecorder() }
+            }
+
+            videoRecorder.events.collect { event ->
+                onRecordedVideoEvent(event)
+            }
         }
     }
 
     override fun onScreenDestroyed() {
-        update { ViewfinderRecordingState() }
-    }
-
-    override fun requestRecording() {
-        update { recording ->
-            ViewfinderRecordingState(
-                phase = RecordingPhase.STARTING,
-                isSaving = recording.isSaving,
-                orientationAtStart = state.deviceOrientation,
-            )
-        }
+        update { ViewfinderRecordingState(operation = recorderState) }
     }
 
     override fun prepareRecording(
         includeLocation: Boolean,
         outputUri: Uri?,
     ) {
-        applicationScope.launch(mainDispatcher) {
-            videoRecorder.prepare(
-                request = RecordVideoRequest(
-                    foreignUri = outputUri,
-                    includeLocation = includeLocation,
-                ),
-                isStillWanted = { state.recording.isActive() },
-            )
+        val orientation = state.deviceOrientation
+        val request = RecordVideoRequest(
+            foreignUri = outputUri,
+            includeLocation = includeLocation,
+        )
+
+        if (videoRecorder.prepare(request)) {
+            update { it.copy(orientationAtStart = orientation) }
+            syncWithRecorder()
         }
     }
 
     override fun startPreparedRecording() {
-        val recordingId = videoRecorder.startPaused(
-            includeAudio = state.settings.includeAudio,
-        ) ?: return
+        val recordingId = videoRecorder.startPaused(includeAudio = state.settings.includeAudio)
 
-        postEffect(
-            Effect.Recording.PlayStartSound(
-                recordingId = recordingId,
-                soundEnabled = state.settings.enableCameraSounds,
-            ),
-        )
+        syncWithRecorder()
+
+        if (recordingId != null) {
+            postEffect(
+                Effect.Recording.PlayStartSound(
+                    recordingId = recordingId,
+                    soundEnabled = state.settings.enableCameraSounds,
+                ),
+            )
+        }
     }
 
     override fun onStartSoundPlayed(recordingId: Int) {
-        val recording = state.recording
-        videoRecorder.onStartSoundPlayed(
-            recordingId = recordingId,
-            paused = recording.isPaused,
-            muted = recording.isMuted,
-        )
+        videoRecorder.onStartSoundPlayed(recordingId)
     }
 
-    // Any active phase, not only RECORDING: the user may have paused before the recording actually
-    // started.
     override fun setPaused(paused: Boolean) {
-        if (!state.recording.isActive()) return
-
-        update { it.copy(isPaused = paused) }
         videoRecorder.setPaused(paused)
+        syncWithRecorder()
     }
 
     override fun setMuted(muted: Boolean) {
-        if (!state.recording.isActive()) return
+        if (recorderState !is VideoRecordingState.Active) return
 
-        update { it.copy(isMuted = muted) }
         videoRecorder.setMuted(muted)
+        syncWithRecorder()
 
         postEffect(
             Effect.ShowMessage(
@@ -152,10 +138,7 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
 
     override fun requestStop() {
         videoRecorder.stop()
-    }
-
-    override fun markStopped() {
-        update { recording -> ViewfinderRecordingState(isSaving = recording.isSaving) }
+        syncWithRecorder()
     }
 
     override fun retryOnceStreaming() {
@@ -173,9 +156,6 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     private fun onRecordedVideoEvent(event: RecordedVideoEvent) {
         when (event) {
             is RecordedVideoEvent.OutputUnavailable -> onOutputUnavailable()
-            is RecordedVideoEvent.Abandoned -> markStopped()
-            is RecordedVideoEvent.Started -> update { it.copy(phase = RecordingPhase.RECORDING) }
-            is RecordedVideoEvent.Progressed -> update { it.copy(duration = event.duration) }
             is RecordedVideoEvent.Finished -> onRecordingFinished(event.outcome)
             is RecordedVideoEvent.Saved -> onRecordingSaved(event)
 
@@ -200,11 +180,11 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
         }
 
         postEffect(Effect.ShowMessage(R.string.unable_to_access_output_file))
-        markStopped()
+        syncWithRecorder()
     }
 
     private fun onRecordingFinished(outcome: RecordingOutcome) {
-        markStopped()
+        syncWithRecorder()
 
         if (outcome.keepsContent()) {
             update { it.copy(isSaving = true) }
@@ -236,6 +216,17 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
 
         if (state.isCaptureSession && !state.recording.isActive()) {
             _recordingEvents.trySend(ViewfinderRecordingEvent.CaptureResultSaved(uri = event.uri))
+        }
+    }
+
+    private fun syncWithRecorder() {
+        update { recording ->
+            recording.copy(
+                operation = recorderState,
+                orientationAtStart = recording.orientationAtStart.takeIf {
+                    recorderState is VideoRecordingState.Active
+                },
+            )
         }
     }
 

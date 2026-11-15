@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
 import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
@@ -88,6 +89,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         state: ViewfinderState,
         interactions: ViewfinderInteractions,
     ): ShutterRowUiModel {
+        val operation = state.recording.operation
         val controls = when {
             state.capture.hasResult() -> ShutterRowUiModel(
                 startButton = StartButtonUiModel.Retake,
@@ -109,9 +111,9 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
                 endButton = null,
             )
 
-            state.recording.isRecording() -> ShutterRowUiModel(
+            operation is VideoRecordingState.Recording -> ShutterRowUiModel(
                 startButton = StartButtonUiModel.PauseResume(
-                    isPaused = state.recording.isPaused,
+                    isPaused = operation.isPaused,
                 ),
                 endButton = when {
                     state.requiresVideoModeOnly -> null
@@ -174,17 +176,24 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
     }
 
     private fun recording(state: ViewfinderState): RecordingUiModel {
-        val recording = state.recording
-        val includeAudio = state.settings.includeAudio
+        return when (val operation = state.recording.operation) {
+            VideoRecordingState.Idle -> RecordingUiModel()
 
-        return RecordingUiModel(
-            isActive = recording.isActive(),
-            isPaused = recording.isPaused,
-            isMuted = recording.isMuted,
-            muteToggleVisible = recording.isRecording() && includeAudio,
-            timerVisible = recording.isRecording(),
-            duration = recording.duration,
-        )
+            is VideoRecordingState.Starting -> RecordingUiModel(
+                isActive = true,
+                isPaused = operation.isPaused,
+                isMuted = operation.isMuted,
+            )
+
+            is VideoRecordingState.Recording -> RecordingUiModel(
+                isActive = true,
+                isPaused = operation.isPaused,
+                isMuted = operation.isMuted,
+                muteToggleVisible = state.settings.includeAudio,
+                timerVisible = true,
+                duration = operation.duration,
+            )
+        }
     }
 
     private fun qr(state: ViewfinderState): QrUiModel {

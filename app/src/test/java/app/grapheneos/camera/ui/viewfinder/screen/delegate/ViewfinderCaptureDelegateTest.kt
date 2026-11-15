@@ -15,6 +15,7 @@ import app.grapheneos.camera.domain.camera.usecase.BlinkTimerLight
 import app.grapheneos.camera.domain.capture.model.CapturePreviewResult
 import app.grapheneos.camera.domain.capture.model.CapturedImageEvent
 import app.grapheneos.camera.domain.capture.model.ImageSaverException
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.domain.capture.usecase.CaptureImage
 import app.grapheneos.camera.domain.capture.usecase.CapturePreviewImage
 import app.grapheneos.camera.domain.capture.usecase.NotifyPictureSaveFailed
@@ -31,7 +32,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as Na
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
@@ -296,7 +296,9 @@ class ViewfinderCaptureDelegateTest {
             stateHolder.update {
                 it.copy(
                     isCaptureSession = true,
-                    recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
+                    recording = ViewfinderRecordingState(
+                        operation = VideoRecordingState.Recording(),
+                    ),
                 )
             }
 

@@ -407,11 +407,7 @@ class ViewfinderRecordingFlowTest {
                 defaultDispatcher = mainDispatcher,
             ),
             permissionDelegate = mockk(relaxed = true),
-            recordingDelegate = ViewfinderRecordingDelegateImpl(
-                videoRecorder = videoRecorder(),
-                applicationScope = backgroundScope,
-                mainDispatcher = mainDispatcher,
-            ),
+            recordingDelegate = ViewfinderRecordingDelegateImpl(videoRecorder = videoRecorder()),
             orientationDelegate = mockk(relaxed = true),
             screenWakeDelegate = mockk(relaxed = true),
             galleryDelegate = mockk(relaxed = true),

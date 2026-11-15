@@ -11,27 +11,27 @@ import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorder
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,114 +41,112 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderRecordingDelegateTest {
 
-    private val videoRecorder = mockk<VideoRecorder>(relaxed = true)
-
+    private val recorderState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
     private val recorderEvents = MutableSharedFlow<RecordedVideoEvent>()
+
+    private val videoRecorder = mockk<VideoRecorder>(relaxed = true) {
+        every { state } returns recorderState
+        every { events } returns recorderEvents
+        every { prepare(any()) } answers {
+            recorderState.value = VideoRecordingState.Starting()
+            true
+        }
+    }
 
     private val stateHolder = viewfinderStateHolder(mode = CameraMode.VIDEO)
 
     @Test
-    fun aPauseBeforeTheRecordingStarts_survivesTheStart() {
+    fun theRecordersState_isWhatTheViewfinderShows() {
         runTest {
-            val delegate = createDelegate()
-
-            delegate.requestRecording()
-            delegate.setPaused(paused = true)
-            recorderEvents.emit(RecordedVideoEvent.Started)
-
-            assertEquals(
-                ViewfinderRecordingState(
-                    phase = RecordingPhase.RECORDING,
-                    isPaused = true,
-                ),
-                recording(),
+            createDelegate()
+            val recording = VideoRecordingState.Recording(
+                isPaused = true,
+                isMuted = true,
+                duration = 5.seconds,
             )
+
+            recorderState.value = recording
+
+            assertEquals(ViewfinderRecordingState(operation = recording), recording())
         }
     }
 
     @Test
-    fun recording_goesFromRequestedToStartedToStopped() {
+    fun prepareRecording_handsTheRecorderWhereToWriteAndStartsAtOnce() {
         runTest {
             val delegate = createDelegate()
 
-            delegate.requestRecording()
-            assertEquals(RecordingPhase.STARTING, recording().phase)
-
-            recorderEvents.emit(RecordedVideoEvent.Started)
-            assertEquals(RecordingPhase.RECORDING, recording().phase)
-
-            delegate.markStopped()
-            assertEquals(RecordingPhase.IDLE, recording().phase)
-        }
-    }
-
-    @Test
-    fun markStopped_beforeTheRecordingStarted_returnsToIdle() {
-        runTest {
-            val delegate = createDelegate()
-
-            delegate.requestRecording()
-            delegate.markStopped()
-
-            assertEquals(RecordingPhase.IDLE, recording().phase)
-        }
-    }
-
-    @Test
-    fun requestRecording_doesNotCarryOverThePreviousPauseOrMute() {
-        runTest {
-            val delegate = createDelegate()
-
-            delegate.requestRecording()
-            delegate.setPaused(paused = true)
-            delegate.setMuted(muted = true)
-            delegate.markStopped()
-            delegate.requestRecording()
-
-            assertFalse(recording().isPaused)
-            assertFalse(recording().isMuted)
-        }
-    }
-
-    @Test
-    fun markStopped_forgetsEverythingTheRecordingHeld() {
-        runTest {
-            val delegate = createDelegate()
-
-            recorderEvents.emit(RecordedVideoEvent.Started)
-            delegate.setPaused(paused = true)
-            delegate.setMuted(muted = true)
-            recorderEvents.emit(RecordedVideoEvent.Progressed(duration = 42.seconds))
-            delegate.markStopped()
-
-            assertEquals(ViewfinderRecordingState(), recording())
-        }
-    }
-
-    @Test
-    fun prepareRecording_handsTheRecorderWhereToWriteAndWhetherItIsStillWanted() {
-        runTest {
-            val isStillWanted = slot<() -> Boolean>()
-            val delegate = createDelegate()
-            delegate.requestRecording()
             delegate.prepareRecording(
                 includeLocation = true,
                 outputUri = FOREIGN_URI,
             )
 
-            coVerify(exactly = 1) {
+            verify(exactly = 1) {
                 videoRecorder.prepare(
-                    request = RecordVideoRequest(
+                    RecordVideoRequest(
                         foreignUri = FOREIGN_URI,
                         includeLocation = true,
                     ),
-                    isStillWanted = capture(isStillWanted),
                 )
             }
-            assertTrue(isStillWanted.captured())
+            assertEquals(VideoRecordingState.Starting(), recording().operation)
+        }
+    }
 
-            delegate.markStopped()
-            assertFalse(isStillWanted.captured())
+    @Test
+    fun prepareRecording_locksTheOrientationItStartsInUntilTheRecorderIsIdle() {
+        runTest {
+            val delegate = createDelegate()
+            stateHolder.update { it.copy(deviceOrientation = DeviceOrientation.DEGREES_270) }
+
+            delegate.prepareRecording(
+                includeLocation = false,
+                outputUri = null,
+            )
+            stateHolder.update { it.copy(deviceOrientation = DeviceOrientation.DEGREES_0) }
+            assertEquals(DeviceOrientation.DEGREES_270, recording().orientationAtStart)
+
+            recorderState.value = VideoRecordingState.Idle
+            assertNull(recording().orientationAtStart)
+        }
+    }
+
+    @Test
+    fun prepareRecording_turnedDownByTheRecorder_keepsTheOrientationOfTheRunningOne() {
+        runTest {
+            val delegate = createDelegate()
+            stateHolder.update { it.copy(deviceOrientation = DeviceOrientation.DEGREES_270) }
+            delegate.prepareRecording(
+                includeLocation = false,
+                outputUri = null,
+            )
+            every { videoRecorder.prepare(any()) } returns false
+            stateHolder.update { it.copy(deviceOrientation = DeviceOrientation.DEGREES_0) }
+
+            delegate.prepareRecording(
+                includeLocation = false,
+                outputUri = null,
+            )
+
+            assertEquals(DeviceOrientation.DEGREES_270, recording().orientationAtStart)
+        }
+    }
+
+    @Test
+    fun requestStop_reachesTheRecorder() {
+        runTest {
+            val delegate = createDelegate()
+            every { videoRecorder.stop() } answers {
+                recorderState.value = VideoRecordingState.Idle
+            }
+            delegate.prepareRecording(
+                includeLocation = false,
+                outputUri = null,
+            )
+
+            delegate.requestStop()
+
+            assertEquals(ViewfinderRecordingState(), recording())
         }
     }
 
@@ -169,51 +167,46 @@ class ViewfinderRecordingDelegateTest {
         runTest {
             val delegate = createDelegate()
             val effects = collectEffects(stateHolder)
-
-            delegate.requestRecording()
             stateHolder.update { it.copy(settings = it.settings.copy(includeAudio = false)) }
-            delegate.setMuted(muted = true)
             every { videoRecorder.startPaused(includeAudio = false) } returns 12
+
             delegate.startPreparedRecording()
 
             verify(exactly = 1) { videoRecorder.startPaused(includeAudio = false) }
             assertEquals(
-                Effect.Recording.PlayStartSound(recordingId = 12, soundEnabled = true),
-                effects.last(),
+                listOf(Effect.Recording.PlayStartSound(recordingId = 12, soundEnabled = true)),
+                effects,
             )
         }
     }
 
     @Test
-    fun startSoundPlayed_appliesThePauseAndMuteForThatRecording() {
+    fun startPreparedRecording_withCameraSoundsOff_startsSilently() {
         runTest {
             val delegate = createDelegate()
+            val effects = collectEffects(stateHolder)
+            stateHolder.update { it.copy(settings = CameraSettings(enableCameraSounds = false)) }
+            every { videoRecorder.startPaused(includeAudio = any()) } returns 12
 
-            delegate.requestRecording()
-            delegate.setPaused(paused = true)
-            delegate.setMuted(muted = true)
-            delegate.onStartSoundPlayed(recordingId = 12)
+            delegate.startPreparedRecording()
 
-            verify(exactly = 1) {
-                videoRecorder.onStartSoundPlayed(
-                    recordingId = 12,
-                    paused = true,
-                    muted = true,
-                )
-            }
+            assertEquals(
+                listOf(Effect.Recording.PlayStartSound(recordingId = 12, soundEnabled = false)),
+                effects,
+            )
         }
     }
 
     @Test
-    fun requestRecording_locksTheOrientationItStartsIn() {
+    fun startPreparedRecording_thatDoesNotStart_playsNoSound() {
         runTest {
             val delegate = createDelegate()
-            stateHolder.update { it.copy(deviceOrientation = DeviceOrientation.DEGREES_270) }
+            val effects = collectEffects(stateHolder)
+            every { videoRecorder.startPaused(includeAudio = any()) } returns null
 
-            delegate.requestRecording()
-            stateHolder.update { it.copy(deviceOrientation = DeviceOrientation.DEGREES_0) }
+            delegate.startPreparedRecording()
 
-            assertEquals(DeviceOrientation.DEGREES_270, recording().orientationAtStart)
+            assertTrue(effects.isEmpty())
         }
     }
 
@@ -222,12 +215,11 @@ class ViewfinderRecordingDelegateTest {
         runTest {
             val delegate = createDelegate()
             val effects = collectEffects(stateHolder)
-            delegate.requestRecording()
+            recorderState.value = VideoRecordingState.Starting()
 
             delegate.setMuted(muted = true)
             delegate.setMuted(muted = false)
 
-            assertFalse(recording().isMuted)
             verifyOrder {
                 videoRecorder.setMuted(true)
                 videoRecorder.setMuted(false)
@@ -256,47 +248,41 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun recorderEvents_reportTheReadyRecordingAndTrackTheDuration() {
+    fun pauseAndTheStartSound_reachTheRecorder() {
+        runTest {
+            val delegate = createDelegate()
+
+            delegate.setPaused(paused = true)
+            delegate.onStartSoundPlayed(recordingId = 12)
+
+            verifyOrder {
+                videoRecorder.setPaused(true)
+                videoRecorder.onStartSoundPlayed(12)
+            }
+        }
+    }
+
+    @Test
+    fun readyToStart_isHandedOn() {
         runTest {
             val events = collectEvents(createDelegate())
 
             recorderEvents.emit(RecordedVideoEvent.ReadyToStart)
-            recorderEvents.emit(RecordedVideoEvent.Started)
-            recorderEvents.emit(RecordedVideoEvent.Progressed(duration = 5.seconds))
 
-            assertEquals(RecordingPhase.RECORDING, recording().phase)
-            assertEquals(5.seconds, recording().duration)
             assertEquals(listOf(ViewfinderRecordingEvent.ReadyToStart), events)
         }
     }
 
     @Test
-    fun startPreparedRecording_withCameraSoundsOff_startsSilently() {
+    fun anAbandonedRecording_stopsWithoutAWord() {
         runTest {
-            val delegate = createDelegate()
+            createDelegate()
             val effects = collectEffects(stateHolder)
-            stateHolder.update { it.copy(settings = CameraSettings(enableCameraSounds = false)) }
-            every { videoRecorder.startPaused(includeAudio = any()) } returns 12
+            recorderState.value = VideoRecordingState.Starting()
 
-            delegate.startPreparedRecording()
+            recorderState.value = VideoRecordingState.Idle
 
-            assertEquals(
-                Effect.Recording.PlayStartSound(recordingId = 12, soundEnabled = false),
-                effects.last(),
-            )
-        }
-    }
-
-    @Test
-    fun anAbandonedRecording_stopsWithoutTheStopSound() {
-        runTest {
-            val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
-            delegate.requestRecording()
-
-            recorderEvents.emit(RecordedVideoEvent.Abandoned)
-
-            assertEquals(RecordingPhase.IDLE, recording().phase)
+            assertEquals(ViewfinderRecordingState(), recording())
             assertTrue(effects.isEmpty())
         }
     }
@@ -306,11 +292,11 @@ class ViewfinderRecordingDelegateTest {
         runTest {
             createDelegate()
             val effects = collectEffects(stateHolder)
-            recorderEvents.emit(RecordedVideoEvent.Started)
+            recorderState.value = VideoRecordingState.Recording()
 
+            recorderState.value = VideoRecordingState.Idle
             recorderEvents.emit(RecordedVideoEvent.Finished(outcome = RecordingOutcome.Saved))
-            assertEquals(RecordingPhase.IDLE, recording().phase)
-            assertTrue(recording().isSaving)
+            assertEquals(ViewfinderRecordingState(isSaving = true), recording())
 
             recorderEvents.emit(RecordedVideoEvent.Saved(uri = Uri.EMPTY, item = null))
             assertFalse(recording().isSaving)
@@ -321,11 +307,11 @@ class ViewfinderRecordingDelegateTest {
     @Test
     fun aRecordingBeingSaved_staysSavingWhileTheNextOneStartsAndStops() {
         runTest {
-            val delegate = createDelegate()
+            createDelegate()
             recorderEvents.emit(RecordedVideoEvent.Finished(outcome = RecordingOutcome.Saved))
 
-            delegate.requestRecording()
-            delegate.markStopped()
+            recorderState.value = VideoRecordingState.Starting()
+            recorderState.value = VideoRecordingState.Idle
 
             assertTrue(recording().isSaving)
         }
@@ -363,18 +349,6 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun pause_outsideARecording_isIgnored() {
-        runTest {
-            val delegate = createDelegate()
-
-            delegate.setPaused(paused = true)
-
-            assertFalse(recording().isPaused)
-            verify(exactly = 0) { videoRecorder.setPaused(any()) }
-        }
-    }
-
-    @Test
     fun anUnusableOutput_inACaptureSession_leavesTheStorageLocationAlone() {
         runTest {
             val delegate = createDelegate()
@@ -388,16 +362,14 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun anUnusableOutput_isHandedOnAndStops() {
+    fun anUnusableOutput_isHandedOnAndSaidSo() {
         runTest {
             val delegate = createDelegate()
             val events = collectEvents(delegate)
             val effects = collectEffects(stateHolder)
-            delegate.requestRecording()
 
             recorderEvents.emit(RecordedVideoEvent.OutputUnavailable)
 
-            assertEquals(RecordingPhase.IDLE, recording().phase)
             assertEquals(listOf(ViewfinderRecordingEvent.OutputUnavailable), events)
             assertEquals(
                 listOf(Effect.ShowMessage(R.string.unable_to_access_output_file)),
@@ -443,7 +415,7 @@ class ViewfinderRecordingDelegateTest {
             val events = collectEvents(delegate)
             stateHolder.update { state -> state.copy(isCaptureSession = true) }
 
-            delegate.requestRecording()
+            recorderState.value = VideoRecordingState.Starting()
             recorderEvents.emit(RecordedVideoEvent.Saved(uri = Uri.EMPTY, item = null))
 
             assertTrue(events.isEmpty())
@@ -498,17 +470,10 @@ class ViewfinderRecordingDelegateTest {
     }
 
     private fun TestScope.createDelegate(): ViewfinderRecordingDelegate {
-        every { videoRecorder.events } returns recorderEvents
-
-        val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        val delegate = ViewfinderRecordingDelegateImpl(
-            videoRecorder = videoRecorder,
-            applicationScope = backgroundScope,
-            mainDispatcher = dispatcher,
-        )
+        val delegate = ViewfinderRecordingDelegateImpl(videoRecorder = videoRecorder)
 
         delegate.bind(stateHolder)
-        backgroundScope.launch(dispatcher) {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             delegate.trackRecorder()
         }
 

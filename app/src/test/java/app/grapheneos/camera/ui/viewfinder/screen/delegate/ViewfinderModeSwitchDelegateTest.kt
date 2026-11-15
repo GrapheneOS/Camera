@@ -1,12 +1,12 @@
 package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderPreviewState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
@@ -83,7 +83,7 @@ class ViewfinderModeSwitchDelegateTest {
         stateHolder.update {
             it.copy(
                 mode = CameraMode.VIDEO,
-                recording = it.recording.copy(phase = RecordingPhase.STARTING),
+                recording = it.recording.copy(operation = VideoRecordingState.Starting()),
             )
         }
 

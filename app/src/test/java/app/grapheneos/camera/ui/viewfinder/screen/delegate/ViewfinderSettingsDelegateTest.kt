@@ -14,6 +14,7 @@ import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
 import app.grapheneos.camera.data.settings.model.ModeSettings
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.collectNavEvents
@@ -22,7 +23,6 @@ import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import io.mockk.every
@@ -215,10 +215,10 @@ class ViewfinderSettingsDelegateTest {
             stateHolder.update { it.copy(isSettingsPanelOpen = true) }
 
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
             }
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
             stateHolder.update { it.copy(recording = ViewfinderRecordingState()) }
 
@@ -291,7 +291,7 @@ class ViewfinderSettingsDelegateTest {
             val events = collectNavEvents(stateHolder)
 
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
             }
 
             assertEquals(emptyList<ViewfinderNavEvent>(), events)
@@ -333,7 +333,7 @@ class ViewfinderSettingsDelegateTest {
             val effects = collectEffects(stateHolder)
             val events = collectNavEvents(stateHolder)
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
 
             delegate.openCameraSettings(CAPABILITIES)

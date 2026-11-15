@@ -517,14 +517,7 @@ class ViewfinderViewModel @AssistedInject constructor(
             !cameraDelegate.canRecord ||
             state.recording.isActive()
 
-        if (isStartBlocked) return
-
-        recordingDelegate.requestRecording()
-
-        if (permissionDelegate.requestMissingMicrophone()) {
-            recordingDelegate.markStopped()
-            return
-        }
+        if (isStartBlocked || permissionDelegate.requestMissingMicrophone()) return
 
         recordingDelegate.prepareRecording(
             includeLocation = state.includesLocation(),
