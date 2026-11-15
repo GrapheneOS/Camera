@@ -40,7 +40,7 @@ internal class ViewfinderInteractionsMapperImpl @Inject constructor() :
             state.capture.hasResult() -> CaptureControl.CONFIRM_RESULT
             state.recording.isActive() -> CaptureControl.STOP_RECORDING
             state.capture.isSelfTimerRunning() -> CaptureControl.CANCEL_SELF_TIMER
-            state.capture.isTakingPicture -> CaptureControl.NONE
+            state.capture.picture.isTaking -> CaptureControl.NONE
             else -> modeControl(state)
         }
     }

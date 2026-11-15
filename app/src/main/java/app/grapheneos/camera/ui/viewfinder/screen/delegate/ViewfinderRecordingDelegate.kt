@@ -54,7 +54,7 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     private val state: ViewfinderState
         get() = stateHolder.state.value
 
-    private val recorderState: VideoRecordingState
+    private val operation: VideoRecordingState
         get() = videoRecorder.state.value
 
     private val _recordingEvents = Channel<ViewfinderRecordingEvent>(capacity = Channel.BUFFERED)
@@ -69,6 +69,9 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
             launch {
                 videoRecorder.state.collect { syncWithRecorder() }
             }
+            launch {
+                videoRecorder.isSaving.collect { syncWithRecorder() }
+            }
 
             videoRecorder.events.collect { event ->
                 onRecordedVideoEvent(event)
@@ -77,7 +80,8 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     override fun onScreenDestroyed() {
-        update { ViewfinderRecordingState(operation = recorderState) }
+        update { ViewfinderRecordingState() }
+        syncWithRecorder()
     }
 
     override fun prepareRecording(
@@ -121,7 +125,7 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     override fun setMuted(muted: Boolean) {
-        if (recorderState !is VideoRecordingState.Active) return
+        if (operation !is VideoRecordingState.Active) return
 
         videoRecorder.setMuted(muted)
         syncWithRecorder()
@@ -154,6 +158,8 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     private fun onRecordedVideoEvent(event: RecordedVideoEvent) {
+        syncWithRecorder()
+
         when (event) {
             is RecordedVideoEvent.OutputUnavailable -> onOutputUnavailable()
             is RecordedVideoEvent.Finished -> onRecordingFinished(event.outcome)
@@ -168,7 +174,6 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
             }
 
             is RecordedVideoEvent.SaveFailed -> {
-                update { it.copy(isSaving = false) }
                 postEffect(Effect.ShowMessage(R.string.unable_to_save_video))
             }
         }
@@ -180,16 +185,9 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
         }
 
         postEffect(Effect.ShowMessage(R.string.unable_to_access_output_file))
-        syncWithRecorder()
     }
 
     private fun onRecordingFinished(outcome: RecordingOutcome) {
-        syncWithRecorder()
-
-        if (outcome.keepsContent()) {
-            update { it.copy(isSaving = true) }
-        }
-
         when (outcome) {
             is RecordingOutcome.Saved -> Unit
 
@@ -208,8 +206,6 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     private fun onRecordingSaved(event: RecordedVideoEvent.Saved) {
-        update { it.copy(isSaving = false) }
-
         event.item?.let { item ->
             _recordingEvents.trySend(ViewfinderRecordingEvent.Saved(item))
         }
@@ -222,9 +218,10 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     private fun syncWithRecorder() {
         update { recording ->
             recording.copy(
-                operation = recorderState,
+                operation = operation,
+                isSaving = videoRecorder.isSaving.value,
                 orientationAtStart = recording.orientationAtStart.takeIf {
-                    recorderState is VideoRecordingState.Active
+                    operation is VideoRecordingState.Active
                 },
             )
         }

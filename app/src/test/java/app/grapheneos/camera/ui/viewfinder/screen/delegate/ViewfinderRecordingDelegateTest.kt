@@ -43,10 +43,12 @@ class ViewfinderRecordingDelegateTest {
 
     private val recorderState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
     private val recorderEvents = MutableSharedFlow<RecordedVideoEvent>()
+    private val recorderSaving = MutableStateFlow(false)
 
     private val videoRecorder = mockk<VideoRecorder>(relaxed = true) {
         every { state } returns recorderState
         every { events } returns recorderEvents
+        every { isSaving } returns recorderSaving
         every { prepare(any()) } answers {
             recorderState.value = VideoRecordingState.Starting()
             true
@@ -288,16 +290,16 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun aRecordingThatKeepsItsContent_isSavingUntilItIsSaved() {
+    fun theRecordersSaving_isWhatTheViewfinderShows() {
         runTest {
             createDelegate()
             val effects = collectEffects(stateHolder)
-            recorderState.value = VideoRecordingState.Recording()
 
-            recorderState.value = VideoRecordingState.Idle
+            recorderSaving.value = true
             recorderEvents.emit(RecordedVideoEvent.Finished(outcome = RecordingOutcome.Saved))
             assertEquals(ViewfinderRecordingState(isSaving = true), recording())
 
+            recorderSaving.value = false
             recorderEvents.emit(RecordedVideoEvent.Saved(uri = Uri.EMPTY, item = null))
             assertFalse(recording().isSaving)
             assertTrue(effects.isEmpty())
@@ -308,7 +310,7 @@ class ViewfinderRecordingDelegateTest {
     fun aRecordingBeingSaved_staysSavingWhileTheNextOneStartsAndStops() {
         runTest {
             createDelegate()
-            recorderEvents.emit(RecordedVideoEvent.Finished(outcome = RecordingOutcome.Saved))
+            recorderSaving.value = true
 
             recorderState.value = VideoRecordingState.Starting()
             recorderState.value = VideoRecordingState.Idle
@@ -318,7 +320,7 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun aRecordingTooShortToPlay_isNeverSavingAndSaysSo() {
+    fun aRecordingTooShortToPlay_saysSo() {
         runTest {
             createDelegate()
             val effects = collectEffects(stateHolder)
@@ -327,7 +329,6 @@ class ViewfinderRecordingDelegateTest {
                 RecordedVideoEvent.Finished(outcome = RecordingOutcome.NothingPlayableWritten),
             )
 
-            assertFalse(recording().isSaving)
             assertTrue(Effect.ShowMessage(R.string.recording_too_short_to_be_saved) in effects)
         }
     }
@@ -419,18 +420,6 @@ class ViewfinderRecordingDelegateTest {
             recorderEvents.emit(RecordedVideoEvent.Saved(uri = Uri.EMPTY, item = null))
 
             assertTrue(events.isEmpty())
-        }
-    }
-
-    @Test
-    fun aRecordingThatCannotBeSaved_isNoLongerSaving() {
-        runTest {
-            createDelegate()
-            recorderEvents.emit(RecordedVideoEvent.Finished(outcome = RecordingOutcome.Saved))
-
-            recorderEvents.emit(RecordedVideoEvent.SaveFailed)
-
-            assertFalse(recording().isSaving)
         }
     }
 

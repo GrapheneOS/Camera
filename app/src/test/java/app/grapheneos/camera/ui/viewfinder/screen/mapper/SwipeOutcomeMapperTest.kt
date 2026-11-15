@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
@@ -82,7 +83,7 @@ class SwipeOutcomeMapperTest {
     @Test
     fun swipes_duringTheSelfTimer_doNothing() {
         val counting = photoState.copy(
-            capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds),
+            capture = ViewfinderCaptureState(selfTimer = COUNTDOWN),
         )
 
         SwipeDirection.entries.forEach { direction ->
@@ -106,5 +107,9 @@ class SwipeOutcomeMapperTest {
             state = state,
             interactions = interactionsMapper.map(state),
         )
+    }
+
+    private companion object {
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
     }
 }

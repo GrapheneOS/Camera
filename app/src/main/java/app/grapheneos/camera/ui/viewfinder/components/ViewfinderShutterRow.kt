@@ -56,7 +56,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
-private val SAVING_INDICATOR_DELAY = 200.milliseconds
+private val THUMBNAIL_INDICATOR_DELAY = 200.milliseconds
 
 @Composable
 internal fun ViewfinderShutterRow(
@@ -197,11 +197,11 @@ private fun GalleryButton(
     val thumbnail = gallery.thumbnail
     val image = remember(thumbnail) { thumbnail?.asImageBitmap() }
     val description = stringResource(R.string.open_gallery)
-    var showsProgress by remember(gallery.isSaving) { mutableStateOf(false) }
+    var showsProgress by remember(gallery.isAwaitingThumbnail) { mutableStateOf(false) }
 
-    LaunchedEffect(gallery.isSaving) {
-        if (gallery.isSaving) {
-            delay(SAVING_INDICATOR_DELAY)
+    LaunchedEffect(gallery.isAwaitingThumbnail) {
+        if (gallery.isAwaitingThumbnail) {
+            delay(THUMBNAIL_INDICATOR_DELAY)
             showsProgress = true
         }
     }
