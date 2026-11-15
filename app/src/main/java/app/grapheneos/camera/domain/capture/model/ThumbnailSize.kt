@@ -1,4 +1,4 @@
-package app.grapheneos.camera.ui.viewfinder.screen.model.input
+package app.grapheneos.camera.domain.capture.model
 
 import androidx.annotation.Px
 

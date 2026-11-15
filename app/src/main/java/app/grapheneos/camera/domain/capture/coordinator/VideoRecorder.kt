@@ -42,6 +42,9 @@ interface VideoRecorder {
 
     val state: StateFlow<VideoRecordingState>
 
+    /** True while a finished recording is still being published, whatever the next one is doing. */
+    val isSaving: StateFlow<Boolean>
+
     val events: Flow<RecordedVideoEvent>
 
     /** Returns false, and prepares nothing, while another recording is underway. */
@@ -74,9 +77,13 @@ internal class VideoRecorderImpl @Inject constructor(
     private val _state = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
     override val state: StateFlow<VideoRecordingState> = _state.asStateFlow()
 
+    private val _isSaving = MutableStateFlow(false)
+    override val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
     private val _events = Channel<RecordedVideoEvent>(capacity = Channel.BUFFERED)
     override val events: Flow<RecordedVideoEvent> = _events.receiveAsFlow()
 
+    private var savingRecordings = 0
     private var lastRecordingId = 0
     private var preparingRecordingId: Int? = null
     private var pendingRecording: PendingRecording? = null
@@ -287,25 +294,32 @@ internal class VideoRecorderImpl @Inject constructor(
         recording: PendingRecording,
         outcome: RecordingOutcome,
     ) {
+        when {
+            recording.phase == Phase.CANCELLED -> {
+                discardOutput(recording.output)
+            }
+
+            outcome.keepsContent() -> {
+                playStopSound()
+                save(recording.output)
+            }
+
+            else -> {
+                playStopSound()
+                discardOutput(recording.output)
+            }
+        }
+
         if (recording === pendingRecording) {
             pendingRecording = null
             _state.value = VideoRecordingState.Idle
             _events.trySend(RecordedVideoEvent.Finished(outcome = outcome))
         }
+    }
 
-        if (recording.phase == Phase.CANCELLED) {
-            discardOutput(recording.output)
-            return
-        }
-
+    private fun playStopSound() {
         applicationScope.launch(mainDispatcher) {
             playCameraSound(CameraSound.RECORDING_STOP)
-        }
-
-        if (outcome.keepsContent()) {
-            save(recording.output)
-        } else {
-            discardOutput(recording.output)
         }
     }
 
@@ -317,8 +331,16 @@ internal class VideoRecorderImpl @Inject constructor(
     }
 
     private fun save(output: RecordingOutput) {
+        updateSaving(change = 1)
+
         applicationScope.launch(mainDispatcher) {
-            if (!publishRecording(output)) {
+            val isPublished = try {
+                publishRecording(output)
+            } finally {
+                updateSaving(change = -1)
+            }
+
+            if (!isPublished) {
                 _events.trySend(RecordedVideoEvent.SaveFailed)
                 return@launch
             }
@@ -352,6 +374,11 @@ internal class VideoRecorderImpl @Inject constructor(
             dateString = output.dateString,
             uri = output.uri,
         )
+    }
+
+    private fun updateSaving(change: Int) {
+        savingRecordings += change
+        _isSaving.value = savingRecordings > 0
     }
 
     private fun discardOutput(output: RecordingOutput) {

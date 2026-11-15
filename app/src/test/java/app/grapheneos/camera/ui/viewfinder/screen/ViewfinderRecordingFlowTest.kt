@@ -19,7 +19,10 @@ import app.grapheneos.camera.data.media.repository.CapturedItemRepository
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
+import app.grapheneos.camera.domain.capture.coordinator.PictureTakerImpl
+import app.grapheneos.camera.domain.capture.coordinator.SelfTimerImpl
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorderImpl
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.capture.usecase.CreateRecordingOutputImpl
 import app.grapheneos.camera.domain.capture.usecase.DiscardRecordingImpl
 import app.grapheneos.camera.domain.capture.usecase.PublishRecordingImpl
@@ -41,7 +44,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Lifecyc
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect.Recording.PlayStartSound
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -395,13 +397,21 @@ class ViewfinderRecordingFlowTest {
                 resolveDroppedVideoQuality = mockk(relaxed = true),
             ),
             captureDelegate = ViewfinderCaptureDelegateImpl(
-                captureImage = mockk(relaxed = true),
+                pictureTaker = PictureTakerImpl(
+                    captureImage = mockk(relaxed = true),
+                    capturedItemRepository = capturedItemRepository,
+                    playCameraSound = mockk(relaxed = true),
+                    applicationScope = backgroundScope,
+                    mainDispatcher = mainDispatcher,
+                ),
+                selfTimer = SelfTimerImpl(
+                    playCameraSound = mockk(relaxed = true),
+                    blinkTimerLight = mockk(relaxed = true),
+                    mainDispatcher = mainDispatcher,
+                ),
                 capturePreviewImage = mockk(relaxed = true),
                 storeCapturedPreview = mockk(relaxed = true),
-                capturedItemRepository = capturedItemRepository,
                 notifyPictureSaveFailed = mockk(relaxed = true),
-                playCameraSound = mockk(relaxed = true),
-                blinkTimerLight = mockk(relaxed = true),
                 applicationScope = backgroundScope,
                 mainDispatcher = mainDispatcher,
                 defaultDispatcher = mainDispatcher,

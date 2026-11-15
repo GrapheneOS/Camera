@@ -3,6 +3,8 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 import androidx.core.graphics.createBitmap
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
+import app.grapheneos.camera.domain.capture.model.PictureTakerState
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
@@ -63,7 +65,9 @@ class ViewfinderInteractionsMapperTest {
     fun aCountdown_shutsTheQuickSettingsButNotTheCameraSettings() {
         val counting = state(
             settings = CameraSettings(selfTimerDuration = 5.seconds),
-            capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds),
+            capture = ViewfinderCaptureState(
+                selfTimer = SelfTimerState.Running(remaining = 3.seconds, total = 5.seconds),
+            ),
         )
 
         assertEquals(
@@ -82,7 +86,7 @@ class ViewfinderInteractionsMapperTest {
 
     @Test
     fun aCountdown_whoseTimerWasTurnedOff_isStillCancelled() {
-        val counting = state(capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds))
+        val counting = state(capture = ViewfinderCaptureState(selfTimer = COUNTDOWN))
 
         assertEquals(CaptureControl.CANCEL_SELF_TIMER, mapper.map(counting).captureControl)
     }
@@ -156,7 +160,7 @@ class ViewfinderInteractionsMapperTest {
 
     @Test
     fun aPictureBeingTaken_holdsBackTheNextOneButNotTheStop() {
-        val taking = ViewfinderCaptureState(isTakingPicture = true)
+        val taking = ViewfinderCaptureState(picture = PictureTakerState(isTaking = true))
         val snapshot = state(
             mode = CameraMode.VIDEO,
             capture = taking,
@@ -189,5 +193,9 @@ class ViewfinderInteractionsMapperTest {
             capture = capture,
             recording = ViewfinderRecordingState(operation = operation),
         )
+    }
+
+    private companion object {
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
     }
 }

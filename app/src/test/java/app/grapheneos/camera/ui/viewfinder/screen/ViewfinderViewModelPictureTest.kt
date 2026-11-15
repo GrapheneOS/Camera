@@ -6,6 +6,7 @@ import androidx.core.graphics.createBitmap
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.media.model.CapturedItem
 import app.grapheneos.camera.data.media.model.CapturedItemType
+import app.grapheneos.camera.domain.capture.model.PictureTakerState
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
@@ -192,7 +193,7 @@ class ViewfinderViewModelPictureTest : ViewfinderViewModelTestBase() {
             stateHolder.update {
                 it.copy(
                     session = it.session.copy(canTakePicture = true),
-                    capture = it.capture.copy(isTakingPicture = true),
+                    capture = it.capture.copy(picture = PictureTakerState(isTaking = true)),
                 )
             }
 

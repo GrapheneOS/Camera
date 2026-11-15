@@ -14,6 +14,7 @@ import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
 import app.grapheneos.camera.data.settings.model.ModeSettings
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.collectEffects
@@ -195,7 +196,7 @@ class ViewfinderSettingsDelegateTest {
 
             delegate.openSettingsPanel()
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
             delegate.openSettingsPanel()
             stateHolder.update {
@@ -262,7 +263,7 @@ class ViewfinderSettingsDelegateTest {
             stateHolder.update { it.copy(isSettingsPanelOpen = true) }
 
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
 
             assertEquals(listOf(ViewfinderNavEvent.CloseSettingsPanel), events)
@@ -275,7 +276,7 @@ class ViewfinderSettingsDelegateTest {
             createDelegate()
             val events = collectNavEvents(stateHolder)
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
 
             stateHolder.update { it.copy(isSettingsPanelOpen = true) }
@@ -368,6 +369,7 @@ class ViewfinderSettingsDelegateTest {
     }
 
     private companion object {
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
 
         val CAPABILITIES = CameraCapabilities(
             lensFeatures = mapOf(

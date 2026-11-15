@@ -157,6 +157,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         viewModelScope.launch { settingsDelegate.trackSettingsPanelAvailability() }
         viewModelScope.launch { locationDelegate.trackGeoTagging() }
         viewModelScope.launch { recordingDelegate.trackRecorder() }
+        viewModelScope.launch { captureDelegate.trackCapture() }
         viewModelScope.launch { galleryDelegate.trackLastCapturedItem() }
     }
 
@@ -491,7 +492,7 @@ class ViewfinderViewModel @AssistedInject constructor(
                 )
             }
 
-            state.capture.isTakingPicture -> Unit
+            state.capture.picture.isTaking -> Unit
 
             state.isCaptureSession -> {
                 emitEffect(Effect.ShowMessage(R.string.capturing_image))

@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
 import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
@@ -52,8 +53,8 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             keepScreenOn = keepScreenOn(state),
             isSelfIlluminating = state.selfIlluminates(),
             isSettingsPanelAvailable = interactions.canOpenQuickSettings,
-            selfTimerRemaining = state.capture.selfTimerRemaining,
-            isTakingPicture = state.capture.isTakingPicture,
+            selfTimerRemaining = state.capture.selfTimerRemaining(),
+            isTakingPicture = state.capture.picture.isTaking,
             handlesVolumeKeys = state.settings.volumeKeyAction != VolumeKeyAction.VOLUME,
             dialog = state.dialog,
         )
@@ -89,80 +90,118 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         state: ViewfinderState,
         interactions: ViewfinderInteractions,
     ): ShutterRowUiModel {
-        val operation = state.recording.operation
+        val result = state.capture.result
         val controls = when {
-            state.capture.hasResult() -> ShutterRowUiModel(
-                startButton = StartButtonUiModel.Retake,
-                endButton = when (state.capture.result) {
-                    is ViewfinderCaptureResult.Video -> EndButtonUiModel.PlayResult
-                    else -> null
-                },
-            )
+            result != null -> resultRow(result)
 
             state.capture.isSelfTimerRunning() -> ShutterRowUiModel(
                 startButton = null,
                 endButton = null,
             )
 
-            state.isQrMode() -> ShutterRowUiModel(
-                startButton = StartButtonUiModel.ScanAllCodes(
-                    isEnabled = state.settings.scanAllCodes,
-                ),
-                endButton = null,
-            )
+            state.isQrMode() -> qrRow(state)
 
-            operation is VideoRecordingState.Recording -> ShutterRowUiModel(
-                startButton = StartButtonUiModel.PauseResume(
-                    isPaused = operation.isPaused,
-                ),
-                endButton = when {
-                    state.requiresVideoModeOnly -> null
-                    else -> EndButtonUiModel.Snapshot
-                },
-            )
-
-            else -> ShutterRowUiModel(
-                startButton = when {
-                    state.isCaptureSession -> null
-                    else -> StartButtonUiModel.Gallery(
-                        thumbnail = state.gallery.thumbnail,
-                        isSaving = state.capture.isSavingPicture,
-                        enabled = interactions.canOpenGallery,
-                    )
-                },
-                endButton = EndButtonUiModel.LensSwitch(
-                    enabled = interactions.canSwitchLens,
-                ),
+            else -> captureRow(
+                state = state,
+                interactions = interactions,
             )
         }
 
         return controls.copy(
-            captureButton = CaptureButtonUiModel(
-                kind = captureButtonKind(state),
-                visible = !state.capture.isShutterHeld,
-                enabled = interactions.captureControl != CaptureControl.NONE,
+            captureButton = captureButton(
+                state = state,
+                interactions = interactions,
             ),
+        )
+    }
+
+    private fun resultRow(result: ViewfinderCaptureResult): ShutterRowUiModel {
+        return ShutterRowUiModel(
+            startButton = StartButtonUiModel.Retake,
+            endButton = when (result) {
+                is ViewfinderCaptureResult.Photo -> null
+                is ViewfinderCaptureResult.Video -> EndButtonUiModel.PlayResult
+            },
+        )
+    }
+
+    private fun qrRow(state: ViewfinderState): ShutterRowUiModel {
+        return ShutterRowUiModel(
+            startButton = StartButtonUiModel.ScanAllCodes(isEnabled = state.settings.scanAllCodes),
+            endButton = null,
+        )
+    }
+
+    private fun captureRow(
+        state: ViewfinderState,
+        interactions: ViewfinderInteractions,
+    ): ShutterRowUiModel {
+        return when (val operation = state.recording.operation) {
+            is VideoRecordingState.Recording -> recordingRow(
+                state = state,
+                recording = operation,
+            )
+
+            is VideoRecordingState.Idle,
+            is VideoRecordingState.Starting,
+            -> cameraRow(
+                state = state,
+                interactions = interactions,
+            )
+        }
+    }
+
+    private fun recordingRow(
+        state: ViewfinderState,
+        recording: VideoRecordingState.Recording,
+    ): ShutterRowUiModel {
+        return ShutterRowUiModel(
+            startButton = StartButtonUiModel.PauseResume(isPaused = recording.isPaused),
+            endButton = when {
+                state.requiresVideoModeOnly -> null
+                else -> EndButtonUiModel.Snapshot
+            },
+        )
+    }
+
+    private fun cameraRow(
+        state: ViewfinderState,
+        interactions: ViewfinderInteractions,
+    ): ShutterRowUiModel {
+        return ShutterRowUiModel(
+            startButton = when {
+                state.isCaptureSession -> null
+                else -> StartButtonUiModel.Gallery(
+                    thumbnail = state.gallery.thumbnail,
+                    isAwaitingThumbnail = state.capture.picture.isAwaitingThumbnail,
+                    enabled = interactions.canOpenGallery,
+                )
+            },
+            endButton = EndButtonUiModel.LensSwitch(enabled = interactions.canSwitchLens),
+        )
+    }
+
+    private fun captureButton(
+        state: ViewfinderState,
+        interactions: ViewfinderInteractions,
+    ): CaptureButtonUiModel {
+        return CaptureButtonUiModel(
+            kind = captureButtonKind(state),
+            visible = !state.capture.isShutterHeld,
+            enabled = interactions.captureControl != CaptureControl.NONE,
         )
     }
 
     private fun captureButtonKind(state: ViewfinderState): CaptureButtonKind {
         return when {
             state.capture.hasResult() -> CaptureButtonKind.Confirm
-            else -> modeCaptureButtonKind(state)
+            else -> modeButtonKind(state)
         }
     }
 
-    private fun modeCaptureButtonKind(state: ViewfinderState): CaptureButtonKind {
-        val selfTimerRemaining = state.capture.selfTimerRemaining
-
+    private fun modeButtonKind(state: ViewfinderState): CaptureButtonKind {
         return when (state.mode.category) {
-            CameraModeCategory.PHOTO -> when (selfTimerRemaining) {
-                null -> CaptureButtonKind.Photo
-                else -> CaptureButtonKind.SelfTimer(
-                    remaining = selfTimerRemaining,
-                    total = state.settings.selfTimerDuration,
-                )
-            }
+            CameraModeCategory.PHOTO -> photoButtonKind(state.capture.selfTimer)
 
             CameraModeCategory.VIDEO -> CaptureButtonKind.Video(
                 isRecording = state.recording.isActive(),
@@ -175,9 +214,20 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         }
     }
 
+    private fun photoButtonKind(selfTimer: SelfTimerState): CaptureButtonKind {
+        return when (selfTimer) {
+            is SelfTimerState.Inactive -> CaptureButtonKind.Photo
+
+            is SelfTimerState.Running -> CaptureButtonKind.SelfTimer(
+                remaining = selfTimer.remaining,
+                total = selfTimer.total,
+            )
+        }
+    }
+
     private fun recording(state: ViewfinderState): RecordingUiModel {
         return when (val operation = state.recording.operation) {
-            VideoRecordingState.Idle -> RecordingUiModel()
+            is VideoRecordingState.Idle -> RecordingUiModel()
 
             is VideoRecordingState.Starting -> RecordingUiModel(
                 isActive = true,

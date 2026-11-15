@@ -3,6 +3,7 @@ package app.grapheneos.camera.ui.viewfinder.screen
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.core.model.QuickSetting
@@ -147,7 +148,7 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(CaptureAction.CaptureButtonClicked)
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
             viewModel.onAction(CaptureAction.CaptureButtonClicked)
 
@@ -375,6 +376,8 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     private companion object {
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
+
         val ACTIVE_RECORDINGS = listOf(
             VideoRecordingState.Starting(),
             VideoRecordingState.Recording(),

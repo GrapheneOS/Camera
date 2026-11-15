@@ -8,6 +8,8 @@ import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.PictureTakerState
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
@@ -112,7 +114,7 @@ class ViewfinderUiStateMapperTest {
                 .modeTabs.visible,
         )
         assertFalse(
-            map(capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds)).modeTabs.visible,
+            map(capture = ViewfinderCaptureState(selfTimer = COUNTDOWN)).modeTabs.visible,
         )
     }
 
@@ -278,7 +280,9 @@ class ViewfinderUiStateMapperTest {
 
     @Test
     fun captureButton_isDisabledWhileAPictureIsTaken() {
-        val taking = map(capture = ViewfinderCaptureState(isTakingPicture = true))
+        val taking = map(
+            capture = ViewfinderCaptureState(picture = PictureTakerState(isTaking = true)),
+        )
 
         assertFalse(taking.shutterRow.captureButton.enabled)
         assertTrue(taking.isTakingPicture)
@@ -290,7 +294,7 @@ class ViewfinderUiStateMapperTest {
     fun captureButton_whileASnapshotIsTaken_stillStopsTheRecording() {
         val state = map(
             mode = CameraMode.VIDEO,
-            capture = ViewfinderCaptureState(isTakingPicture = true),
+            capture = ViewfinderCaptureState(picture = PictureTakerState(isTaking = true)),
             operation = VideoRecordingState.Recording(),
         )
 
@@ -301,7 +305,9 @@ class ViewfinderUiStateMapperTest {
     fun selfTimerCountdown_hidesTheControlsItWouldRaceAndOffersToCancel() {
         val state = map(
             settings = CameraSettings(selfTimerDuration = 5.seconds),
-            capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds),
+            capture = ViewfinderCaptureState(
+                selfTimer = SelfTimerState.Running(remaining = 3.seconds, total = 5.seconds),
+            ),
         )
 
         assertNull(state.shutterRow.startButton)
@@ -324,10 +330,17 @@ class ViewfinderUiStateMapperTest {
     }
 
     @Test
-    fun galleryButton_showsSavingOnlyWhileAPictureIsSaved() {
-        val saving = map(capture = ViewfinderCaptureState(isSavingPicture = true))
+    fun galleryButton_waitsOnlyWhileAThumbnailIsOnItsWay() {
+        val awaiting = map(
+            capture = ViewfinderCaptureState(
+                picture = PictureTakerState(isAwaitingThumbnail = true),
+            ),
+        )
 
-        assertEquals(StartButtonUiModel.Gallery(isSaving = true), saving.shutterRow.startButton)
+        assertEquals(
+            StartButtonUiModel.Gallery(isAwaitingThumbnail = true),
+            awaiting.shutterRow.startButton,
+        )
         assertEquals(StartButtonUiModel.Gallery(), map().shutterRow.startButton)
     }
 
@@ -534,7 +547,7 @@ class ViewfinderUiStateMapperTest {
     fun cancelButton_isOnlyForACaptureSessionThatIsNotBusy() {
         val counting = map(
             isCaptureSession = true,
-            capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds),
+            capture = ViewfinderCaptureState(selfTimer = COUNTDOWN),
         )
         val starting = map(
             mode = CameraMode.VIDEO,
@@ -590,5 +603,9 @@ class ViewfinderUiStateMapperTest {
             state = state,
             interactions = interactionsMapper.map(state),
         )
+    }
+
+    private companion object {
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
     }
 }

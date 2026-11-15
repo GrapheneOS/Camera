@@ -27,7 +27,7 @@ class ViewfinderShutterRowTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val isSaving = mutableStateOf(true)
+    private val isAwaitingThumbnail = mutableStateOf(true)
 
     private val gallery: SemanticsNodeInteraction
         get() {
@@ -43,7 +43,7 @@ class ViewfinderShutterRowTest {
 
         composeRule.mainClock.advanceTimeBy(100)
         gallery.assert(NO_PROGRESS)
-        composeRule.runOnIdle { isSaving.value = false }
+        composeRule.runOnIdle { isAwaitingThumbnail.value = false }
         composeRule.mainClock.advanceTimeBy(300)
 
         gallery.assert(NO_PROGRESS)
@@ -56,7 +56,7 @@ class ViewfinderShutterRowTest {
         composeRule.mainClock.advanceTimeBy(300)
         composeRule.mainClock.advanceTimeByFrame()
         gallery.assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
-        composeRule.runOnIdle { isSaving.value = false }
+        composeRule.runOnIdle { isAwaitingThumbnail.value = false }
         composeRule.mainClock.advanceTimeByFrame()
 
         gallery.assert(NO_PROGRESS)
@@ -67,9 +67,9 @@ class ViewfinderShutterRowTest {
         setShutterRow()
 
         composeRule.mainClock.advanceTimeBy(300)
-        composeRule.runOnIdle { isSaving.value = false }
+        composeRule.runOnIdle { isAwaitingThumbnail.value = false }
         composeRule.mainClock.advanceTimeByFrame()
-        composeRule.runOnIdle { isSaving.value = true }
+        composeRule.runOnIdle { isAwaitingThumbnail.value = true }
         composeRule.mainClock.advanceTimeByFrame()
 
         gallery.assert(NO_PROGRESS)
@@ -81,7 +81,9 @@ class ViewfinderShutterRowTest {
             CameraTheme {
                 ViewfinderShutterRow(
                     shutterRow = ShutterRowUiModel(
-                        startButton = StartButtonUiModel.Gallery(isSaving = isSaving.value),
+                        startButton = StartButtonUiModel.Gallery(
+                            isAwaitingThumbnail = isAwaitingThumbnail.value,
+                        ),
                     ),
                     lensFacing = LensFacing.BACK,
                     onCaptureButtonClick = {},

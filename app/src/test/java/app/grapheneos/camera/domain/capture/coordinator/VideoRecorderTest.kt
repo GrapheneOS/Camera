@@ -448,6 +448,41 @@ class VideoRecorderTest {
     }
 
     @Test
+    fun twoRecordingsInARow_staySavingUntilBothArePublished() {
+        runTest {
+            val firstPublished = CompletableDeferred<Boolean>()
+            val secondPublished = CompletableDeferred<Boolean>()
+            coEvery { createRecordingOutput(any(), any()) } returnsMany listOf(output, nextOutput)
+            coEvery { publishRecording(output) } coAnswers { firstPublished.await() }
+            coEvery { publishRecording(nextOutput) } coAnswers { secondPublished.await() }
+            val recorder = createRecorder()
+
+            startRecording(recorder)(RecordingEvent.Finalized(outcome = RecordingOutcome.Saved))
+            assertTrue(recorder.isSaving.value)
+            startRecording(recorder)(RecordingEvent.Finalized(outcome = RecordingOutcome.Saved))
+
+            firstPublished.complete(true)
+            assertTrue(recorder.isSaving.value)
+
+            secondPublished.complete(false)
+            assertFalse(recorder.isSaving.value)
+        }
+    }
+
+    @Test
+    fun aRecordingWithNothingToKeep_isNeverSaving() {
+        runTest {
+            val recorder = createRecorder()
+
+            startRecording(recorder)(
+                RecordingEvent.Finalized(outcome = RecordingOutcome.NothingPlayableWritten),
+            )
+
+            assertFalse(recorder.isSaving.value)
+        }
+    }
+
+    @Test
     fun prepare_whileAnotherRecordingStarts_isRejectedAtOnce() {
         runTest {
             val outputCreated = CompletableDeferred<Unit>()
