@@ -14,7 +14,6 @@ import androidx.camera.core.SessionConfig
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.UseCase
 import androidx.camera.core.featuregroup.GroupableFeature
-import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
@@ -33,13 +32,12 @@ import app.grapheneos.camera.data.camera.model.FeatureGroupRequest
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
 import app.grapheneos.camera.data.camera.model.InVideoSnapshotSupport
 import app.grapheneos.camera.data.camera.model.LensFeatures
+import app.grapheneos.camera.data.camera.model.PhotoBindRequest
 import app.grapheneos.camera.data.camera.model.PreviewTarget
 import app.grapheneos.camera.data.camera.model.QR_SCAN_AREA_RATIO
 import app.grapheneos.camera.data.camera.model.QrBindSettings
-import app.grapheneos.camera.data.camera.model.SnapshotProbeKey
-import app.grapheneos.camera.data.camera.model.VideoFeatureGroup
+import app.grapheneos.camera.data.camera.model.QuickVideoBinding
 import app.grapheneos.camera.data.camera.repository.CameraProviderSource
-import app.grapheneos.camera.data.camera.repository.ExtensionAvailabilityRepository
 import app.grapheneos.camera.data.camera.session.ZoomControl.Restoration
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.ExtensionMode
@@ -105,12 +103,12 @@ interface CameraSession {
 @SuppressLint("UnsafeOptInUsageError")
 internal class CameraSessionImpl @Inject constructor(
     private val cameraProviderSource: CameraProviderSource,
-    private val extensionAvailabilityRepository: ExtensionAvailabilityRepository,
-    private val extensionUsability: ExtensionUsability,
+    private val cameraExtensions: CameraExtensions,
     private val cameraFeatureSupport: CameraFeatureSupport,
     private val featureGroupRequestResolver: FeatureGroupRequestResolver,
     private val snapshotSupportProbe: SnapshotSupportProbe,
-    private val snapshotProbeCache: SnapshotProbeCache,
+    private val quickVideoSupportProbe: QuickVideoSupportProbe,
+    private val cameraProbeCache: CameraProbeCache,
     private val cameraSessionPlanFactory: CameraSessionPlanFactory,
     private val photoResolutionSupport: PhotoResolutionSupport,
     private val videoBitrateSupport: VideoBitrateSupport,
@@ -139,7 +137,7 @@ internal class CameraSessionImpl @Inject constructor(
 
     override val extensionsAvailable: Boolean
         get() {
-            return extensionsManager != null && cameraProvider != null
+            return cameraExtensions.isAvailable && cameraProvider != null
         }
 
     override val isActive: Boolean
@@ -161,8 +159,6 @@ internal class CameraSessionImpl @Inject constructor(
         get() {
             return camera?.cameraInfo?.sensorRotationDegrees
         }
-
-    private var extensionsManager: ExtensionsManager? = null
 
     private var previewTarget: PreviewTarget? = null
 
@@ -210,16 +206,7 @@ internal class CameraSessionImpl @Inject constructor(
         onRestart: () -> Unit,
         onSettled: () -> Unit,
     ) {
-        val provider = cameraProvider
-        val em = extensionsManager
-        if (provider == null || em == null) {
-            onSettled()
-            return
-        }
-
-        extensionUsability.probeUnknown(
-            provider = provider,
-            em = em,
+        cameraExtensions.probeUnknown(
             isActive = { isActive },
             onRestart = onRestart,
             onSettled = onSettled,
@@ -230,26 +217,16 @@ internal class CameraSessionImpl @Inject constructor(
         lensFacing: LensFacing,
         extensionMode: ExtensionMode?,
     ): Boolean {
-        var tCameraSelector = cameraSelectorFor(lensFacing)
-
-        if (extensionMode != null) {
-            extensionsManager?.let { em ->
-                if (!isExtensionUsable(tCameraSelector, lensFacing, extensionMode)) {
-                    return false
-                }
-
-                try {
-                    tCameraSelector = em.getExtensionEnabledCameraSelector(
-                        tCameraSelector,
-                        cameraXConstantsMapper.map(extensionMode),
-                    )
-                } catch (_: IllegalArgumentException) {
-                    return false
-                }
-            }
+        val provider = cameraProvider ?: return false
+        val selector = when {
+            extensionMode == null || !cameraExtensions.isAvailable -> cameraSelectorFor(lensFacing)
+            else -> cameraExtensions.selector(
+                lensFacing = lensFacing,
+                extensionMode = extensionMode,
+            )
         }
 
-        return cameraProvider?.hasCamera(tCameraSelector) ?: false
+        return selector != null && provider.hasCamera(selector)
     }
 
     override fun selectLensFacing(lensFacing: LensFacing) {
@@ -270,29 +247,38 @@ internal class CameraSessionImpl @Inject constructor(
         // itself whether it can produce Ultra HDR.
         val cameraInfo = currentCameraInfoOrNull()
         val features = cameraInfo?.let(cameraFeatureSupport::features) ?: LensFeatures()
-        val videoFeatureGroup = resolveFeatureGroup(
-            provider = provider,
+        val videoFeatureGroup = featureGroupRequestResolver.resolve(
+            cameraInfo = cameraInfo,
+            lensFacing = lensFacing,
+            aspectRatio = settings.aspectRatio,
+            video = settings.video,
+            features = features,
+        )
+        val quickVideo = quickVideoSupportProbe.binding(
+            cameraInfo = cameraInfo,
+            lensFacing = lensFacing,
+            extensionMode = appliedExtension?.extensionMode,
             settings = settings,
             features = features,
         )
-        val plan = createPlan(
+        val photo = photoBindRequest(
             settings = settings,
             features = features,
+            quickVideo = quickVideo,
+        )
+        val plan = createPlan(
+            settings = settings,
+            photo = photo,
             featureGroup = videoFeatureGroup.request,
+            quickVideo = quickVideo,
         )
         val useCases = useCasesFor(
             settings = settings,
             plan = plan,
             target = target,
-        )
-
-        val snapshotsResolved = dropUnsupportedSnapshots(
-            provider = provider,
-            settings = settings,
+            cameraInfo = cameraInfo,
             featureGroup = videoFeatureGroup.request,
-            useCases = useCases,
-        )
-        if (!snapshotsResolved) return BindOutcome.FAILED
+        ) ?: return BindOutcome.FAILED
 
         applyCaptureRotation()
 
@@ -303,6 +289,7 @@ internal class CameraSessionImpl @Inject constructor(
             plan = plan,
             featureGroup = videoFeatureGroup.request,
             appliedExtension = appliedExtension,
+            quickVideo = quickVideo,
         )
         if (outcome == BindOutcome.BOUND) {
             onBound(
@@ -396,12 +383,12 @@ internal class CameraSessionImpl @Inject constructor(
         forced: Boolean,
         extensionMode: ExtensionMode?,
     ) {
-        if (!snapshotProbeCache.isProbedThrough(provider)) {
+        if (!cameraProbeCache.isProbedThrough(provider)) {
             // A different provider instance means the camera stack was reinitialized:
             // extension verdicts probed through the previous instance (including bind-time
             // blacklists, see bind) describe vendor state that no longer exists.
-            extensionAvailabilityRepository.clear()
-            snapshotProbeCache.adopt(provider)
+            cameraExtensions.forgetVerdicts()
+            cameraProbeCache.adopt(provider)
         }
         cameraProvider = provider
 
@@ -413,49 +400,31 @@ internal class CameraSessionImpl @Inject constructor(
         }
 
         cameraProviderSource.acquireExtensionsManager(provider) { manager ->
-            when (manager) {
-                null -> _events.tryEmit(CameraSessionEvent.ExtensionsUnavailable)
-                else -> extensionsManager = manager
+            cameraExtensions.attach(
+                provider = provider,
+                manager = manager,
+            )
+
+            if (manager == null) {
+                _events.tryEmit(CameraSessionEvent.ExtensionsUnavailable)
             }
 
             _events.tryEmit(CameraSessionEvent.ProviderReady(forced = forced))
         }
     }
 
-    private fun isExtensionUsable(
-        selector: CameraSelector,
-        lensFacing: LensFacing,
-        extensionMode: ExtensionMode,
-    ): Boolean {
-        val em = extensionsManager
-        val provider = cameraProvider
-
-        return when {
-            em == null || provider == null -> false
-
-            else -> extensionUsability.isUsable(
-                provider = provider,
-                em = em,
-                selector = selector,
-                key = ExtensionKey(
-                    lensFacing = lensFacing,
-                    extensionMode = extensionMode,
-                ),
-            )
-        }
-    }
-
     private fun applyExtension(extensionMode: ExtensionMode): ExtensionKey? {
-        val em = extensionsManager
-        if (em == null || !isExtensionUsable(cameraSelector, lensFacing, extensionMode)) {
+        val selector = cameraExtensions.selector(
+            lensFacing = lensFacing,
+            extensionMode = extensionMode,
+        )
+
+        if (selector == null) {
             Log.e(TAG, "Mode $extensionMode isn't available for this device")
             return null
         }
 
-        cameraSelector = em.getExtensionEnabledCameraSelector(
-            cameraSelector,
-            cameraXConstantsMapper.map(extensionMode),
-        )
+        cameraSelector = selector
 
         return ExtensionKey(
             lensFacing = lensFacing,
@@ -463,54 +432,50 @@ internal class CameraSessionImpl @Inject constructor(
         )
     }
 
-    private fun resolveFeatureGroup(
-        provider: ProcessCameraProvider,
+    private fun photoBindRequest(
         settings: CameraBindSettings,
         features: LensFeatures,
-    ): VideoFeatureGroup {
-        val cameraInfo = currentCameraInfoOrNull()
-        val videoQualityFeature = settings.video?.let { video ->
-            videoQualitySupport.groupableFeature(
-                quality = video.quality,
-                cameraInfo = cameraInfo,
+        quickVideo: QuickVideoBinding?,
+    ): PhotoBindRequest? {
+        return settings.photo?.let { photo ->
+            PhotoBindRequest(
+                settings = photo,
+                ultraHdr = photo.usesUltraHdr(features),
+                resolution = quickVideo?.photoResolution,
+                targetRotation = captureRotation ?: displayRotation(),
             )
         }
-
-        return featureGroupRequestResolver.resolve(
-            provider = provider,
-            cameraInfo = cameraInfo,
-            lensFacing = lensFacing,
-            aspectRatio = settings.aspectRatio,
-            video = settings.video,
-            videoQualityFeature = videoQualityFeature,
-            features = features,
-        )
     }
 
     private fun createPlan(
         settings: CameraBindSettings,
-        features: LensFeatures,
+        photo: PhotoBindRequest?,
         featureGroup: FeatureGroupRequest,
+        quickVideo: QuickVideoBinding?,
     ): CameraSessionPlan {
         return cameraSessionPlanFactory.create(
             CameraBindRequest(
                 aspectRatio = settings.aspectRatio,
-                imageCaptureTargetRotation = captureRotation ?: displayRotation(),
                 previewTargetRotation = displayRotation(),
-                photo = settings.photo,
+                photo = photo,
                 video = settings.video,
-                lensFeatures = features,
+                quickVideo = quickVideo?.settings,
                 featureGroup = featureGroup,
             ),
         )
     }
 
+    // Null when the camera could not be asked whether it takes snapshots while recording.
     private fun useCasesFor(
         settings: CameraBindSettings,
         plan: CameraSessionPlan,
         target: PreviewTarget,
-    ): MutableList<UseCase> {
+        cameraInfo: CameraInfo?,
+        featureGroup: FeatureGroupRequest,
+    ): List<UseCase>? {
         val useCases = arrayListOf<UseCase>()
+        videoCapture = null
+        imageCapture = null
 
         when (val qr = settings.qr) {
             null -> addCaptureUseCases(plan = plan, useCases = useCases)
@@ -521,7 +486,14 @@ internal class CameraSessionImpl @Inject constructor(
             it.surfaceProvider = target.surfaceProvider
         }
 
-        return useCases
+        val snapshotsResolved = dropUnsupportedSnapshots(
+            cameraInfo = cameraInfo,
+            settings = settings,
+            featureGroup = featureGroup,
+            useCases = useCases,
+        )
+
+        return useCases.takeIf { snapshotsResolved }
     }
 
     private fun addCaptureUseCases(
@@ -567,9 +539,9 @@ internal class CameraSessionImpl @Inject constructor(
         }
     }
 
-    // False when the camera could not be asked, which fails the bind.
+    // False when the camera could not be asked.
     private fun dropUnsupportedSnapshots(
-        provider: ProcessCameraProvider,
+        cameraInfo: CameraInfo?,
         settings: CameraBindSettings,
         featureGroup: FeatureGroupRequest,
         useCases: MutableList<UseCase>,
@@ -577,23 +549,17 @@ internal class CameraSessionImpl @Inject constructor(
         val video = settings.video
         val photo = settings.photo
         val snapshotUseCase = imageCapture
+
         if (video == null || photo == null || snapshotUseCase == null) return true
 
         val support = snapshotSupportProbe.support(
-            provider = provider,
-            cameraSelector = cameraSelector,
-            key = SnapshotProbeKey(
-                lensFacing = lensFacing,
-                videoQuality = video.quality,
-                usesFeatureGroup = featureGroup is FeatureGroupRequest.Requested,
-                hdrVideo = GroupableFeature.HDR_HLG10 in featureGroup.chosenFeatures(),
-                highFrameRate = GroupableFeature.FPS_60 in featureGroup.chosenFeatures(),
-                captureMode = photo.captureMode,
-                selectHighestResolution = photo.selectHighestResolution,
-            ),
+            cameraInfo = cameraInfo,
+            lensFacing = lensFacing,
+            video = video,
+            photo = photo,
+            featureGroup = featureGroup,
             useCases = useCases,
             snapshotUseCase = snapshotUseCase,
-            featuresByPriority = featureGroup.chosenFeatures(),
         )
 
         if (support is InVideoSnapshotSupport.Unsupported) {
@@ -613,6 +579,7 @@ internal class CameraSessionImpl @Inject constructor(
         plan: CameraSessionPlan,
         featureGroup: FeatureGroupRequest,
         appliedExtension: ExtensionKey?,
+        quickVideo: QuickVideoBinding?,
     ): BindOutcome {
         val sessionConfig = SessionConfig(
             useCases = useCases,
@@ -635,8 +602,55 @@ internal class CameraSessionImpl @Inject constructor(
             )
             BindOutcome.BOUND
         } catch (exception: RuntimeException) {
-            bindFailure(exception = exception, appliedExtension = appliedExtension)
+            when (quickVideo) {
+                null -> bindFailure(
+                    exception = exception,
+                    appliedExtension = appliedExtension,
+                )
+
+                else -> bindWithoutQuickVideo(
+                    exception = exception,
+                    quickVideo = quickVideo,
+                    retry = { useCasesLeft ->
+                        bindUseCases(
+                            provider = provider,
+                            target = target,
+                            useCases = useCasesLeft,
+                            plan = plan,
+                            featureGroup = featureGroup,
+                            appliedExtension = appliedExtension,
+                            quickVideo = null,
+                        )
+                    },
+                    useCases = useCases,
+                )
+            }
         }
+    }
+
+    // A video that fails to bind beside the photo after all is left out rather than allowed to
+    // fail the bind: in an extension mode the failure would otherwise disable the mode itself.
+    // The photo is already held to the resolution it gets alone.
+    private fun bindWithoutQuickVideo(
+        exception: RuntimeException,
+        quickVideo: QuickVideoBinding,
+        useCases: List<UseCase>,
+        retry: (List<UseCase>) -> BindOutcome,
+    ): BindOutcome {
+        when (exception) {
+            is IllegalArgumentException, is UnsupportedOperationException -> {
+                val message = "The photo failed to bind with a video beside it; binding it alone"
+                Log.w(TAG, message, exception)
+            }
+
+            else -> throw exception
+        }
+
+        val useCasesLeft = useCases - listOfNotNull(videoCapture).toSet()
+        quickVideoSupportProbe.reject(quickVideo)
+        videoCapture = null
+
+        return retry(useCasesLeft)
     }
 
     // What was asked for -- including which camera it was asked of -- is captured here
@@ -663,46 +677,22 @@ internal class CameraSessionImpl @Inject constructor(
         }
     }
 
+    // No extension in play, an IllegalArgumentException is a plain unsupported configuration
+    // (reported and swallowed); anything else is a real bug that must stay visible.
     private fun bindFailure(
         exception: RuntimeException,
         appliedExtension: ExtensionKey?,
     ): BindOutcome {
-        // A vendor extension can still fail to initialize at bind time even though the
-        // pre-flight probe in isExtensionUsable() passed. When one was applied, record the
-        // failure so the mode stops being offered, rather than letting the exception kill the
-        // process or -- equally bad -- retrying the same doomed bind on every resume.
-        if (appliedExtension == null) {
-            // No extension in play: an IllegalArgumentException is a plain unsupported
-            // configuration (reported and swallowed); anything else is a real bug that must
-            // stay visible.
-            if (exception is IllegalArgumentException) {
-                Log.e(TAG, "Failed to bind use cases", exception)
-                return BindOutcome.FAILED
-            }
-            throw exception
+        if (appliedExtension != null) {
+            return cameraExtensions.onBindFailure(exception = exception, key = appliedExtension)
         }
 
-        // With an extension applied, only the vendor's known-permanent signatures mean "this
-        // mode is unusable here": UnsupportedOperationException (a vendor extender that
-        // advertised the mode and then threw from its own init -- Pixels: "Framework size list
-        // map not supported in pixel path") and IllegalArgumentException (an extension bind
-        // always uses the same fixed pair of use cases, so an invalid configuration is as
-        // permanent as any other vendor failure). Anything else is a real bug and is rethrown
-        // rather than hidden behind a silent mode switch.
-        if (exception !is UnsupportedOperationException &&
-            exception !is IllegalArgumentException
-        ) {
-            throw exception
+        when (exception) {
+            is IllegalArgumentException -> Log.e(TAG, "Failed to bind use cases", exception)
+            else -> throw exception
         }
 
-        Log.e(
-            TAG,
-            "Extension mode ${appliedExtension.extensionMode} failed to bind; disabling it",
-            exception,
-        )
-        extensionAvailabilityRepository.record(appliedExtension, usable = false)
-
-        return BindOutcome.EXTENSION_UNUSABLE
+        return BindOutcome.FAILED
     }
 
     private fun boundCameraOf(
@@ -727,6 +717,7 @@ internal class CameraSessionImpl @Inject constructor(
                 else -> emptyList()
             },
             highFrameRate = highFrameRate,
+            isQuickVideoSupported = settings.video == null && videoCapture != null,
         )
     }
 

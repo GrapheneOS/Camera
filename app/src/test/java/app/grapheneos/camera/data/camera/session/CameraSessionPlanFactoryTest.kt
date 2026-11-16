@@ -1,16 +1,19 @@
 package app.grapheneos.camera.data.camera.session
 
+import android.util.Size
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.UseCase
 import androidx.camera.core.featuregroup.GroupableFeature
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.video.GroupableFeatures
 import app.grapheneos.camera.data.camera.mapper.CameraXConstantsMapperImpl
 import app.grapheneos.camera.data.camera.model.CameraBindRequest
 import app.grapheneos.camera.data.camera.model.CameraSessionPlan
 import app.grapheneos.camera.data.camera.model.FeatureGroupRequest
-import app.grapheneos.camera.data.camera.model.LensFeatures
+import app.grapheneos.camera.data.camera.model.PhotoBindRequest
 import app.grapheneos.camera.data.camera.model.PhotoBindSettings
+import app.grapheneos.camera.data.camera.model.QuickVideoBindSettings
 import app.grapheneos.camera.data.camera.model.VideoBindSettings
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CaptureMode
@@ -174,8 +177,44 @@ class CameraSessionPlanFactoryTest {
         assertEquals(3, sessionConfig.useCases.size)
     }
 
+    @Test
+    fun create_aPhotoModeWithAQuickVideo_holdsThePhotoToItsResolutionBesideTheVideo() {
+        val plan = buildPlan(
+            request(
+                quickVideo = QUICK_VIDEO,
+                photoResolution = PHOTO_RESOLUTION,
+            ),
+        )
+        val resolutionStrategy = plan.imageCapture?.resolutionSelector?.resolutionStrategy
+
+        assertNotNull(plan.videoCapture)
+        assertEquals(PHOTO_RESOLUTION, resolutionStrategy?.boundSize)
+        assertEquals(ResolutionStrategy.FALLBACK_RULE_NONE, resolutionStrategy?.fallbackRule)
+        assertEquals(3, SessionConfig(useCases = plan.useCases()).useCases.size)
+    }
+
+    @Test
+    fun createQuickVideoProbeUseCases_holdsThePhotoToItsResolutionBesideTheVideo() {
+        val useCases = factory().createQuickVideoProbeUseCases(
+            aspectRatio = AspectRatio.RATIO_4_3,
+            photo = requireNotNull(request(photoResolution = PHOTO_RESOLUTION).photo),
+            videoQuality = VideoQuality.FHD,
+        )
+        val imageCapture = useCases.filterIsInstance<ImageCapture>().single()
+
+        assertEquals(3, SessionConfig(useCases = useCases).useCases.size)
+        assertEquals(
+            PHOTO_RESOLUTION,
+            imageCapture.resolutionSelector?.resolutionStrategy?.boundSize,
+        )
+    }
+
+    private fun factory(): CameraSessionPlanFactory {
+        return CameraSessionPlanFactoryImpl(CameraXConstantsMapperImpl())
+    }
+
     private fun buildPlan(request: CameraBindRequest): CameraSessionPlan {
-        return CameraSessionPlanFactoryImpl(CameraXConstantsMapperImpl()).create(request)
+        return factory().create(request)
     }
 
     private fun CameraSessionPlan.useCases(): List<UseCase> {
@@ -208,17 +247,23 @@ class CameraSessionPlanFactoryTest {
         captureMode: CaptureMode = CaptureMode.SPEED,
         ultraHdr: Boolean = false,
         featureGroup: FeatureGroupRequest = FeatureGroupRequest.Unused,
+        quickVideo: QuickVideoBindSettings? = null,
+        photoResolution: Size? = null,
     ): CameraBindRequest {
         return CameraBindRequest(
             aspectRatio = AspectRatio.RATIO_16_9,
-            imageCaptureTargetRotation = imageCaptureTargetRotation,
             previewTargetRotation = 0,
-            photo = PhotoBindSettings(
-                flashMode = flashMode,
-                quality = JpegQuality(percent = 90),
-                captureMode = captureMode,
-                selectHighestResolution = false,
+            photo = PhotoBindRequest(
+                settings = PhotoBindSettings(
+                    flashMode = flashMode,
+                    quality = JpegQuality(percent = 90),
+                    captureMode = captureMode,
+                    selectHighestResolution = false,
+                    ultraHdr = ultraHdr,
+                ),
                 ultraHdr = ultraHdr,
+                resolution = photoResolution,
+                targetRotation = imageCaptureTargetRotation,
             ).takeIf { includesImageCapture },
             video = VideoBindSettings(
                 quality = VideoQuality.UHD,
@@ -227,8 +272,17 @@ class CameraSessionPlanFactoryTest {
                 hdr = false,
                 mirrorOnFrontCamera = false,
             ).takeIf { includesVideoCapture },
-            lensFeatures = LensFeatures(isUltraHdrSupported = true),
+            quickVideo = quickVideo,
             featureGroup = featureGroup,
+        )
+    }
+
+    private companion object {
+        val PHOTO_RESOLUTION = Size(4000, 3000)
+
+        val QUICK_VIDEO = QuickVideoBindSettings(
+            quality = VideoQuality.FHD,
+            mirrorOnFrontCamera = false,
         )
     }
 }

@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
 import app.grapheneos.camera.data.camera.model.CameraBindSettings
 import app.grapheneos.camera.data.camera.model.PhotoBindSettings
+import app.grapheneos.camera.data.camera.model.QuickVideoBindSettings
 import app.grapheneos.camera.data.camera.model.VideoBindSettings
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
@@ -45,6 +46,7 @@ class CameraBindSettingsMapperTest {
                 videoQuality = VideoQuality.UHD,
                 videoFrameRate = VideoFrameRate.FPS_60,
             ),
+            quickVideoQuality = VideoQuality.FHD,
             flashMode = FlashMode.AUTO,
         )
 
@@ -65,10 +67,30 @@ class CameraBindSettingsMapperTest {
                     ultraHdr = true,
                 ),
                 video = null,
+                quickVideo = QuickVideoBindSettings(
+                    quality = VideoQuality.FHD,
+                    mirrorOnFrontCamera = true,
+                ),
                 qr = null,
             ),
             settings,
         )
+    }
+
+    @Test
+    fun quickVideo_isOnlyOfferedBesideAPhotoTheAppKeeps() {
+        val photo = ViewfinderState(mode = CameraMode.NIGHT, requiresVideoModeOnly = false)
+        val target = ViewfinderBindTarget(qrLensFacing = LensFacing.BACK)
+
+        val quickVideos = listOf(
+            photo,
+            photo.copy(isCaptureSession = true),
+            photo.copy(mode = CameraMode.VIDEO),
+            photo.copy(mode = CameraMode.QR_SCAN),
+        ).map { state -> mapper.map(state = state, target = target).quickVideo }
+
+        assertNotNull(quickVideos[0])
+        assertEquals(listOf(null, null, null), quickVideos.drop(1))
     }
 
     @Test

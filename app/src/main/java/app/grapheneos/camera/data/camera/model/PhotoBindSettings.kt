@@ -10,4 +10,9 @@ data class PhotoBindSettings(
     val captureMode: CaptureMode,
     val selectHighestResolution: Boolean,
     val ultraHdr: Boolean,
-)
+) {
+
+    fun usesUltraHdr(features: LensFeatures): Boolean {
+        return ultraHdr && features.isUltraHdrSupported
+    }
+}

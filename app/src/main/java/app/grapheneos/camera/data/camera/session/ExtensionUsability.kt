@@ -18,14 +18,14 @@ interface ExtensionUsability {
 
     fun isUsable(
         provider: ProcessCameraProvider,
-        em: ExtensionsManager,
+        extensionsManager: ExtensionsManager,
         selector: CameraSelector,
         key: ExtensionKey,
     ): Boolean
 
     fun probeUnknown(
         provider: ProcessCameraProvider,
-        em: ExtensionsManager,
+        extensionsManager: ExtensionsManager,
         isActive: () -> Boolean,
         onRestart: () -> Unit,
         onSettled: () -> Unit,
@@ -35,7 +35,7 @@ interface ExtensionUsability {
 internal class ExtensionUsabilityImpl @Inject constructor(
     private val extensionAvailabilityRepository: ExtensionAvailabilityRepository,
     private val extensionProbe: ExtensionProbe,
-    private val snapshotProbeCache: SnapshotProbeCache,
+    private val cameraProbeCache: CameraProbeCache,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
@@ -45,7 +45,7 @@ internal class ExtensionUsabilityImpl @Inject constructor(
 
     override fun isUsable(
         provider: ProcessCameraProvider,
-        em: ExtensionsManager,
+        extensionsManager: ExtensionsManager,
         selector: CameraSelector,
         key: ExtensionKey,
     ): Boolean {
@@ -57,18 +57,28 @@ internal class ExtensionUsabilityImpl @Inject constructor(
         // the miss as "unusable for now"; the round fills the cache and the next rebind/tab refresh
         // picks up the real verdict. The inline probe stays for the not-in-flight cold case, where
         // it is the only path to a verdict.
-        return cached ?: (!probesInFlight && probeAndRecord(provider, em, selector, key))
+        return when {
+            cached != null -> cached
+            probesInFlight -> false
+
+            else -> probeAndRecord(
+                provider = provider,
+                extensionsManager = extensionsManager,
+                selector = selector,
+                key = key,
+            )
+        }
     }
 
     private fun probeAndRecord(
         provider: ProcessCameraProvider,
-        em: ExtensionsManager,
+        extensionsManager: ExtensionsManager,
         selector: CameraSelector,
         key: ExtensionKey,
     ): Boolean {
         val verdict = extensionProbe.probe(
             provider = provider,
-            em = em,
+            extensionsManager = extensionsManager,
             selector = selector,
             extensionMode = key.extensionMode,
         ) ?: return false
@@ -89,7 +99,7 @@ internal class ExtensionUsabilityImpl @Inject constructor(
     // Later refreshes find the cache warm and rebuild synchronously, exactly as before.
     override fun probeUnknown(
         provider: ProcessCameraProvider,
-        em: ExtensionsManager,
+        extensionsManager: ExtensionsManager,
         isActive: () -> Boolean,
         onRestart: () -> Unit,
         onSettled: () -> Unit,
@@ -108,7 +118,7 @@ internal class ExtensionUsabilityImpl @Inject constructor(
                 pending.associateWith { key ->
                     extensionProbe.probe(
                         provider = provider,
-                        em = em,
+                        extensionsManager = extensionsManager,
                         selector = cameraSelectorFor(key.lensFacing),
                         extensionMode = key.extensionMode,
                     )
@@ -118,7 +128,7 @@ internal class ExtensionUsabilityImpl @Inject constructor(
             probesInFlight = false
             if (!isActive()) return@launch
 
-            if (!snapshotProbeCache.isProbedThrough(provider)) {
+            if (!cameraProbeCache.isProbedThrough(provider)) {
                 // The camera stack was reinitialized while probing: these verdicts describe
                 // vendor state that no longer exists (the same reasoning as the cache clear
                 // in onCameraProviderReady). Any refresh that ran for the new provider found

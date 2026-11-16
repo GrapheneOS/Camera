@@ -1,5 +1,6 @@
 package app.grapheneos.camera.data.camera.session
 
+import android.util.Size
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraInfo
@@ -14,6 +15,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.MutableLiveData
 import app.grapheneos.camera.data.camera.mapper.CameraFlashMapperImpl
 import app.grapheneos.camera.data.camera.mapper.CameraXConstantsMapperImpl
+import app.grapheneos.camera.data.camera.model.CameraBindRequest
 import app.grapheneos.camera.data.camera.model.CameraBindSettings
 import app.grapheneos.camera.data.camera.model.CameraExposure
 import app.grapheneos.camera.data.camera.model.CameraSessionPlan
@@ -22,12 +24,16 @@ import app.grapheneos.camera.data.camera.model.FeatureGroupRequest
 import app.grapheneos.camera.data.camera.model.LensFeatures
 import app.grapheneos.camera.data.camera.model.PreviewTarget
 import app.grapheneos.camera.data.camera.model.QrBindSettings
+import app.grapheneos.camera.data.camera.model.QuickVideoBindSettings
+import app.grapheneos.camera.data.camera.model.QuickVideoBinding
+import app.grapheneos.camera.data.camera.model.QuickVideoProbeKey
 import app.grapheneos.camera.data.camera.model.VideoBindSettings
 import app.grapheneos.camera.data.camera.model.VideoFeatureGroup
 import app.grapheneos.camera.data.camera.repository.CameraProviderSource
 import app.grapheneos.camera.data.camera.session.ZoomControl.Restoration
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CaptureMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.VideoFrameRate
@@ -52,6 +58,10 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -111,14 +121,23 @@ class CameraSessionTest {
 
     private val featureGroupRequestResolver = mockk<FeatureGroupRequestResolver> {
         every {
-            resolve(any(), any(), any(), any(), any(), any(), any())
+            resolve(any(), any(), any(), any(), any())
         } returns VideoFeatureGroup(request = FeatureGroupRequest.Unused)
+    }
+
+    private val quickVideoSupportProbe = mockk<QuickVideoSupportProbe>(relaxed = true) {
+        every { binding(any(), any(), any(), any(), any()) } returns null
     }
 
     private val cameraSessionPlanFactory = mockk<CameraSessionPlanFactory> {
         every { create(any()) } answers {
+            val request = firstArg<CameraBindRequest>()
+
             CameraSessionPlan(
-                videoCapture = null,
+                videoCapture = when {
+                    request.video != null || request.quickVideo != null -> mockk(relaxed = true)
+                    else -> null
+                },
                 imageCapture = null,
                 preview = mockk(relaxed = true),
                 preferredFeatures = emptyList(),
@@ -359,16 +378,62 @@ class CameraSessionTest {
         }
     }
 
+    @Test
+    fun bind_aPhotoModeWithAFreeVideo_bindsItBesideThePhoto() {
+        runTest {
+            every { quickVideoSupportProbe.binding(any(), any(), any(), any(), any()) } returns
+                QUICK_VIDEO
+
+            val session = boundSession(PHOTO_SETTINGS)
+
+            assertTrue(requireNotNull(session.boundCamera.value).isQuickVideoSupported)
+            assertNotNull(session.videoCapture)
+        }
+    }
+
+    @Test
+    fun bind_aVideoThatFailsBesideThePhoto_isLeftOutAndNotOfferedAgain() {
+        runTest {
+            every { quickVideoSupportProbe.binding(any(), any(), any(), any(), any()) } returns
+                QUICK_VIDEO
+            every {
+                provider.bindToLifecycle(
+                    any<LifecycleOwner>(),
+                    any<CameraSelector>(),
+                    any<SessionConfig>(),
+                )
+            } throws IllegalArgumentException("no room for the video") andThen camera
+
+            val session = boundSession(PHOTO_SETTINGS)
+
+            assertFalse(requireNotNull(session.boundCamera.value).isQuickVideoSupported)
+            assertNull(session.videoCapture)
+            verify(exactly = 1) { quickVideoSupportProbe.reject(QUICK_VIDEO) }
+        }
+    }
+
+    @Test
+    fun bind_toAPhotoModeAfterTheVideoMode_forgetsTheVideoCapture() {
+        runTest {
+            val session = boundSession(VIDEO_SETTINGS)
+
+            session.bind(PHOTO_SETTINGS)
+
+            assertNull(session.videoCapture)
+            assertFalse(requireNotNull(session.boundCamera.value).isQuickVideoSupported)
+        }
+    }
+
     private fun TestScope.boundSession(settings: CameraBindSettings): CameraSessionImpl {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val session = CameraSessionImpl(
             cameraProviderSource = cameraProviderSource,
-            extensionAvailabilityRepository = mockk(relaxed = true),
-            extensionUsability = mockk(relaxed = true),
+            cameraExtensions = mockk(relaxed = true),
             cameraFeatureSupport = cameraFeatureSupport,
             featureGroupRequestResolver = featureGroupRequestResolver,
             snapshotSupportProbe = mockk(relaxed = true),
-            snapshotProbeCache = mockk(relaxed = true),
+            quickVideoSupportProbe = quickVideoSupportProbe,
+            cameraProbeCache = mockk(relaxed = true),
             cameraSessionPlanFactory = cameraSessionPlanFactory,
             photoResolutionSupport = mockk(relaxed = true),
             videoBitrateSupport = mockk(relaxed = true),
@@ -415,6 +480,7 @@ class CameraSessionTest {
             aspectRatio = AspectRatio.RATIO_4_3,
             photo = null,
             video = null,
+            quickVideo = null,
             qr = QrBindSettings(
                 lensFacing = LensFacing.BACK,
                 barcodeFormats = emptySet(),
@@ -426,7 +492,25 @@ class CameraSessionTest {
             aspectRatio = AspectRatio.RATIO_4_3,
             photo = null,
             video = null,
+            quickVideo = null,
             qr = null,
+        )
+
+        private val QUICK_VIDEO = QuickVideoBinding(
+            probeKey = QuickVideoProbeKey(
+                lensFacing = LensFacing.BACK,
+                extensionMode = null,
+                videoQuality = VideoQuality.FHD,
+                aspectRatio = AspectRatio.RATIO_4_3,
+                captureMode = CaptureMode.SPEED,
+                selectHighestResolution = false,
+                ultraHdr = false,
+            ),
+            settings = QuickVideoBindSettings(
+                quality = VideoQuality.FHD,
+                mirrorOnFrontCamera = false,
+            ),
+            photoResolution = Size(4000, 3000),
         )
 
         private val VIDEO_SETTINGS = PHOTO_SETTINGS.copy(

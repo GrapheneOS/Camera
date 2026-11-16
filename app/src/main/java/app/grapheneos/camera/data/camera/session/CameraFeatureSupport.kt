@@ -1,5 +1,9 @@
 package app.grapheneos.camera.data.camera.session
 
+import android.hardware.camera2.CameraCharacteristics
+import android.util.Log
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.ExperimentalZeroShutterLag
@@ -42,6 +46,7 @@ internal class CameraFeatureSupportImpl @Inject constructor(
             isHdrVideoSupported = canUseFeatureGroup && canRecordHlg(cameraInfo),
             isHighFrameRateSupported = canUseFeatureGroup && canRunAtHighFrameRate(cameraInfo),
             isUltraHdrSupported = canCaptureUltraHdr(cameraInfo),
+            isHardwareLevelFullOrBetter = isHardwareLevelFullOrBetter(cameraInfo),
         )
     }
 
@@ -86,5 +91,24 @@ internal class CameraFeatureSupportImpl @Inject constructor(
             .supportedOutputFormats
 
         return ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR in outputFormats
+    }
+
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    private fun isHardwareLevelFullOrBetter(cameraInfo: CameraInfo): Boolean {
+        val level = try {
+            Camera2CameraInfo.from(cameraInfo).getCameraCharacteristic(
+                CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL,
+            )
+        } catch (exception: IllegalArgumentException) {
+            Log.w(TAG, "Camera info carries no camera2 characteristics", exception)
+            null
+        }
+
+        return level == CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL ||
+            level == CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3
+    }
+
+    private companion object {
+        const val TAG = "CameraFeatureSupport"
     }
 }
