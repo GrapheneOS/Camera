@@ -8,6 +8,7 @@ data class ViewfinderRecordingState(
     val isSaving: Boolean = false,
     val retriesOnceStreaming: Boolean = false,
     val orientationAtStart: DeviceOrientation? = null,
+    val quickVideo: QuickVideoPhase? = null,
 ) {
 
     fun isActive(): Boolean {
@@ -16,5 +17,13 @@ data class ViewfinderRecordingState(
 
     fun isRecording(): Boolean {
         return operation is VideoRecordingState.Recording
+    }
+
+    fun isHeldOnShutter(): Boolean {
+        return quickVideo == QuickVideoPhase.Held(QuickVideoInput.SHUTTER)
+    }
+
+    fun hidesControls(): Boolean {
+        return quickVideo is QuickVideoPhase.Held || quickVideo == QuickVideoPhase.Released
     }
 }

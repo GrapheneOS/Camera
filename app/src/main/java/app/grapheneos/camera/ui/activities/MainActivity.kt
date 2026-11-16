@@ -319,9 +319,21 @@ open class MainActivity : AppCompatActivity() {
         }
 
         if (event?.repeatCount == 0) {
+            // Tracked so the platform reports a hold of its long-press timeout to onKeyLongPress.
+            event.startTracking()
             viewfinder.onAction(CaptureAction.VolumeKeyEvent.Pressed(volumeKey))
             previewOverlays.onAction(ZoomAction.VolumeKeyPressed(zoomDirectionOf(volumeKey)))
         }
+        return true
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean {
+        val volumeKey = volumeKeyOf(keyCode)
+        if (volumeKey == null || !viewfinder.uiState.value.handlesVolumeKeys) {
+            return super.onKeyLongPress(keyCode, event)
+        }
+
+        viewfinder.onAction(CaptureAction.VolumeKeyEvent.LongPressed(volumeKey))
         return true
     }
 
@@ -733,6 +745,8 @@ open class MainActivity : AppCompatActivity() {
             mode = state.mode,
             lensFacing = state.lensFacing,
             isPreviewStreaming = state.preview.isStreaming,
+            isTakingPicture = state.isTakingPicture,
+            controlsHidden = state.controlsHidden,
             isTransitionFrameVisible = state.preview.lastFrameVisible,
             isCaptureResultVisible = state.captureResult.visible,
             selfTimerRemaining = state.selfTimerRemaining,

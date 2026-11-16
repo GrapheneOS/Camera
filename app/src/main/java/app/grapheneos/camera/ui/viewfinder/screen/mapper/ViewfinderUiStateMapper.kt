@@ -7,6 +7,7 @@ import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
@@ -46,6 +47,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
                 interactions = interactions,
             ),
             cancelButtonVisible = interactions.canCancelCaptureSession,
+            controlsHidden = state.recording.hidesControls(),
             recording = recording(state),
             qr = qr(state),
             iconRotationDegrees = iconRotationDegrees(state),
@@ -83,6 +85,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
     private fun modeTabsVisible(state: ViewfinderState): Boolean {
         return state.showsCameraModeTabs &&
             !state.recording.isRecording() &&
+            state.recording.quickVideo == null &&
             !state.capture.isSelfTimerRunning()
     }
 
@@ -91,10 +94,11 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         interactions: ViewfinderInteractions,
     ): ShutterRowUiModel {
         val result = state.capture.result
+        val hidesSideButtons = state.capture.isSelfTimerRunning() || state.recording.hidesControls()
         val controls = when {
             result != null -> resultRow(result)
 
-            state.capture.isSelfTimerRunning() -> ShutterRowUiModel(
+            hidesSideButtons -> ShutterRowUiModel(
                 startButton = null,
                 endButton = null,
             )
@@ -189,6 +193,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             kind = captureButtonKind(state),
             visible = !state.capture.isShutterHeld,
             enabled = interactions.captureControl != CaptureControl.NONE,
+            recordsOnHold = interactions.canStartQuickVideo || state.recording.isHeldOnShutter(),
         )
     }
 
@@ -201,7 +206,10 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
 
     private fun modeButtonKind(state: ViewfinderState): CaptureButtonKind {
         return when (state.mode.category) {
-            CameraModeCategory.PHOTO -> photoButtonKind(state.capture.selfTimer)
+            CameraModeCategory.PHOTO -> photoButtonKind(
+                selfTimer = state.capture.selfTimer,
+                quickVideo = state.recording.quickVideo,
+            )
 
             CameraModeCategory.VIDEO -> CaptureButtonKind.Video(
                 isRecording = state.recording.isActive(),
@@ -214,9 +222,12 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         }
     }
 
-    private fun photoButtonKind(selfTimer: SelfTimerState): CaptureButtonKind {
+    private fun photoButtonKind(
+        selfTimer: SelfTimerState,
+        quickVideo: QuickVideoPhase?,
+    ): CaptureButtonKind {
         return when (selfTimer) {
-            is SelfTimerState.Inactive -> CaptureButtonKind.Photo
+            is SelfTimerState.Inactive -> quickVideoButtonKind(quickVideo)
 
             is SelfTimerState.Running -> CaptureButtonKind.SelfTimer(
                 remaining = selfTimer.remaining,
@@ -225,7 +236,17 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         }
     }
 
+    private fun quickVideoButtonKind(quickVideo: QuickVideoPhase?): CaptureButtonKind {
+        return when (quickVideo) {
+            null, QuickVideoPhase.Released -> CaptureButtonKind.Photo
+            is QuickVideoPhase.Locked -> CaptureButtonKind.QuickVideo(isLocked = true)
+            is QuickVideoPhase.Held -> CaptureButtonKind.QuickVideo(isLocked = false)
+        }
+    }
+
     private fun recording(state: ViewfinderState): RecordingUiModel {
+        val isReleased = state.recording.quickVideo == QuickVideoPhase.Released
+
         return when (val operation = state.recording.operation) {
             is VideoRecordingState.Idle -> RecordingUiModel()
 
@@ -239,8 +260,8 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
                 isActive = true,
                 isPaused = operation.isPaused,
                 isMuted = operation.isMuted,
-                muteToggleVisible = state.settings.includeAudio,
-                timerVisible = true,
+                muteToggleVisible = state.settings.includeAudio && !isReleased,
+                timerVisible = !isReleased,
                 duration = operation.duration,
             )
         }

@@ -14,7 +14,6 @@ import app.grapheneos.camera.data.camera.model.QuickVideoProbeKey
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.CaptureMode
-import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.JpegQuality
 import app.grapheneos.camera.data.core.model.LensFacing
@@ -31,17 +30,10 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class QuickVideoSupportProbeTest {
 
-    private val cameraInfo = mockk<CameraInfo> {
-        every { isSessionConfigSupported(any()) } returns false
-    }
-
-    private val featureCombinationSupport = mockk<FeatureCombinationSupport> {
-        every { canVerify(any()) } returns true
-        every { guaranteesFullPhotoBesideVideo(any()) } returns true
-    }
+    private val cameraInfo = mockk<CameraInfo>()
 
     private val photoResolutionSupport = mockk<PhotoResolutionSupport> {
-        every { largestOutputResolution(any(), any(), any(), any()) } returns PHOTO_RESOLUTION
+        every { outputResolutions(any(), any(), any(), any()) } returns listOf(LARGE, SMALL)
     }
 
     private val videoQualitySupport = mockk<VideoQualitySupport> {
@@ -52,15 +44,18 @@ class QuickVideoSupportProbeTest {
         )
     }
 
+    private var asked: Pair<Size?, VideoQuality?>? = null
+
     private val cameraSessionPlanFactory = mockk<CameraSessionPlanFactory> {
         every { createQuickVideoProbeUseCases(any(), any(), any()) } answers {
+            asked = arg<PhotoBindRequest>(1).resolution to arg<VideoQuality?>(2)
             listOf(Preview.Builder().build())
         }
     }
 
     @Test
-    fun aGuaranteedCamera_bindsAFullHdVideoBesideTheLargestPhotoWithoutAsking() {
-        val binding = createProbe().binding(settings = settings(asked = VideoQuality.UHD))
+    fun aVideoThatFits_isBoundBesideTheLargestPhoto() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.FHD)
 
         assertEquals(
             QuickVideoBinding(
@@ -77,15 +72,40 @@ class QuickVideoSupportProbeTest {
                     quality = VideoQuality.FHD,
                     mirrorOnFrontCamera = true,
                 ),
-                photoResolution = PHOTO_RESOLUTION,
+                photoResolution = LARGE,
             ),
-            binding,
+            createProbe().binding(settings = settings(asked = VideoQuality.UHD)),
         )
-        verify(exactly = 0) { cameraInfo.isSessionConfigSupported(any()) }
+    }
+
+    @Test
+    fun aResolutionCameraXDoesNotBindAlone_isNotTheOneKept() {
+        cameraBinds(SMALL to null, SMALL to VideoQuality.FHD)
+
+        val binding = createProbe().binding(settings = settings(asked = VideoQuality.FHD))
+
+        assertEquals(SMALL, binding?.photoResolution)
+    }
+
+    @Test
+    fun noRoomForTheVideoBesideTheWholePhoto_offersNoVideo() {
+        cameraBinds(LARGE to null, SMALL to VideoQuality.FHD)
+
+        assertNull(createProbe().binding(settings = settings(asked = VideoQuality.FHD)))
+    }
+
+    @Test
+    fun noPhotoResolutionOfTheAspectRatio_offersNoVideo() {
+        every { photoResolutionSupport.outputResolutions(any(), any(), any(), any()) } returns
+            emptyList()
+
+        assertNull(createProbe().binding(settings = settings(asked = VideoQuality.FHD)))
     }
 
     @Test
     fun aLowerAskedQuality_isKept() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.HD)
+
         val binding = createProbe().binding(settings = settings(asked = VideoQuality.HD))
 
         assertEquals(VideoQuality.HD, binding?.settings?.quality)
@@ -94,6 +114,7 @@ class QuickVideoSupportProbeTest {
     @Test
     fun aQualityTheCameraDoesNotRecordAt_stepsDownToTheNextOne() {
         every { videoQualitySupport.supported(any()) } returns listOf(VideoQuality.HD)
+        cameraBinds(LARGE to null, LARGE to VideoQuality.HD)
 
         val binding = createProbe().binding(settings = settings(asked = VideoQuality.FHD))
 
@@ -103,21 +124,15 @@ class QuickVideoSupportProbeTest {
     @Test
     fun noQualityAtOrBelowTheAskedOne_offersNoVideo() {
         every { videoQualitySupport.supported(any()) } returns listOf(VideoQuality.UHD)
-
-        assertNull(createProbe().binding(settings = settings(asked = VideoQuality.FHD)))
-    }
-
-    @Test
-    fun noPhotoResolutionOfTheAspectRatio_offersNoVideo() {
-        every {
-            photoResolutionSupport.largestOutputResolution(any(), any(), any(), any())
-        } returns null
+        cameraBinds(LARGE to null, LARGE to VideoQuality.UHD)
 
         assertNull(createProbe().binding(settings = settings(asked = VideoQuality.FHD)))
     }
 
     @Test
     fun zeroShutterLag_offersNoVideoWithoutAsking() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.FHD)
+
         val binding = createProbe().binding(
             settings = settings(
                 asked = VideoQuality.FHD,
@@ -132,6 +147,8 @@ class QuickVideoSupportProbeTest {
 
     @Test
     fun zeroShutterLagTheCameraCannotDo_costsThePhotoNothing() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.FHD)
+
         val binding = createProbe().binding(
             settings = settings(
                 asked = VideoQuality.FHD,
@@ -144,24 +161,42 @@ class QuickVideoSupportProbeTest {
     }
 
     @Test
-    fun aCameraWithoutTheGuarantee_isAskedOnce() {
-        every { featureCombinationSupport.guaranteesFullPhotoBesideVideo(any()) } returns false
-        every { cameraInfo.isSessionConfigSupported(any()) } returns true
+    fun ultraHdrAndTheHighResolutions_chooseAmongTheirOwnResolutions() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.FHD)
 
-        val probe = createProbe()
+        createProbe().binding(
+            settings = settings(
+                asked = VideoQuality.FHD,
+                selectHighestResolution = true,
+                ultraHdr = true,
+            ),
+            features = LensFeatures(isUltraHdrSupported = true),
+        )
+
+        verify(exactly = 1) {
+            photoResolutionSupport.outputResolutions(
+                cameraInfo = cameraInfo,
+                aspectRatio = AspectRatio.RATIO_4_3,
+                ultraHdr = true,
+                highResolution = true,
+            )
+        }
+    }
+
+    @Test
+    fun theVideo_isAskedAboutWithThePhotoHeldToItsResolution() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.FHD)
         val settings = settings(asked = VideoQuality.FHD)
-        probe.binding(settings = settings)
 
-        val binding = probe.binding(settings = settings)
-        assertEquals(VideoQuality.FHD, binding?.settings?.quality)
-        verify(exactly = 1) { cameraInfo.isSessionConfigSupported(any()) }
+        createProbe().binding(settings = settings)
+
         verify(exactly = 1) {
             cameraSessionPlanFactory.createQuickVideoProbeUseCases(
                 aspectRatio = AspectRatio.RATIO_4_3,
                 photo = PhotoBindRequest(
                     settings = requireNotNull(settings.photo),
                     ultraHdr = false,
-                    resolution = PHOTO_RESOLUTION,
+                    resolution = LARGE,
                     targetRotation = Surface.ROTATION_0,
                 ),
                 videoQuality = VideoQuality.FHD,
@@ -170,44 +205,20 @@ class QuickVideoSupportProbeTest {
     }
 
     @Test
-    fun aCameraWithoutTheGuaranteeThatSaysNo_offersNoVideo() {
-        every { featureCombinationSupport.guaranteesFullPhotoBesideVideo(any()) } returns false
-
-        assertNull(createProbe().binding(settings = settings(asked = VideoQuality.FHD)))
-    }
-
-    @Test
-    fun aCameraThatCannotAnswer_isNotAskedAndOffersNoVideo() {
-        every { featureCombinationSupport.canVerify(any()) } returns false
-        every { featureCombinationSupport.guaranteesFullPhotoBesideVideo(any()) } returns false
-        every { cameraInfo.isSessionConfigSupported(any()) } returns true
-
-        val binding = createProbe().binding(settings = settings(asked = VideoQuality.FHD))
-
-        assertNull(binding)
-        verify(exactly = 0) { cameraInfo.isSessionConfigSupported(any()) }
-    }
-
-    @Test
-    fun ultraHdr_theHighResolutionsAndExtensions_areAskedAboutDespiteTheGuarantee() {
-        every { cameraInfo.isSessionConfigSupported(any()) } returns true
+    fun theAnswer_isAskedOnce() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.FHD)
         val probe = createProbe()
+        val settings = settings(asked = VideoQuality.FHD)
 
-        probe.binding(
-            settings = settings(asked = VideoQuality.FHD, ultraHdr = true),
-            features = LensFeatures(isUltraHdrSupported = true),
-        )
-        probe.binding(settings = settings(asked = VideoQuality.FHD, selectHighestResolution = true))
-        probe.binding(
-            settings = settings(asked = VideoQuality.FHD),
-            extensionMode = ExtensionMode.NIGHT,
-        )
+        probe.binding(settings = settings)
+        probe.binding(settings = settings)
 
-        verify(exactly = 3) { cameraInfo.isSessionConfigSupported(any()) }
+        verify(exactly = 2) { cameraInfo.isSessionConfigSupported(any()) }
     }
 
     @Test
     fun aRejectedBinding_isNotOfferedAgain() {
+        cameraBinds(LARGE to null, LARGE to VideoQuality.FHD)
         val probe = createProbe()
         val settings = settings(asked = VideoQuality.FHD)
 
@@ -223,15 +234,18 @@ class QuickVideoSupportProbeTest {
         assertNull(createProbe().binding(settings = settings))
     }
 
+    private fun cameraBinds(vararg combinations: Pair<Size, VideoQuality?>) {
+        every { cameraInfo.isSessionConfigSupported(any()) } answers { asked in combinations }
+    }
+
     private fun QuickVideoSupportProbe.binding(
         settings: CameraBindSettings,
         features: LensFeatures = LensFeatures(),
-        extensionMode: ExtensionMode? = null,
     ): QuickVideoBinding? {
         return binding(
             cameraInfo = cameraInfo,
             lensFacing = LensFacing.BACK,
-            extensionMode = extensionMode,
+            extensionMode = null,
             settings = settings,
             features = features,
         )
@@ -264,7 +278,6 @@ class QuickVideoSupportProbeTest {
 
     private fun createProbe(): QuickVideoSupportProbe {
         return QuickVideoSupportProbeImpl(
-            featureCombinationSupport = featureCombinationSupport,
             photoResolutionSupport = photoResolutionSupport,
             videoQualitySupport = videoQualitySupport,
             cameraSessionPlanFactory = cameraSessionPlanFactory,
@@ -273,6 +286,7 @@ class QuickVideoSupportProbeTest {
     }
 
     private companion object {
-        val PHOTO_RESOLUTION = Size(4000, 3000)
+        val LARGE = Size(4000, 3000)
+        val SMALL = Size(2000, 1500)
     }
 }

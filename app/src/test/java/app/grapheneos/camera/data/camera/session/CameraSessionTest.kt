@@ -36,6 +36,7 @@ import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.CaptureMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import app.grapheneos.camera.data.core.model.VideoQuality
 import io.mockk.clearMocks
@@ -275,11 +276,11 @@ class CameraSessionTest {
             val session = boundSession(PHOTO_SETTINGS)
             val imageCapture = mockk<ImageCapture>(relaxed = true)
             session.imageCapture = imageCapture
-            session.setFlashMode(FlashMode.AUTO)
+            session.setFlashMode(flashMode = FlashMode.AUTO, slot = PHOTO_SLOT)
 
             exposure.value = exposure.value?.copy(compensationIndex = 3)
             runCurrent()
-            session.setFlashMode(FlashMode.ON)
+            session.setFlashMode(flashMode = FlashMode.ON, slot = PHOTO_SLOT)
             exposure.value = exposure.value?.copy(compensationIndex = -3)
             runCurrent()
             exposure.value = exposure.value?.copy(compensationIndex = 0)
@@ -302,7 +303,7 @@ class CameraSessionTest {
             runCurrent()
             clearMocks(sceneLightControl, answers = false)
 
-            session.setFlashMode(FlashMode.LOW_LIGHT_BOOST)
+            session.setFlashMode(flashMode = FlashMode.LOW_LIGHT_BOOST, slot = PHOTO_SLOT)
             verify { sceneLightControl.setFlashMode(FlashMode.LOW_LIGHT_BOOST) }
 
             exposure.value = exposure.value?.copy(compensationIndex = 3)
@@ -310,7 +311,7 @@ class CameraSessionTest {
 
             verify(exactly = 0) { sceneLightControl.setFlashMode(FlashMode.OFF) }
 
-            session.setFlashMode(FlashMode.OFF)
+            session.setFlashMode(flashMode = FlashMode.OFF, slot = PHOTO_SLOT)
 
             verify(exactly = 1) { sceneLightControl.setFlashMode(FlashMode.OFF) }
         }
@@ -323,7 +324,7 @@ class CameraSessionTest {
             runCurrent()
             clearMocks(sceneLightControl, answers = false)
 
-            session.setFlashMode(FlashMode.ON)
+            session.setFlashMode(flashMode = FlashMode.ON, slot = VIDEO_SLOT)
             exposure.value = exposure.value?.copy(compensationIndex = 3)
             runCurrent()
 
@@ -333,11 +334,28 @@ class CameraSessionTest {
     }
 
     @Test
+    fun aFlashModeOfAnotherSlot_waitsForItsBind() {
+        runTest {
+            val session = boundSession(VIDEO_SETTINGS)
+            runCurrent()
+            clearMocks(sceneLightControl, answers = false)
+
+            session.setFlashMode(flashMode = FlashMode.ON, slot = PHOTO_SLOT)
+            verify(exactly = 0) { sceneLightControl.setFlashMode(any()) }
+
+            session.bind(PHOTO_SETTINGS)
+            runCurrent()
+
+            verify { sceneLightControl.setFlashMode(FlashMode.ON) }
+        }
+    }
+
+    @Test
     fun bind_attachesTheSceneLightToTheBoundCamera() {
         runTest {
             val session = boundSession(VIDEO_SETTINGS)
 
-            session.setFlashMode(FlashMode.ON)
+            session.setFlashMode(flashMode = FlashMode.ON, slot = VIDEO_SLOT)
 
             verifyOrder {
                 sceneLightControl.attach(
@@ -386,16 +404,16 @@ class CameraSessionTest {
 
             val session = boundSession(PHOTO_SETTINGS)
 
-            assertTrue(requireNotNull(session.boundCamera.value).isQuickVideoSupported)
             assertNotNull(session.videoCapture)
         }
     }
 
     @Test
-    fun bind_aVideoThatFailsBesideThePhoto_isLeftOutAndNotOfferedAgain() {
+    fun bind_aVideoThatFailsBesideThePhoto_isPlannedOutAndNotOfferedAgain() {
         runTest {
-            every { quickVideoSupportProbe.binding(any(), any(), any(), any(), any()) } returns
-                QUICK_VIDEO
+            every {
+                quickVideoSupportProbe.binding(any(), any(), any(), any(), any())
+            } returnsMany listOf(QUICK_VIDEO, null)
             every {
                 provider.bindToLifecycle(
                     any<LifecycleOwner>(),
@@ -406,8 +424,11 @@ class CameraSessionTest {
 
             val session = boundSession(PHOTO_SETTINGS)
 
-            assertFalse(requireNotNull(session.boundCamera.value).isQuickVideoSupported)
+            val requests = mutableListOf<CameraBindRequest>()
+            verify(exactly = 2) { cameraSessionPlanFactory.create(capture(requests)) }
+
             assertNull(session.videoCapture)
+            assertNull(requests.last().quickVideo)
             verify(exactly = 1) { quickVideoSupportProbe.reject(QUICK_VIDEO) }
         }
     }
@@ -420,7 +441,6 @@ class CameraSessionTest {
             session.bind(PHOTO_SETTINGS)
 
             assertNull(session.videoCapture)
-            assertFalse(requireNotNull(session.boundCamera.value).isQuickVideoSupported)
         }
     }
 
@@ -486,6 +506,9 @@ class CameraSessionTest {
                 barcodeFormats = emptySet(),
             ),
         )
+
+        private val PHOTO_SLOT = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
+        private val VIDEO_SLOT = ModeSlot(mode = CameraMode.VIDEO, lensFacing = LensFacing.BACK)
 
         private val PHOTO_SETTINGS = CameraBindSettings(
             mode = CameraMode.CAMERA,

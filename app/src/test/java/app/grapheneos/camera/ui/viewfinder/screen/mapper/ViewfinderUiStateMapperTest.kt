@@ -12,6 +12,8 @@ import app.grapheneos.camera.domain.capture.model.PictureTakerState
 import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
@@ -86,6 +88,90 @@ class ViewfinderUiStateMapperTest {
 
         assertFalse(held.shutterRow.captureButton.visible)
         assertFalse(held.shutterRow.captureButton.enabled)
+    }
+
+    @Test
+    fun photoCaptureButton_recordsOnHoldOnlyWhereAVideoIsBound() {
+        val supported = map(session = ViewfinderSessionState(canRecord = true))
+
+        assertTrue(supported.shutterRow.captureButton.recordsOnHold)
+        assertFalse(map().shutterRow.captureButton.recordsOnHold)
+    }
+
+    @Test
+    fun aHeldQuickVideo_leavesOnlyTheStopAndTheTimer() {
+        val held = map(
+            operation = VideoRecordingState.Recording(),
+            quickVideo = QuickVideoPhase.Held(QuickVideoInput.SHUTTER),
+        )
+
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = null,
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.QuickVideo(isLocked = false),
+                    recordsOnHold = true,
+                ),
+                endButton = null,
+            ),
+            held.shutterRow,
+        )
+        assertTrue(held.controlsHidden)
+        assertTrue(held.isSettingsPanelAvailable)
+        assertTrue(held.recording.timerVisible)
+        assertFalse(held.modeTabs.visible)
+    }
+
+    @Test
+    fun aQuickVideoHeldOnAVolumeKey_cannotBeLockedFromTheShutter() {
+        val held = map(
+            operation = VideoRecordingState.Starting(),
+            quickVideo = QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY),
+        )
+
+        assertTrue(held.controlsHidden)
+        assertNull(held.shutterRow.endButton)
+        assertFalse(held.shutterRow.captureButton.recordsOnHold)
+    }
+
+    @Test
+    fun aReleasedQuickVideo_turnsTheShutterBackAtOnce() {
+        val released = map(
+            operation = VideoRecordingState.Recording(),
+            quickVideo = QuickVideoPhase.Released,
+        )
+
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = null,
+                captureButton = CaptureButtonUiModel(kind = CaptureButtonKind.Photo),
+                endButton = null,
+            ),
+            released.shutterRow,
+        )
+        assertTrue(released.controlsHidden)
+        assertFalse(released.recording.timerVisible)
+    }
+
+    @Test
+    fun aLockedQuickVideo_takesTheRecordingLayout() {
+        val locked = map(
+            operation = VideoRecordingState.Recording(),
+            quickVideo = QuickVideoPhase.Locked,
+        )
+
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = StartButtonUiModel.PauseResume(isPaused = false),
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.QuickVideo(isLocked = true),
+                ),
+                endButton = EndButtonUiModel.Snapshot,
+            ),
+            locked.shutterRow,
+        )
+        assertFalse(locked.controlsHidden)
+        assertFalse(locked.modeTabs.visible)
     }
 
     @Test
@@ -581,6 +667,7 @@ class ViewfinderUiStateMapperTest {
         session: ViewfinderSessionState = ViewfinderSessionState(),
         capture: ViewfinderCaptureState = ViewfinderCaptureState(),
         operation: VideoRecordingState = VideoRecordingState.Idle,
+        quickVideo: QuickVideoPhase? = null,
         keepsScreenAwake: Boolean = false,
     ): ViewfinderUiState {
         return mapState(
@@ -592,7 +679,10 @@ class ViewfinderUiStateMapperTest {
                 settings = settings,
                 session = session,
                 capture = capture,
-                recording = ViewfinderRecordingState(operation = operation),
+                recording = ViewfinderRecordingState(
+                    operation = operation,
+                    quickVideo = quickVideo,
+                ),
                 keepsScreenAwake = keepsScreenAwake,
             ),
         )

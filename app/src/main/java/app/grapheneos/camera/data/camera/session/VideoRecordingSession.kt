@@ -21,6 +21,9 @@ interface VideoRecordingSession {
     /** True while a recording from [start] has not been finalized yet. */
     val isRecording: StateFlow<Boolean>
 
+    /** A light switched on for the recording under way; it goes out with the recording. */
+    val isLit: StateFlow<Boolean>
+
     @RequiresPermission(
         value = Manifest.permission.RECORD_AUDIO,
         conditional = true,
@@ -34,6 +37,8 @@ interface VideoRecordingSession {
 
     fun setMuted(muted: Boolean)
 
+    fun setLit(lit: Boolean)
+
     fun stop()
 }
 
@@ -41,6 +46,7 @@ internal class VideoRecordingSessionImpl @Inject constructor(
     private val cameraSession: CameraSession,
     private val recordingEventMapper: RecordingEventMapper,
     private val recordingPreparer: RecordingPreparer,
+    private val torchControl: TorchControl,
     @MainImmediateDispatcher mainDispatcher: CoroutineDispatcher,
 ) : VideoRecordingSession {
 
@@ -51,6 +57,9 @@ internal class VideoRecordingSessionImpl @Inject constructor(
 
     private val _isRecording = MutableStateFlow(false)
     override val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+    private val _isLit = MutableStateFlow(false)
+    override val isLit: StateFlow<Boolean> = _isLit.asStateFlow()
 
     @RequiresPermission(
         value = Manifest.permission.RECORD_AUDIO,
@@ -100,15 +109,31 @@ internal class VideoRecordingSessionImpl @Inject constructor(
         recording?.mute(muted)
     }
 
+    override fun setLit(lit: Boolean) {
+        if (recording == null) return
+
+        torchControl.enable(lit)
+        _isLit.value = lit
+    }
+
     override fun stop() {
         recording?.stop()
         recording?.close()
         recording = null
+        putOutLight()
     }
 
     // The Recorder takes a new recording while the previous one is still being finalized.
     private fun onFinalized() {
         unfinalizedRecordings--
         _isRecording.value = unfinalizedRecordings > 0
+        putOutLight()
+    }
+
+    private fun putOutLight() {
+        if (_isLit.value) {
+            torchControl.enable(false)
+            _isLit.value = false
+        }
     }
 }

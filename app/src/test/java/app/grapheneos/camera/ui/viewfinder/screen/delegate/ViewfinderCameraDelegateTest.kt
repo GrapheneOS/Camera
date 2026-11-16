@@ -348,7 +348,7 @@ class ViewfinderCameraDelegateTest {
 
         stateHolder.update { it.copy(modeSettings = ModeSettings(flashMode = FlashMode.AUTO)) }
 
-        verify(exactly = 1) { session.setFlashMode(FlashMode.AUTO) }
+        verify(exactly = 1) { session.setFlashMode(flashMode = FlashMode.AUTO, slot = any()) }
         assertEquals(FlashMode.AUTO, stateHolder.state.value.flashMode)
     }
 

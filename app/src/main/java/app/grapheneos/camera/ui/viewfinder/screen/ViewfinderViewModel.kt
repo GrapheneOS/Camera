@@ -44,6 +44,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptu
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import dagger.assisted.Assisted
@@ -218,6 +220,7 @@ class ViewfinderViewModel @AssistedInject constructor(
             is CaptureAction.RetakeClicked -> retake()
             is CaptureAction.PlayResultClicked -> captureDelegate.playResult()
             is CaptureAction.VolumeKeyEvent -> onVolumeKeyEvent(action)
+            is CaptureAction.ShutterHold -> onShutterHold(action)
         }
     }
 
@@ -338,6 +341,38 @@ class ViewfinderViewModel @AssistedInject constructor(
         }
     }
 
+    private fun onVolumeKeyEvent(event: CaptureAction.VolumeKeyEvent) {
+        val isShutter = state.settings.volumeKeyAction == VolumeKeyAction.SHUTTER
+
+        when {
+            !isShutter || event is CaptureAction.VolumeKeyEvent.Pressed -> Unit
+
+            event is CaptureAction.VolumeKeyEvent.LongPressed -> {
+                recordingDelegate.startQuickVideo(QuickVideoInput.VOLUME_KEY)
+            }
+
+            state.recording.quickVideo == QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY) -> {
+                recordingDelegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY)
+            }
+
+            else -> onCaptureKeyPressed()
+        }
+    }
+
+    private fun onShutterHold(action: CaptureAction.ShutterHold) {
+        when (action) {
+            is CaptureAction.ShutterHold.Started -> {
+                recordingDelegate.startQuickVideo(QuickVideoInput.SHUTTER)
+            }
+
+            is CaptureAction.ShutterHold.Released -> {
+                recordingDelegate.releaseQuickVideo(QuickVideoInput.SHUTTER)
+            }
+
+            is CaptureAction.ShutterHold.Locked -> recordingDelegate.lockQuickVideo()
+        }
+    }
+
     private fun onCameraEvent(event: ViewfinderCameraEvent) {
         when (event) {
             is ViewfinderCameraEvent.ProviderReady -> startCamera(forced = event.forced)
@@ -370,6 +405,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (event) {
             // Audio can still be switched on while the output is being created.
             is ViewfinderRecordingEvent.ReadyToStart -> when {
+                state.recording.quickVideo != null -> recordingDelegate.startPreparedRecording()
                 permissionDelegate.requestMissingMicrophone() -> recordingDelegate.requestStop()
                 else -> recordingDelegate.startPreparedRecording()
             }
@@ -439,15 +475,6 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun onCaptureButtonClicked() {
         performCaptureControl(interactions.captureControl)
-    }
-
-    private fun onVolumeKeyEvent(event: CaptureAction.VolumeKeyEvent) {
-        val takesShot = event is CaptureAction.VolumeKeyEvent.Released &&
-            state.settings.volumeKeyAction == VolumeKeyAction.SHUTTER
-
-        if (takesShot) {
-            onCaptureKeyPressed()
-        }
     }
 
     private fun onCaptureKeyPressed() {

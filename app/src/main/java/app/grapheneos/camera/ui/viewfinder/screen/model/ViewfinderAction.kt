@@ -55,6 +55,15 @@ sealed interface ViewfinderAction {
 
         data object CaptureKeyPressed : CaptureAction
 
+        sealed interface ShutterHold : CaptureAction {
+
+            data object Started : ShutterHold
+
+            data object Released : ShutterHold
+
+            data object Locked : ShutterHold
+        }
+
         data object GalleryClicked : CaptureAction
 
         data object GalleryLongClicked : CaptureAction
@@ -76,6 +85,10 @@ sealed interface ViewfinderAction {
             val key: VolumeKey
 
             data class Pressed(
+                override val key: VolumeKey,
+            ) : VolumeKeyEvent
+
+            data class LongPressed(
                 override val key: VolumeKey,
             ) : VolumeKeyEvent
 

@@ -37,16 +37,15 @@ class QuickVideoBindRegressionTest {
                 cameraSession(it).boundCamera.value?.mode == CameraMode.CAMERA
             }
 
-            var isQuickVideoSupported = false
+            var isVideoBound = false
             var previousUri: Uri? = null
             scenario.onActivity { activity ->
-                val boundCamera = cameraSession(activity).boundCamera.value
-                isQuickVideoSupported = boundCamera?.isQuickVideoSupported == true
+                isVideoBound = cameraSession(activity).videoCapture != null
                 previousUri = storedLastCapturedItem(activity)?.uri
             }
             assumeTrue(
                 "this camera cannot keep the photo whole beside a video",
-                isQuickVideoSupported,
+                isVideoBound,
             )
 
             scenario.onActivity { activity ->

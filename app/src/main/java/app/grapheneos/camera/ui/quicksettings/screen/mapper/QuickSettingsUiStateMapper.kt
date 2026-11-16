@@ -17,6 +17,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -44,12 +45,19 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
 
         return QuickSettingsUiState(
             settingsButtonVisible = settingsButtonVisible,
-            isVideoMode = camera.isVideoMode,
+            isVideoMode = camera.isVideoMode || state.isQuickVideo(),
             isSelfIlluminating = flash.isSelfIlluminating(),
-            flash = flash(
-                camera = camera,
-                flash = flash,
-            ),
+            flash = when {
+                state.isQuickVideo() -> quickVideoLight(
+                    state = state,
+                    camera = camera,
+                )
+
+                else -> flash(
+                    camera = camera,
+                    flash = flash,
+                )
+            },
             selfTimer = selfTimer(
                 state = state,
                 camera = camera,
@@ -72,6 +80,22 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
             ),
             dialog = state.shownLimit?.let(QuickSettingsDialog::OptionUnavailable),
         )
+    }
+
+    private fun quickVideoLight(
+        state: QuickSettingsState,
+        camera: BoundCamera,
+    ): QuickChoiceUiModel<FlashMode>? {
+        return QuickChoiceUiModel(
+            selected = when {
+                state.isRecordingLit -> FlashMode.ON
+                else -> FlashMode.OFF
+            },
+            options = persistentListOf(
+                FlashMode.OFF,
+                FlashMode.ON,
+            ),
+        ).takeIf { camera.hasFlashUnit }
     }
 
     private fun flash(

@@ -7,6 +7,7 @@ import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.media.model.CapturedItem
 import app.grapheneos.camera.data.media.model.CapturedItemType
+import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorder
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
@@ -16,6 +17,8 @@ import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import io.mockk.every
 import io.mockk.mockk
@@ -405,6 +408,117 @@ class ViewfinderRecordingDelegateTest {
                     Effect.ShowMessage(R.string.unable_to_save_video),
                 ),
                 effects,
+            )
+        }
+    }
+
+    @Test
+    fun startQuickVideo_preparesARecordingKeptByTheHold() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+
+            delegate.startQuickVideo(QuickVideoInput.SHUTTER)
+
+            verify(exactly = 1) {
+                videoRecorder.prepare(
+                    RecordVideoRequest(
+                        foreignUri = null,
+                        includeLocation = false,
+                    ),
+                )
+            }
+            assertEquals(QuickVideoPhase.Held(QuickVideoInput.SHUTTER), recording().quickVideo)
+        }
+    }
+
+    @Test
+    fun startQuickVideo_whereNoneCanStart_preparesNothing() {
+        runTest {
+            val delegate = createDelegate()
+
+            delegate.startQuickVideo(QuickVideoInput.SHUTTER)
+
+            verify(exactly = 0) { videoRecorder.prepare(any()) }
+            assertNull(recording().quickVideo)
+        }
+    }
+
+    @Test
+    fun releaseQuickVideo_stopsOnlyTheHoldThatStartedIt() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+            delegate.startQuickVideo(QuickVideoInput.VOLUME_KEY)
+
+            delegate.releaseQuickVideo(QuickVideoInput.SHUTTER)
+            verify(exactly = 0) { videoRecorder.stop() }
+
+            delegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY)
+            verify(exactly = 1) { videoRecorder.stop() }
+            assertEquals(QuickVideoPhase.Released, recording().quickVideo)
+        }
+    }
+
+    @Test
+    fun requestStop_ofALockedQuickVideo_releasesItAtOnce() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+            delegate.startQuickVideo(QuickVideoInput.SHUTTER)
+            delegate.lockQuickVideo()
+
+            delegate.requestStop()
+
+            assertEquals(QuickVideoPhase.Released, recording().quickVideo)
+        }
+    }
+
+    @Test
+    fun lockQuickVideo_keepsRecordingOnceTheShutterIsLetGo() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+            delegate.startQuickVideo(QuickVideoInput.SHUTTER)
+
+            delegate.lockQuickVideo()
+            delegate.releaseQuickVideo(QuickVideoInput.SHUTTER)
+
+            assertEquals(QuickVideoPhase.Locked, recording().quickVideo)
+            verify(exactly = 0) { videoRecorder.stop() }
+        }
+    }
+
+    @Test
+    fun aQuickVideo_isForgottenOnceTheRecorderIsIdle() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+            delegate.startQuickVideo(QuickVideoInput.SHUTTER)
+
+            recorderState.value = VideoRecordingState.Idle
+
+            assertNull(recording().quickVideo)
+        }
+    }
+
+    @Test
+    fun startPreparedRecording_withoutTheMicrophone_recordsWithoutAudio() {
+        runTest {
+            val delegate = createDelegate()
+            stateHolder.update { it.copy(missingPermissions = setOf(AppPermission.MICROPHONE)) }
+
+            delegate.startPreparedRecording()
+
+            verify(exactly = 1) { videoRecorder.startPaused(includeAudio = false) }
+        }
+    }
+
+    private fun allowQuickVideo() {
+        stateHolder.update {
+            it.copy(
+                mode = CameraMode.CAMERA,
+                session = it.session.copy(canRecord = true),
             )
         }
     }

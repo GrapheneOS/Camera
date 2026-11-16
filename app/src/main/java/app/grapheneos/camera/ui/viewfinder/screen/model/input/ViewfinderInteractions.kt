@@ -7,5 +7,6 @@ data class ViewfinderInteractions(
     val canOpenQuickSettings: Boolean,
     val canOpenCameraSettings: Boolean,
     val canCancelCaptureSession: Boolean,
+    val canStartQuickVideo: Boolean,
     val captureControl: CaptureControl,
 )

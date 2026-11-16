@@ -150,7 +150,9 @@ private class CaptureButtonGestureListenerImpl(
         if (end is CaptureButtonHoldEnd.Committed) {
             currentHapticFeedback.value.performHapticFeedback(HapticFeedbackType.Confirm)
         }
-        currentHoldState.value.end()
+        currentHoldState.value.end(
+            committed = end is CaptureButtonHoldEnd.Committed,
+        )
         currentOnHoldEnd.value(end)
     }
 

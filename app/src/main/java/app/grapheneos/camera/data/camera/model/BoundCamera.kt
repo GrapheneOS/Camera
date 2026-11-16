@@ -14,7 +14,6 @@ data class BoundCamera(
     val videoQualities: List<VideoQuality>,
     val highFrameRate: HighFrameRateSupport? = null,
     val isLowLightBoostSupported: Boolean = false,
-    val isQuickVideoSupported: Boolean = false,
 ) {
 
     fun modeSlot(): ModeSlot {

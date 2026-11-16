@@ -343,7 +343,7 @@ class ViewfinderRecordingFlowTest {
             )
         }
         verify(exactly = 1) { cameraSession.bind(bindSettings) }
-        verify { cameraSession.setFlashMode(FlashMode.SELF_ILLUMINATION) }
+        verify { cameraSession.setFlashMode(flashMode = FlashMode.SELF_ILLUMINATION, slot = any()) }
     }
 
     private fun state(): ViewfinderState {
