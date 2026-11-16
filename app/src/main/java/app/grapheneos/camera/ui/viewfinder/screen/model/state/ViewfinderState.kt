@@ -6,6 +6,7 @@ import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
@@ -20,6 +21,7 @@ data class ViewfinderState(
     val showsCameraModeTabs: Boolean = false,
     val settings: CameraSettings = CameraSettings(),
     val modeSettings: ModeSettings = ModeSettings(),
+    val quickVideoQuality: VideoQuality = SettingsDefaults.VIDEO_QUALITY,
     val session: ViewfinderSessionState = ViewfinderSessionState(),
     val modeStrip: ViewfinderModeStripState = ViewfinderModeStripState(),
     val preview: ViewfinderPreviewState = ViewfinderPreviewState(),
@@ -38,6 +40,10 @@ data class ViewfinderState(
 
     fun isQrMode(): Boolean {
         return mode.category == CameraModeCategory.QR
+    }
+
+    fun isPhotoMode(): Boolean {
+        return mode.category == CameraModeCategory.PHOTO
     }
 
     fun isVideoMode(): Boolean {

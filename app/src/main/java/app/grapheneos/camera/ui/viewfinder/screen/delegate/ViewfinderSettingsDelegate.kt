@@ -2,7 +2,9 @@ package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.CameraCapabilities
+import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.ModeSlot
+import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
 import app.grapheneos.camera.ui.core.model.QuickSetting
@@ -130,9 +132,12 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
     override fun selectModeSlot(slot: ModeSlot) {
         currentSlot.value = slot
 
-        val modeSettings = settingsRepository.modeSettings(slot)
-
-        stateHolder.update { it.copy(modeSettings = modeSettings) }
+        stateHolder.update {
+            it.copy(
+                modeSettings = settingsRepository.modeSettings(slot),
+                quickVideoQuality = quickVideoQuality(slot),
+            )
+        }
     }
 
     override fun openSettingsPanel(highlight: QuickSetting?) {
@@ -168,8 +173,13 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
             it.copy(
                 settings = settingsRepository.settings.value,
                 modeSettings = slot?.let(settingsRepository::modeSettings) ?: it.modeSettings,
+                quickVideoQuality = slot?.let(::quickVideoQuality) ?: it.quickVideoQuality,
             )
         }
+    }
+
+    private fun quickVideoQuality(slot: ModeSlot): VideoQuality {
+        return settingsRepository.modeSettings(slot.copy(mode = CameraMode.VIDEO)).videoQuality
     }
 
     private fun update(transform: (CameraSettings) -> CameraSettings) {

@@ -17,15 +17,10 @@ fun PreviewView.applyPreviewRatio(aspectRatio: AspectRatio, sensorOrientationDeg
     // Only whether the preview is sideways matters, and that is the same whether the display
     // rotation is added to the sensor orientation (front lens) or subtracted from it (rear lens).
     val rotation = sensorOrientationDegrees + displayRotationDegrees
-    val (short, long) = when (aspectRatio) {
-        AspectRatio.RATIO_16_9 -> 9 to 16
-        AspectRatio.RATIO_4_3 -> 3 to 4
-    }
-
     updateLayoutParams<ConstraintLayout.LayoutParams> {
         dimensionRatio = when {
-            rotation % 180 == 0 -> "$long:$short"
-            else -> "$short:$long"
+            rotation % 180 == 0 -> "${aspectRatio.width}:${aspectRatio.height}"
+            else -> "${aspectRatio.height}:${aspectRatio.width}"
         }
     }
 }

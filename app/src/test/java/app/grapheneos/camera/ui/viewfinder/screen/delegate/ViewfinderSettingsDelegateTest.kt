@@ -105,6 +105,19 @@ class ViewfinderSettingsDelegateTest {
     }
 
     @Test
+    fun selectModeSlot_alsoLoadsTheVideoQualityOfTheSameLens() {
+        runTest {
+            every { settingsRepository.modeSettings(OTHER_SLOT) } returns ModeSettings()
+            every { settingsRepository.modeSettings(SLOT) } returns SLOTTED
+
+            val delegate = createDelegate()
+            delegate.selectModeSlot(OTHER_SLOT)
+
+            assertEquals(SLOTTED.videoQuality, stateHolder.state.value.quickVideoQuality)
+        }
+    }
+
+    @Test
     fun modeSettings_changedElsewhere_reachTheStateForTheSlotInUse() {
         runTest {
             val slotted = MutableStateFlow(SLOTTED)

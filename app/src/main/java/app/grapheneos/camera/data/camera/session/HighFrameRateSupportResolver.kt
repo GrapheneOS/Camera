@@ -3,7 +3,6 @@ package app.grapheneos.camera.data.camera.session
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.featuregroup.GroupableFeature
-import androidx.camera.lifecycle.ProcessCameraProvider
 import app.grapheneos.camera.data.camera.model.HighFrameRateLimit
 import app.grapheneos.camera.data.camera.model.HighFrameRateProbeKey
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
@@ -13,7 +12,6 @@ import javax.inject.Inject
 interface HighFrameRateSupportResolver {
 
     fun resolve(
-        provider: ProcessCameraProvider,
         cameraInfo: CameraInfo,
         key: HighFrameRateProbeKey,
         aspectRatio: AspectRatio,
@@ -22,24 +20,15 @@ interface HighFrameRateSupportResolver {
 
 internal class HighFrameRateSupportResolverImpl @Inject constructor(
     private val cameraSessionPlanFactory: CameraSessionPlanFactory,
+    private val cameraProbeCache: CameraProbeCache,
 ) : HighFrameRateSupportResolver {
 
-    private val verdicts = HashMap<HighFrameRateProbeKey, HighFrameRateSupport>()
-
-    private var probedProvider: ProcessCameraProvider? = null
-
     override fun resolve(
-        provider: ProcessCameraProvider,
         cameraInfo: CameraInfo,
         key: HighFrameRateProbeKey,
         aspectRatio: AspectRatio,
     ): HighFrameRateSupport {
-        if (probedProvider !== provider) {
-            verdicts.clear()
-            probedProvider = provider
-        }
-
-        return verdicts.getOrPut(key) {
+        return cameraProbeCache.getOrProbe(key) {
             support(
                 key = key,
                 isSupported = { features ->

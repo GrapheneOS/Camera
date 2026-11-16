@@ -1,5 +1,7 @@
 package app.grapheneos.camera.di.camera
 
+import app.grapheneos.camera.data.camera.session.CameraExtensions
+import app.grapheneos.camera.data.camera.session.CameraExtensionsImpl
 import app.grapheneos.camera.data.camera.session.CameraSession
 import app.grapheneos.camera.data.camera.session.CameraSessionImpl
 import app.grapheneos.camera.data.camera.session.ExposureControl
@@ -23,6 +25,12 @@ import dagger.hilt.android.scopes.ActivityRetainedScoped
 @Module
 @InstallIn(ActivityRetainedComponent::class)
 internal abstract class CameraSessionBindsModule {
+
+    @Binds
+    @ActivityRetainedScoped
+    abstract fun bindCameraExtensions(
+        impl: CameraExtensionsImpl,
+    ): CameraExtensions
 
     @Binds
     @ActivityRetainedScoped

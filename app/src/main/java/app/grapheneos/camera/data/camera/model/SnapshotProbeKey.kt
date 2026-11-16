@@ -16,4 +16,4 @@ data class SnapshotProbeKey(
     val highFrameRate: Boolean,
     val captureMode: CaptureMode,
     val selectHighestResolution: Boolean,
-)
+) : CameraProbeKey<InVideoSnapshotSupport>

@@ -12,7 +12,7 @@ interface ExtensionProbe {
 
     fun probe(
         provider: ProcessCameraProvider,
-        em: ExtensionsManager,
+        extensionsManager: ExtensionsManager,
         selector: CameraSelector,
         extensionMode: ExtensionMode,
     ): Boolean?
@@ -50,7 +50,7 @@ internal class ExtensionProbeImpl @Inject constructor(
     @Suppress("TooGenericExceptionCaught")
     override fun probe(
         provider: ProcessCameraProvider,
-        em: ExtensionsManager,
+        extensionsManager: ExtensionsManager,
         selector: CameraSelector,
         extensionMode: ExtensionMode,
     ): Boolean? {
@@ -67,10 +67,13 @@ internal class ExtensionProbeImpl @Inject constructor(
 
         return try {
             when {
-                !em.isExtensionAvailable(selector, cameraXExtensionMode) -> false
+                !extensionsManager.isExtensionAvailable(selector, cameraXExtensionMode) -> false
                 else -> {
                     provider.getCameraInfo(
-                        em.getExtensionEnabledCameraSelector(selector, cameraXExtensionMode)
+                        extensionsManager.getExtensionEnabledCameraSelector(
+                            selector,
+                            cameraXExtensionMode,
+                        )
                     )
                     true
                 }
