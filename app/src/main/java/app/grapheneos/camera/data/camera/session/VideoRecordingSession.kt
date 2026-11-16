@@ -22,7 +22,7 @@ interface VideoRecordingSession {
     val isRecording: StateFlow<Boolean>
 
     /** A light switched on for the recording under way; it goes out with the recording. */
-    val isLit: StateFlow<Boolean>
+    val isLightEnabled: StateFlow<Boolean>
 
     @RequiresPermission(
         value = Manifest.permission.RECORD_AUDIO,
@@ -37,7 +37,7 @@ interface VideoRecordingSession {
 
     fun setMuted(muted: Boolean)
 
-    fun setLit(lit: Boolean)
+    fun setLightEnabled(enabled: Boolean)
 
     fun stop()
 }
@@ -58,8 +58,8 @@ internal class VideoRecordingSessionImpl @Inject constructor(
     private val _isRecording = MutableStateFlow(false)
     override val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
 
-    private val _isLit = MutableStateFlow(false)
-    override val isLit: StateFlow<Boolean> = _isLit.asStateFlow()
+    private val _isLightEnabled = MutableStateFlow(false)
+    override val isLightEnabled: StateFlow<Boolean> = _isLightEnabled.asStateFlow()
 
     @RequiresPermission(
         value = Manifest.permission.RECORD_AUDIO,
@@ -109,31 +109,34 @@ internal class VideoRecordingSessionImpl @Inject constructor(
         recording?.mute(muted)
     }
 
-    override fun setLit(lit: Boolean) {
+    override fun setLightEnabled(enabled: Boolean) {
         if (recording == null) return
 
-        torchControl.enable(lit)
-        _isLit.value = lit
+        torchControl.enable(enabled)
+        _isLightEnabled.value = enabled
     }
 
     override fun stop() {
         recording?.stop()
         recording?.close()
         recording = null
-        putOutLight()
+        disableLight()
     }
 
     // The Recorder takes a new recording while the previous one is still being finalized.
     private fun onFinalized() {
         unfinalizedRecordings--
         _isRecording.value = unfinalizedRecordings > 0
-        putOutLight()
+
+        if (unfinalizedRecordings == 0) {
+            disableLight()
+        }
     }
 
-    private fun putOutLight() {
-        if (_isLit.value) {
+    private fun disableLight() {
+        if (_isLightEnabled.value) {
             torchControl.enable(false)
-            _isLit.value = false
+            _isLightEnabled.value = false
         }
     }
 }

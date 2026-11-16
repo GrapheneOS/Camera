@@ -24,6 +24,10 @@ data class ViewfinderRecordingState(
     }
 
     fun hidesControls(): Boolean {
+        return quickVideo is QuickVideoPhase.Held && isRecording()
+    }
+
+    fun hidesSideButtons(): Boolean {
         return quickVideo is QuickVideoPhase.Held || quickVideo == QuickVideoPhase.Released
     }
 }

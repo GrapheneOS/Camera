@@ -47,7 +47,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
                 interactions = interactions,
             ),
             cancelButtonVisible = interactions.canCancelCaptureSession,
-            controlsHidden = state.recording.hidesControls(),
+            controlsHidden = state.hidesControls(),
             recording = recording(state),
             qr = qr(state),
             iconRotationDegrees = iconRotationDegrees(state),
@@ -94,7 +94,8 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         interactions: ViewfinderInteractions,
     ): ShutterRowUiModel {
         val result = state.capture.result
-        val hidesSideButtons = state.capture.isSelfTimerRunning() || state.recording.hidesControls()
+        val hidesSideButtons = state.capture.isSelfTimerRunning() ||
+            state.recording.hidesSideButtons()
         val controls = when {
             result != null -> resultRow(result)
 

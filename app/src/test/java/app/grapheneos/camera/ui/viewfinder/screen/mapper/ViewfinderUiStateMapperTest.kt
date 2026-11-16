@@ -123,13 +123,24 @@ class ViewfinderUiStateMapperTest {
     }
 
     @Test
+    fun aHeldQuickVideo_hidesTheControlsOnlyOnceItRecords() {
+        val starting = map(
+            operation = VideoRecordingState.Starting(),
+            quickVideo = QuickVideoPhase.Held(QuickVideoInput.SHUTTER),
+        )
+
+        assertFalse(starting.controlsHidden)
+        assertNull(starting.shutterRow.startButton)
+        assertNull(starting.shutterRow.endButton)
+    }
+
+    @Test
     fun aQuickVideoHeldOnAVolumeKey_cannotBeLockedFromTheShutter() {
         val held = map(
             operation = VideoRecordingState.Starting(),
             quickVideo = QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY),
         )
 
-        assertTrue(held.controlsHidden)
         assertNull(held.shutterRow.endButton)
         assertFalse(held.shutterRow.captureButton.recordsOnHold)
     }
@@ -149,7 +160,7 @@ class ViewfinderUiStateMapperTest {
             ),
             released.shutterRow,
         )
-        assertTrue(released.controlsHidden)
+        assertFalse(released.controlsHidden)
         assertFalse(released.recording.timerVisible)
     }
 
@@ -398,6 +409,7 @@ class ViewfinderUiStateMapperTest {
 
         assertNull(state.shutterRow.startButton)
         assertNull(state.shutterRow.endButton)
+        assertTrue(state.controlsHidden)
         assertEquals(3.seconds, requireNotNull(state.selfTimerRemaining))
         assertEquals(
             CaptureButtonKind.SelfTimer(remaining = 3.seconds, total = 5.seconds),

@@ -50,6 +50,10 @@ data class ViewfinderState(
         return mode.category == CameraModeCategory.VIDEO
     }
 
+    fun hidesControls(): Boolean {
+        return capture.isSelfTimerRunning() || recording.hidesControls()
+    }
+
     fun modeStripTarget(): CameraMode {
         return modeStrip.pendingMode ?: mode
     }
