@@ -100,9 +100,9 @@ internal class QuickSettingsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            recordingSession.isLit.collect { isLit ->
+            recordingSession.isLightEnabled.collect { isLightEnabled ->
                 stateHolder.update {
-                    it.copy(isRecordingLit = isLit)
+                    it.copy(isRecordingLightEnabled = isLightEnabled)
                 }
             }
         }
@@ -136,7 +136,7 @@ internal class QuickSettingsViewModel @Inject constructor(
     // A video taken from photo mode is lit for itself: the photo's flash stays as it was set.
     private fun onFlashModeSelected(mode: FlashMode) {
         when {
-            state.isQuickVideo() -> recordingSession.setLit(mode == FlashMode.ON)
+            state.isQuickVideo() -> recordingSession.setLightEnabled(mode == FlashMode.ON)
             else -> setFlashMode(mode)
         }
     }

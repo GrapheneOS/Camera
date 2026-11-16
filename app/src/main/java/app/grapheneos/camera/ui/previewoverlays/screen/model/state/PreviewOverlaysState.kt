@@ -65,7 +65,6 @@ internal data class PreviewOverlaysState(
         val content = previewContent ?: return false
         return content.mode != CameraMode.QR_SCAN &&
             !content.isCaptureResultVisible &&
-            !isPreviewFlashVisible &&
             zoom.isAdjustable()
     }
 
@@ -84,7 +83,7 @@ internal data class PreviewOverlaysState(
         return when (activeControl) {
             PreviewControl.Zoom -> defaultControl
             PreviewControl.Exposure -> PreviewControl.Exposure.takeIf {
-                isPreviewInputAvailable() && exposure.value?.isAdjustable() == true
+                isPreviewInteractive() && exposure.value?.isAdjustable() == true
             } ?: defaultControl
         }
     }

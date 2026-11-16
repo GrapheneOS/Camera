@@ -233,7 +233,7 @@ class QuickSettingsUiStateMapperTest {
         val state = map(
             camera = PHOTO_CAMERA.copy(lensFacing = LensFacing.FRONT),
             isRecording = true,
-            isRecordingLit = true,
+            isRecordingLightEnabled = true,
         )
 
         assertTrue(state.isVideoMode)
@@ -261,7 +261,7 @@ class QuickSettingsUiStateMapperTest {
         modeSettings: ModeSettings = ModeSettings(),
         camera: BoundCamera? = PHOTO_CAMERA,
         isRecording: Boolean = false,
-        isRecordingLit: Boolean = false,
+        isRecordingLightEnabled: Boolean = false,
     ): QuickSettingsUiState {
         return mapper.map(
             QuickSettingsState(
@@ -269,7 +269,7 @@ class QuickSettingsUiStateMapperTest {
                 modeSettings = modeSettings,
                 boundCamera = camera,
                 isRecording = isRecording,
-                isRecordingLit = isRecordingLit,
+                isRecordingLightEnabled = isRecordingLightEnabled,
             ),
         )
     }

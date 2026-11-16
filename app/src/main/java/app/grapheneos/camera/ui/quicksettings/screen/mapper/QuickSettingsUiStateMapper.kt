@@ -88,7 +88,7 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
     ): QuickChoiceUiModel<FlashMode>? {
         return QuickChoiceUiModel(
             selected = when {
-                state.isRecordingLit -> FlashMode.ON
+                state.isRecordingLightEnabled -> FlashMode.ON
                 else -> FlashMode.OFF
             },
             options = persistentListOf(

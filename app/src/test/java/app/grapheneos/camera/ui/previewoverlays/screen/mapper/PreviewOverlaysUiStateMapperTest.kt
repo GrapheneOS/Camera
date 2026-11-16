@@ -207,17 +207,23 @@ class PreviewOverlaysUiStateMapperTest {
     }
 
     @Test
-    fun zoom_isHiddenWithoutContentAndBehindCaptureResultsOrFlash() {
+    fun zoom_isHiddenWithoutContentAndBehindCaptureResults() {
         val state = zoomState()
         val content = requireNotNull(state.previewContent)
         val unavailable = listOf(
             state.copy(previewContent = null),
-            state.copy(isPreviewFlashVisible = true),
             state.copy(previewContent = content.copy(mode = CameraMode.QR_SCAN)),
             state.copy(previewContent = content.copy(isCaptureResultVisible = true)),
         )
 
         unavailable.forEach { hidden -> assertNull(mapper.map(hidden).zoom) }
+    }
+
+    @Test
+    fun zoom_staysThroughThePreviewFlashOfAPicture() {
+        val flashing = zoomState().copy(isPreviewFlashVisible = true)
+
+        assertNotNull(mapper.map(flashing).zoom)
     }
 
     @Test
