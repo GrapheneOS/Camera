@@ -14,6 +14,7 @@ import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.domain.camera.usecase.ResolveAvailableModes
 import app.grapheneos.camera.domain.camera.usecase.ResolveDroppedVideoQuality
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
@@ -22,6 +23,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderBindTarget
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -79,10 +81,13 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
 
     private lateinit var stateHolder: ViewfinderStateHolder
 
-    private var host: ViewfinderHost? = null
+    private val state: ViewfinderState
+        get() = stateHolder.state.value
 
     private val _cameraEvents = Channel<ViewfinderCameraEvent>(capacity = Channel.BUFFERED)
     override val cameraEvents: Flow<ViewfinderCameraEvent> = _cameraEvents.receiveAsFlow()
+
+    private var host: ViewfinderHost? = null
 
     override val lensFacing: LensFacing
         get() {
@@ -231,7 +236,13 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
     }
 
     override fun applyFlashMode(value: FlashMode) {
-        session.setFlashMode(value)
+        session.setFlashMode(
+            flashMode = value,
+            slot = ModeSlot(
+                mode = state.mode,
+                lensFacing = session.lensFacing,
+            ),
+        )
         stateHolder.update {
             it.copy(flashMode = value)
         }
@@ -296,7 +307,7 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
     }
 
     private fun showQrResult(text: String) {
-        if (stateHolder.state.value.session.isQrResultShown) return
+        if (state.session.isQrResultShown) return
 
         session.unbind()
 
@@ -311,6 +322,7 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
                 session = it.session.copy(
                     lensFacing = session.lensFacing,
                     canTakePicture = session.imageCapture != null,
+                    canRecord = session.videoCapture != null,
                     isTorchEnabled = false,
                     sensorOrientationDegrees = session.sensorOrientationDegrees,
                 ),

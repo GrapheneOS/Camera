@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
+import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonHoldEnd
+import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarget
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
@@ -18,6 +20,9 @@ internal fun ViewfinderCaptureButton(
     captureButton: CaptureButtonUiModel,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onHoldStart: (() -> Unit)? = null,
+    onHoldEnd: (CaptureButtonHoldEnd) -> Unit = {},
+    holdTargets: List<CaptureButtonTarget> = emptyList(),
 ) {
     val appearance = ShutterAppearance.of(captureButton.kind)
     val description = stringResource(appearance.description)
@@ -34,6 +39,9 @@ internal fun ViewfinderCaptureButton(
         progress = selfTimerProgress,
         trigger = appearance.trigger,
         icon = appearance.icon,
+        onHoldStart = onHoldStart,
+        onHoldEnd = onHoldEnd,
+        holdTargets = holdTargets,
     )
 }
 

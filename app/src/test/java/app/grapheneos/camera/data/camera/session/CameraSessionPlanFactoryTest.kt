@@ -1,6 +1,7 @@
 package app.grapheneos.camera.data.camera.session
 
 import android.util.Size
+import androidx.camera.core.AspectRatio as CameraXAspectRatio
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.UseCase
@@ -194,6 +195,20 @@ class CameraSessionPlanFactoryTest {
     }
 
     @Test
+    fun create_aQuickVideo_isFramedAsThePhotoIs() {
+        val wide = buildPlan(request(quickVideo = QUICK_VIDEO))
+        val standard = buildPlan(
+            request(
+                aspectRatio = AspectRatio.RATIO_4_3,
+                quickVideo = QUICK_VIDEO,
+            ),
+        )
+
+        assertEquals(CameraXAspectRatio.RATIO_16_9, wide.videoCapture?.output?.aspectRatio)
+        assertEquals(CameraXAspectRatio.RATIO_4_3, standard.videoCapture?.output?.aspectRatio)
+    }
+
+    @Test
     fun createQuickVideoProbeUseCases_holdsThePhotoToItsResolutionBesideTheVideo() {
         val useCases = factory().createQuickVideoProbeUseCases(
             aspectRatio = AspectRatio.RATIO_4_3,
@@ -207,6 +222,17 @@ class CameraSessionPlanFactoryTest {
             PHOTO_RESOLUTION,
             imageCapture.resolutionSelector?.resolutionStrategy?.boundSize,
         )
+    }
+
+    @Test
+    fun createQuickVideoProbeUseCases_withoutAQuality_asksAboutThePhotoAlone() {
+        val useCases = factory().createQuickVideoProbeUseCases(
+            aspectRatio = AspectRatio.RATIO_4_3,
+            photo = requireNotNull(request(photoResolution = PHOTO_RESOLUTION).photo),
+            videoQuality = null,
+        )
+
+        assertEquals(2, SessionConfig(useCases = useCases).useCases.size)
     }
 
     private fun factory(): CameraSessionPlanFactory {
@@ -240,6 +266,7 @@ class CameraSessionPlanFactoryTest {
     }
 
     private fun request(
+        aspectRatio: AspectRatio = AspectRatio.RATIO_16_9,
         includesVideoCapture: Boolean = false,
         includesImageCapture: Boolean = true,
         flashMode: FlashMode = FlashMode.OFF,
@@ -251,7 +278,7 @@ class CameraSessionPlanFactoryTest {
         photoResolution: Size? = null,
     ): CameraBindRequest {
         return CameraBindRequest(
-            aspectRatio = AspectRatio.RATIO_16_9,
+            aspectRatio = aspectRatio,
             previewTargetRotation = 0,
             photo = PhotoBindRequest(
                 settings = PhotoBindSettings(

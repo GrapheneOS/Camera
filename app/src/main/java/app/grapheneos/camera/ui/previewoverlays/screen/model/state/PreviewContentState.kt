@@ -8,6 +8,8 @@ internal data class PreviewContentState(
     val mode: CameraMode = CameraMode.CAMERA,
     val lensFacing: LensFacing = LensFacing.BACK,
     val isPreviewStreaming: Boolean = false,
+    val isTakingPicture: Boolean = false,
+    val controlsHidden: Boolean = false,
     val isTransitionFrameVisible: Boolean = false,
     val isCaptureResultVisible: Boolean = false,
     val selfTimerRemaining: Duration? = null,

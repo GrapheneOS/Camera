@@ -1,5 +1,6 @@
 package app.grapheneos.camera.data.camera.session
 
+import android.util.Size
 import android.view.Surface
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.SessionConfig
@@ -36,7 +37,6 @@ interface QuickVideoSupportProbe {
 }
 
 internal class QuickVideoSupportProbeImpl @Inject constructor(
-    private val featureCombinationSupport: FeatureCombinationSupport,
     private val photoResolutionSupport: PhotoResolutionSupport,
     private val videoQualitySupport: VideoQualitySupport,
     private val cameraSessionPlanFactory: CameraSessionPlanFactory,
@@ -86,46 +86,52 @@ internal class QuickVideoSupportProbeImpl @Inject constructor(
         cameraProbeCache[binding.probeKey] = QuickVideoSupport.Unsupported
     }
 
-    // The photo keeps the largest resolution of its aspect ratio, which is the one CameraX gives
-    // it beside the preview alone. CameraX turns zero shutter lag off whenever a VideoCapture is
-    // bound, so a camera using it has nothing to keep.
+    // CameraX turns zero shutter lag off whenever a VideoCapture is bound, so a camera using it
+    // has nothing to keep.
     private fun probe(
         cameraInfo: CameraInfo,
         key: QuickVideoProbeKey,
         photo: PhotoBindSettings,
         features: LensFeatures,
     ): QuickVideoSupport {
-        val photoResolution = photoResolutionSupport.largestOutputResolution(
-            cameraInfo = cameraInfo,
-            aspectRatio = key.aspectRatio,
-            ultraHdr = key.ultraHdr,
-            highResolution = key.selectHighestResolution,
-        )
         val videoQuality = videoQualitySupport.supported(cameraInfo).firstOrNull { quality ->
             quality.ordinal >= key.videoQuality.ordinal
         }
         val usesZeroShutterLag = photo.captureMode == CaptureMode.ZERO_SHUTTER_LAG &&
             features.isZslSupported
 
-        if (photoResolution == null || videoQuality == null || usesZeroShutterLag) {
-            return QuickVideoSupport.Unsupported
-        }
+        return when {
+            videoQuality == null || usesZeroShutterLag -> QuickVideoSupport.Unsupported
 
-        val photoRequest = PhotoBindRequest(
-            settings = photo,
-            ultraHdr = key.ultraHdr,
-            resolution = photoResolution,
-            targetRotation = Surface.ROTATION_0,
-        )
-        val fits = isGuaranteed(cameraInfo = cameraInfo, key = key) || isConfirmed(
+            else -> support(
+                cameraInfo = cameraInfo,
+                key = key,
+                photo = photo,
+                videoQuality = videoQuality,
+            )
+        }
+    }
+
+    private fun support(
+        cameraInfo: CameraInfo,
+        key: QuickVideoProbeKey,
+        photo: PhotoBindSettings,
+        videoQuality: VideoQuality,
+    ): QuickVideoSupport {
+        val photoResolution = photoResolution(
             cameraInfo = cameraInfo,
             key = key,
-            photo = photoRequest,
-            videoQuality = videoQuality,
+            photo = photo,
         )
 
         return when {
-            fits -> QuickVideoSupport.Supported(
+            photoResolution != null && isSupported(
+                cameraInfo = cameraInfo,
+                key = key,
+                photo = photo,
+                photoResolution = photoResolution,
+                videoQuality = videoQuality,
+            ) -> QuickVideoSupport.Supported(
                 photoResolution = photoResolution,
                 videoQuality = videoQuality,
             )
@@ -134,32 +140,48 @@ internal class QuickVideoSupportProbeImpl @Inject constructor(
         }
     }
 
-    // Ultra HDR, the high resolutions and extensions are outside the guarantee. A screen smaller
-    // than 1080p makes the preview size smaller too; the bind then fails once and the video is
-    // left out (see CameraSession).
-    private fun isGuaranteed(
+    // The largest resolution the photo binds at beside the preview alone, which is the one CameraX
+    // gives it without a video.
+    private fun photoResolution(
         cameraInfo: CameraInfo,
         key: QuickVideoProbeKey,
-    ): Boolean {
-        return !key.ultraHdr &&
-            !key.selectHighestResolution &&
-            key.extensionMode == null &&
-            featureCombinationSupport.guaranteesFullPhotoBesideVideo(cameraInfo)
+        photo: PhotoBindSettings,
+    ): Size? {
+        val resolutions = photoResolutionSupport.outputResolutions(
+            cameraInfo = cameraInfo,
+            aspectRatio = key.aspectRatio,
+            ultraHdr = key.ultraHdr,
+            highResolution = key.selectHighestResolution,
+        )
+
+        return resolutions.firstOrNull { resolution ->
+            isSupported(
+                cameraInfo = cameraInfo,
+                key = key,
+                photo = photo,
+                photoResolution = resolution,
+                videoQuality = null,
+            )
+        }
     }
 
-    // Only a camera whose platform can genuinely answer is asked (see FeatureCombinationSupport);
-    // everywhere else the photo is left alone.
-    private fun isConfirmed(
+    // Without a feature group, CameraX answers by simulating the bind on its own: no round trip to
+    // the camera service, and the answer bindToLifecycle() would reach.
+    private fun isSupported(
         cameraInfo: CameraInfo,
         key: QuickVideoProbeKey,
-        photo: PhotoBindRequest,
-        videoQuality: VideoQuality,
+        photo: PhotoBindSettings,
+        photoResolution: Size,
+        videoQuality: VideoQuality?,
     ): Boolean {
-        if (!featureCombinationSupport.canVerify(cameraInfo)) return false
-
         val useCases = cameraSessionPlanFactory.createQuickVideoProbeUseCases(
             aspectRatio = key.aspectRatio,
-            photo = photo,
+            photo = PhotoBindRequest(
+                settings = photo,
+                ultraHdr = key.ultraHdr,
+                resolution = photoResolution,
+                targetRotation = Surface.ROTATION_0,
+            ),
             videoQuality = videoQuality,
         )
 

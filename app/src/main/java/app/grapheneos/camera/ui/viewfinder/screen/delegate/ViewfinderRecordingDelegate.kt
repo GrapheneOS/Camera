@@ -3,6 +3,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.delegate
 import android.net.Uri
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.RecordingOutcome
+import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorder
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
@@ -10,6 +11,9 @@ import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
@@ -34,6 +38,11 @@ interface ViewfinderRecordingDelegate {
         outputUri: Uri?,
     )
     fun startPreparedRecording()
+
+    fun startQuickVideo(input: QuickVideoInput)
+    fun releaseQuickVideo(input: QuickVideoInput)
+    fun lockQuickVideo()
+
     fun onStartSoundPlayed(recordingId: Int)
 
     fun setPaused(paused: Boolean)
@@ -53,6 +62,9 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
 
     private val state: ViewfinderState
         get() = stateHolder.state.value
+
+    private val interactions: ViewfinderInteractions
+        get() = stateHolder.interactions.value
 
     private val operation: VideoRecordingState
         get() = videoRecorder.state.value
@@ -88,20 +100,19 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
         includeLocation: Boolean,
         outputUri: Uri?,
     ) {
-        val orientation = state.deviceOrientation
-        val request = RecordVideoRequest(
-            foreignUri = outputUri,
+        prepare(
             includeLocation = includeLocation,
+            outputUri = outputUri,
+            quickVideo = null,
         )
-
-        if (videoRecorder.prepare(request)) {
-            update { it.copy(orientationAtStart = orientation) }
-            syncWithRecorder()
-        }
     }
 
+    // Without the microphone a recording is made silent rather than asked about: only one that
+    // starts from a tap waits for the permission before it is prepared.
     override fun startPreparedRecording() {
-        val recordingId = videoRecorder.startPaused(includeAudio = state.settings.includeAudio)
+        val includeAudio = state.settings.includeAudio &&
+            AppPermission.MICROPHONE !in state.missingPermissions
+        val recordingId = videoRecorder.startPaused(includeAudio = includeAudio)
 
         syncWithRecorder()
 
@@ -112,6 +123,28 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
                     soundEnabled = state.settings.enableCameraSounds,
                 ),
             )
+        }
+    }
+
+    override fun startQuickVideo(input: QuickVideoInput) {
+        if (!interactions.canStartQuickVideo) return
+
+        prepare(
+            includeLocation = state.includesLocation(),
+            outputUri = null,
+            quickVideo = QuickVideoPhase.Held(input),
+        )
+    }
+
+    override fun releaseQuickVideo(input: QuickVideoInput) {
+        if (state.recording.quickVideo == QuickVideoPhase.Held(input)) {
+            requestStop()
+        }
+    }
+
+    override fun lockQuickVideo() {
+        if (state.recording.isHeldOnShutter()) {
+            update { it.copy(quickVideo = QuickVideoPhase.Locked) }
         }
     }
 
@@ -130,6 +163,7 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     }
 
     override fun requestStop() {
+        update { it.copy(quickVideo = it.quickVideo?.let { QuickVideoPhase.Released }) }
         videoRecorder.stop()
         syncWithRecorder()
     }
@@ -204,14 +238,37 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
         }
     }
 
+    private fun prepare(
+        includeLocation: Boolean,
+        outputUri: Uri?,
+        quickVideo: QuickVideoPhase?,
+    ) {
+        val orientation = state.deviceOrientation
+        val request = RecordVideoRequest(
+            foreignUri = outputUri,
+            includeLocation = includeLocation,
+        )
+
+        if (videoRecorder.prepare(request)) {
+            update {
+                it.copy(
+                    orientationAtStart = orientation,
+                    quickVideo = quickVideo,
+                )
+            }
+            syncWithRecorder()
+        }
+    }
+
     private fun syncWithRecorder() {
+        val isActive = operation is VideoRecordingState.Active
+
         update { recording ->
             recording.copy(
                 operation = operation,
                 isSaving = videoRecorder.isSaving.value,
-                orientationAtStart = recording.orientationAtStart.takeIf {
-                    operation is VideoRecordingState.Active
-                },
+                orientationAtStart = recording.orientationAtStart.takeIf { isActive },
+                quickVideo = recording.quickVideo.takeIf { isActive },
             )
         }
     }

@@ -7,4 +7,5 @@ data class CaptureButtonUiModel(
     val kind: CaptureButtonKind = CaptureButtonKind.Photo,
     val visible: Boolean = true,
     val enabled: Boolean = true,
+    val recordsOnHold: Boolean = false,
 )

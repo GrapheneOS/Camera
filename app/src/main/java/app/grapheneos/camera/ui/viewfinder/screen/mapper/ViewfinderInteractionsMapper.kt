@@ -22,6 +22,13 @@ internal class ViewfinderInteractionsMapperImpl @Inject constructor() :
         val canCancelCaptureSession = state.isCaptureSession &&
             !isSelfTimerRunning &&
             !state.recording.isRecording()
+        val isIdle = !hasOperation &&
+            !state.capture.isShutterHeld &&
+            !state.capture.picture.isTaking
+        val canStartQuickVideo = isIdle &&
+            state.isPhotoMode() &&
+            !state.isCaptureSession &&
+            state.session.canRecord
 
         return ViewfinderInteractions(
             canSwitchMode = !hasOperation,
@@ -30,6 +37,7 @@ internal class ViewfinderInteractionsMapperImpl @Inject constructor() :
             canOpenQuickSettings = !isSelfTimerRunning && !state.isQrMode(),
             canOpenCameraSettings = !state.recording.isActive(),
             canCancelCaptureSession = canCancelCaptureSession,
+            canStartQuickVideo = canStartQuickVideo,
             captureControl = captureControl(state),
         )
     }

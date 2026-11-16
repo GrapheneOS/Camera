@@ -25,6 +25,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -122,5 +123,9 @@ open class ViewfinderViewModelTestBase {
         }
 
         return effects
+    }
+
+    protected fun setQuickVideo(phase: QuickVideoPhase) {
+        stateHolder.update { it.copy(recording = it.recording.copy(quickVideo = phase)) }
     }
 }

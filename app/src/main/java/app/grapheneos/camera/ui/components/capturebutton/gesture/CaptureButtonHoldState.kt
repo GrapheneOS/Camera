@@ -3,6 +3,7 @@ package app.grapheneos.camera.ui.components.capturebutton.gesture
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,6 +19,8 @@ internal class CaptureButtonHoldState {
         private set
     var armedTarget by mutableStateOf<CaptureButtonTarget?>(null)
         private set
+    var releaseCount by mutableIntStateOf(0)
+        private set
 
     internal fun start() {
         isHeld = true
@@ -31,10 +34,14 @@ internal class CaptureButtonHoldState {
         this.armedTarget = armedTarget
     }
 
-    internal fun end() {
+    internal fun end(committed: Boolean) {
         isHeld = false
         offset = Offset.Zero
         armedTarget = null
+
+        if (!committed) {
+            releaseCount++
+        }
     }
 }
 

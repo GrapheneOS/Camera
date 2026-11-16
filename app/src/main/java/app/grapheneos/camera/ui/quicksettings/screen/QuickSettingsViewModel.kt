@@ -99,13 +99,21 @@ internal class QuickSettingsViewModel @Inject constructor(
             }
         }
 
+        viewModelScope.launch {
+            recordingSession.isLit.collect { isLit ->
+                stateHolder.update {
+                    it.copy(isRecordingLit = isLit)
+                }
+            }
+        }
+
         viewModelScope.launch { trackModeSettings() }
     }
 
     override fun onAction(action: Action) {
         when (action) {
             is RequiresIdleRecorder -> onIdleRecorderAction(action)
-            is Action.FlashModeSelected -> setFlashMode(action.mode)
+            is Action.FlashModeSelected -> onFlashModeSelected(action.mode)
             is Action.LimitClicked -> showLimit(action.limit)
             is Action.LimitDismissed -> hideLimit()
         }
@@ -122,6 +130,14 @@ internal class QuickSettingsViewModel @Inject constructor(
             is RequiresIdleRecorder.VideoQualitySelected -> setVideoQuality(action.quality)
             is RequiresIdleRecorder.VideoFrameRateSelected -> setVideoFrameRate(action.frameRate)
             is RequiresIdleRecorder.AudioToggled -> setIncludeAudio(action.enabled)
+        }
+    }
+
+    // A video taken from photo mode is lit for itself: the photo's flash stays as it was set.
+    private fun onFlashModeSelected(mode: FlashMode) {
+        when {
+            state.isQuickVideo() -> recordingSession.setLit(mode == FlashMode.ON)
+            else -> setFlashMode(mode)
         }
     }
 

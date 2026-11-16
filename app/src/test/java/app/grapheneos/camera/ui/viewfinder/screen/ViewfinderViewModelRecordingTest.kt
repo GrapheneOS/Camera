@@ -10,6 +10,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.DialogA
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -114,6 +116,20 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
 
             verify(exactly = 0) { recordingDelegate.startPreparedRecording() }
             verify(exactly = 1) { recordingDelegate.requestStop() }
+        }
+    }
+
+    @Test
+    fun readyToStart_ofAQuickVideo_doesNotWaitForTheMicrophone() {
+        runTest {
+            every { permissionDelegate.requestMissingMicrophone() } returns true
+            createViewModel()
+            setQuickVideo(QuickVideoPhase.Held(QuickVideoInput.SHUTTER))
+
+            recordingEvents.emit(ViewfinderRecordingEvent.ReadyToStart)
+
+            verify(exactly = 0) { permissionDelegate.requestMissingMicrophone() }
+            verify(exactly = 1) { recordingDelegate.startPreparedRecording() }
         }
     }
 

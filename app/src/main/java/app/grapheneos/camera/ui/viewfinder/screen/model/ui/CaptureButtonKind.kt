@@ -15,6 +15,10 @@ sealed interface CaptureButtonKind {
         val includesAudio: Boolean,
     ) : CaptureButtonKind
 
+    data class QuickVideo(
+        val isLocked: Boolean,
+    ) : CaptureButtonKind
+
     data class SelfTimer(
         val remaining: Duration,
         val total: Duration,

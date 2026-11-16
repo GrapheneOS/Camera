@@ -19,6 +19,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsDialog
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsState
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
@@ -228,6 +229,24 @@ class QuickSettingsUiStateMapperTest {
     }
 
     @Test
+    fun aQuickVideo_offersItsOwnLightInsteadOfThePhotoFlash() {
+        val state = map(
+            camera = PHOTO_CAMERA.copy(lensFacing = LensFacing.FRONT),
+            isRecording = true,
+            isRecordingLit = true,
+        )
+
+        assertTrue(state.isVideoMode)
+        assertEquals(
+            QuickChoiceUiModel(
+                selected = FlashMode.ON,
+                options = persistentListOf(FlashMode.OFF, FlashMode.ON),
+            ),
+            state.flash,
+        )
+    }
+
+    @Test
     fun audio_followsTheStoredSetting() {
         val state = map(
             settings = CameraSettings(includeAudio = false),
@@ -242,6 +261,7 @@ class QuickSettingsUiStateMapperTest {
         modeSettings: ModeSettings = ModeSettings(),
         camera: BoundCamera? = PHOTO_CAMERA,
         isRecording: Boolean = false,
+        isRecordingLit: Boolean = false,
     ): QuickSettingsUiState {
         return mapper.map(
             QuickSettingsState(
@@ -249,6 +269,7 @@ class QuickSettingsUiStateMapperTest {
                 modeSettings = modeSettings,
                 boundCamera = camera,
                 isRecording = isRecording,
+                isRecordingLit = isRecordingLit,
             ),
         )
     }

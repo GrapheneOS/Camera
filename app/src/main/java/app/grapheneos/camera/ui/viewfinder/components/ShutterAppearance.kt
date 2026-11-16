@@ -27,6 +27,7 @@ internal data class ShutterAppearance(
             return when (kind) {
                 is CaptureButtonKind.Torch -> torch(kind)
                 is CaptureButtonKind.Video -> video(kind)
+                is CaptureButtonKind.QuickVideo -> quickVideo(kind)
 
                 is CaptureButtonKind.Photo -> ShutterAppearance(
                     description = R.string.capture,
@@ -58,6 +59,17 @@ internal data class ShutterAppearance(
                     kind.isEnabled -> Icons.Rounded.FlashlightOn
                     else -> Icons.Rounded.FlashlightOff
                 },
+            )
+        }
+
+        private fun quickVideo(kind: CaptureButtonKind.QuickVideo): ShutterAppearance {
+            return ShutterAppearance(
+                description = R.string.stop_recording,
+                core = when {
+                    kind.isLocked -> ShutterCore.Square
+                    else -> ShutterCore.Dot
+                },
+                tone = ShutterTone.Recording,
             )
         }
 

@@ -78,6 +78,8 @@ internal data class PreviewOverlaysState(
     }
 
     fun visibleControl(): PreviewControl? {
+        if (previewContent?.controlsHidden == true) return null
+
         val defaultControl = PreviewControl.Zoom.takeIf { isZoomAvailable() }
         return when (activeControl) {
             PreviewControl.Zoom -> defaultControl

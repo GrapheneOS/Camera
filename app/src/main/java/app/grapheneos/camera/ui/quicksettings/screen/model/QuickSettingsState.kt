@@ -9,5 +9,11 @@ internal data class QuickSettingsState(
     val modeSettings: ModeSettings = ModeSettings(),
     val boundCamera: BoundCamera? = null,
     val isRecording: Boolean = false,
+    val isRecordingLit: Boolean = false,
     val shownLimit: OptionLimit? = null,
-)
+) {
+
+    fun isQuickVideo(): Boolean {
+        return isRecording && boundCamera?.isVideoMode == false
+    }
+}

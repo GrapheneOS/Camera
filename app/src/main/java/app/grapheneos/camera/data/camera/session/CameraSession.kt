@@ -43,6 +43,7 @@ import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import app.grapheneos.camera.di.core.CameraSessionScope
 import app.grapheneos.camera.di.core.MainImmediateDispatcher
@@ -95,7 +96,11 @@ interface CameraSession {
     fun setPreviewRotation(rotation: DeviceOrientation)
     fun setCaptureOrientation(orientation: DeviceOrientation)
 
-    fun setFlashMode(flashMode: FlashMode)
+    /** Applied to the camera only once it is bound in [slot]; until then it waits for that bind. */
+    fun setFlashMode(
+        flashMode: FlashMode,
+        slot: ModeSlot,
+    )
 
     fun setBarcodeFormats(barcodeFormats: Set<BarcodeFormat>)
 }
@@ -282,31 +287,55 @@ internal class CameraSessionImpl @Inject constructor(
 
         applyCaptureRotation()
 
-        val outcome = bindUseCases(
+        val failure = bindUseCases(
             provider = provider,
             target = target,
             useCases = useCases,
             plan = plan,
             featureGroup = videoFeatureGroup.request,
+        )
+
+        return outcomeOf(
+            failure = failure,
+            settings = settings,
+            highFrameRate = videoFeatureGroup.highFrameRate,
             appliedExtension = appliedExtension,
             quickVideo = quickVideo,
         )
-        if (outcome == BindOutcome.BOUND) {
-            onBound(
+    }
+
+    private fun outcomeOf(
+        failure: RuntimeException?,
+        settings: CameraBindSettings,
+        highFrameRate: HighFrameRateSupport?,
+        appliedExtension: ExtensionKey?,
+        quickVideo: QuickVideoBinding?,
+    ): BindOutcome {
+        return when {
+            failure == null -> onBound(
                 settings = settings,
-                highFrameRate = videoFeatureGroup.highFrameRate,
+                highFrameRate = highFrameRate,
+                appliedExtension = appliedExtension,
+            )
+
+            quickVideo != null -> bindWithoutQuickVideo(
+                exception = failure,
+                quickVideo = quickVideo,
+                settings = settings,
+            )
+
+            else -> bindFailure(
+                exception = failure,
                 appliedExtension = appliedExtension,
             )
         }
-
-        return outcome
     }
 
     private fun onBound(
         settings: CameraBindSettings,
         highFrameRate: HighFrameRateSupport?,
         appliedExtension: ExtensionKey?,
-    ) {
+    ): BindOutcome {
         _boundCamera.value = boundCameraOf(
             cameraInfo = requireNotNull(camera) { "A bound session has a camera" }.cameraInfo,
             settings = settings,
@@ -320,6 +349,8 @@ internal class CameraSessionImpl @Inject constructor(
         }
         attachControls(zoomRestoration)
         applyFlashMode()
+
+        return BindOutcome.BOUND
     }
 
     override fun unbind() {
@@ -355,9 +386,15 @@ internal class CameraSessionImpl @Inject constructor(
         applyCaptureRotation()
     }
 
-    override fun setFlashMode(flashMode: FlashMode) {
+    override fun setFlashMode(
+        flashMode: FlashMode,
+        slot: ModeSlot,
+    ) {
         requestedFlashMode = flashMode
-        applyFlashMode()
+
+        if (_boundCamera.value?.modeSlot() == slot) {
+            applyFlashMode()
+        }
     }
 
     override fun setBarcodeFormats(barcodeFormats: Set<BarcodeFormat>) {
@@ -571,6 +608,7 @@ internal class CameraSessionImpl @Inject constructor(
         return support != null
     }
 
+    // Returns the exception CameraX refused the bind with, or null once the camera is bound.
     @SuppressLint("RestrictedApi")
     private fun bindUseCases(
         provider: ProcessCameraProvider,
@@ -578,9 +616,7 @@ internal class CameraSessionImpl @Inject constructor(
         useCases: List<UseCase>,
         plan: CameraSessionPlan,
         featureGroup: FeatureGroupRequest,
-        appliedExtension: ExtensionKey?,
-        quickVideo: QuickVideoBinding?,
-    ): BindOutcome {
+    ): RuntimeException? {
         val sessionConfig = SessionConfig(
             useCases = useCases,
             preferredFeatureGroup = plan.preferredFeatures,
@@ -600,42 +636,19 @@ internal class CameraSessionImpl @Inject constructor(
                 cameraSelector,
                 sessionConfig,
             )
-            BindOutcome.BOUND
+            null
         } catch (exception: RuntimeException) {
-            when (quickVideo) {
-                null -> bindFailure(
-                    exception = exception,
-                    appliedExtension = appliedExtension,
-                )
-
-                else -> bindWithoutQuickVideo(
-                    exception = exception,
-                    quickVideo = quickVideo,
-                    retry = { useCasesLeft ->
-                        bindUseCases(
-                            provider = provider,
-                            target = target,
-                            useCases = useCasesLeft,
-                            plan = plan,
-                            featureGroup = featureGroup,
-                            appliedExtension = appliedExtension,
-                            quickVideo = null,
-                        )
-                    },
-                    useCases = useCases,
-                )
-            }
+            exception
         }
     }
 
-    // A video that fails to bind beside the photo after all is left out rather than allowed to
-    // fail the bind: in an extension mode the failure would otherwise disable the mode itself.
-    // The photo is already held to the resolution it gets alone.
+    // CameraX does not say which use case it could not fit, so the video bound without being asked
+    // for is the first thing left out: the photo was held to a resolution chosen for it, and in an
+    // extension mode the failure would otherwise disable the mode itself.
     private fun bindWithoutQuickVideo(
         exception: RuntimeException,
         quickVideo: QuickVideoBinding,
-        useCases: List<UseCase>,
-        retry: (List<UseCase>) -> BindOutcome,
+        settings: CameraBindSettings,
     ): BindOutcome {
         when (exception) {
             is IllegalArgumentException, is UnsupportedOperationException -> {
@@ -646,11 +659,9 @@ internal class CameraSessionImpl @Inject constructor(
             else -> throw exception
         }
 
-        val useCasesLeft = useCases - listOfNotNull(videoCapture).toSet()
         quickVideoSupportProbe.reject(quickVideo)
-        videoCapture = null
 
-        return retry(useCasesLeft)
+        return bind(settings.copy(quickVideo = null))
     }
 
     // What was asked for -- including which camera it was asked of -- is captured here
@@ -717,7 +728,6 @@ internal class CameraSessionImpl @Inject constructor(
                 else -> emptyList()
             },
             highFrameRate = highFrameRate,
-            isQuickVideoSupported = settings.video == null && videoCapture != null,
         )
     }
 

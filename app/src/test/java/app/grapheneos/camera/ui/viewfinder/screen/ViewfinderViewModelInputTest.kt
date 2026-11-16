@@ -14,6 +14,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Recordi
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -78,6 +80,57 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
                 recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
             }
             verify(exactly = 0) { captureDelegate.takePicture() }
+        }
+    }
+
+    @Test
+    fun volumeKeyHeld_withTheShutterSetting_recordsAQuickVideoUntilReleased() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(settings = CameraSettings(volumeKeyAction = VolumeKeyAction.SHUTTER))
+            }
+
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.Pressed(VolumeKey.UP))
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.LongPressed(VolumeKey.UP))
+            verify(exactly = 1) { recordingDelegate.startQuickVideo(QuickVideoInput.VOLUME_KEY) }
+
+            setQuickVideo(QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY))
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.Released(VolumeKey.UP))
+
+            verify(exactly = 1) { recordingDelegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY) }
+            verify(exactly = 0) { captureDelegate.takePicture() }
+        }
+    }
+
+    @Test
+    fun volumeKeyHeld_withTheZoomSetting_recordsNothing() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(settings = CameraSettings(volumeKeyAction = VolumeKeyAction.ZOOM))
+            }
+
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.LongPressed(VolumeKey.UP))
+
+            verify(exactly = 0) { recordingDelegate.startQuickVideo(any()) }
+        }
+    }
+
+    @Test
+    fun shutterHold_startsLocksAndReleasesTheQuickVideo() {
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.onAction(CaptureAction.ShutterHold.Started)
+            viewModel.onAction(CaptureAction.ShutterHold.Locked)
+            viewModel.onAction(CaptureAction.ShutterHold.Released)
+
+            verifyOrder {
+                recordingDelegate.startQuickVideo(QuickVideoInput.SHUTTER)
+                recordingDelegate.lockQuickVideo()
+                recordingDelegate.releaseQuickVideo(QuickVideoInput.SHUTTER)
+            }
         }
     }
 

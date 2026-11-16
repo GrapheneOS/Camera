@@ -221,6 +221,15 @@ class PreviewOverlaysUiStateMapperTest {
     }
 
     @Test
+    fun controlsHiddenByTheViewfinder_showNoControl() {
+        val state = zoomState()
+        val content = requireNotNull(state.previewContent)
+        val hidden = state.copy(previewContent = content.copy(controlsHidden = true))
+
+        assertNull(mapper.map(hidden).control)
+    }
+
+    @Test
     fun zoom_staysVisibleWhileTheCameraIsSwitching() {
         val state = zoomState()
         val content = requireNotNull(state.previewContent)

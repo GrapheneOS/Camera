@@ -22,14 +22,7 @@ import javax.inject.Inject
 // genuinely answer, and startCamera otherwise falls back to the pre-1.6 configuration APIs,
 // which never drop the chosen quality.
 interface FeatureCombinationSupport {
-
     fun canVerify(cameraInfo: CameraInfo): Boolean
-
-    /**
-     * Whether the camera guarantees a photo of its largest size beside the preview and a second
-     * stream of up to the preview size: the screen's or 1080p, whichever is smaller.
-     */
-    fun guaranteesFullPhotoBesideVideo(cameraInfo: CameraInfo): Boolean
 }
 
 internal class FeatureCombinationSupportImpl @Inject constructor() : FeatureCombinationSupport {
@@ -39,40 +32,20 @@ internal class FeatureCombinationSupportImpl @Inject constructor() : FeatureComb
     // reporting >= 35 there), so it is checked in addition to the API level. This deliberately
     // mirrors CameraX's own SDK_INT >= 35 gate — which upstream may still move, see b/417839748
     // — plus the HAL capability that gate cannot see; re-check both on CameraX updates.
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
     override fun canVerify(cameraInfo: CameraInfo): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
 
-        val queryVersion = characteristic(
-            cameraInfo = cameraInfo,
-            key = CameraCharacteristics.INFO_SESSION_CONFIGURATION_QUERY_VERSION,
-        )
-
-        return (queryVersion ?: 0) >= Build.VERSION_CODES.VANILLA_ICE_CREAM
-    }
-
-    // PRIV PREVIEW + PRIV PREVIEW + JPEG MAXIMUM is in the camera2 guaranteed stream
-    // combinations from FULL up.
-    override fun guaranteesFullPhotoBesideVideo(cameraInfo: CameraInfo): Boolean {
-        val level = characteristic(
-            cameraInfo = cameraInfo,
-            key = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL,
-        )
-
-        return level == CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL ||
-            level == CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3
-    }
-
-    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
-    private fun <T : Any> characteristic(
-        cameraInfo: CameraInfo,
-        key: CameraCharacteristics.Key<T>,
-    ): T? {
-        return try {
-            Camera2CameraInfo.from(cameraInfo).getCameraCharacteristic(key)
+        val queryVersion = try {
+            Camera2CameraInfo.from(cameraInfo).getCameraCharacteristic(
+                CameraCharacteristics.INFO_SESSION_CONFIGURATION_QUERY_VERSION
+            )
         } catch (exception: IllegalArgumentException) {
             Log.w(TAG, "Camera info carries no camera2 characteristics", exception)
             null
         }
+
+        return (queryVersion ?: 0) >= Build.VERSION_CODES.VANILLA_ICE_CREAM
     }
 
     private companion object {

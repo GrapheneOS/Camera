@@ -137,6 +137,7 @@ private fun CaptureButtonLayers(
         core = core,
         isPressed = isPressed,
         isHeld = holdState.isHeld,
+        isArmed = holdState.armedTarget != null,
         isFocused = isFocused,
         hasProgress = progress != RingProgress.None,
         coreColor = colors.coreColors.color(tone),

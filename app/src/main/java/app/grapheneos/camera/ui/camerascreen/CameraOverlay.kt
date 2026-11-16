@@ -36,7 +36,9 @@ internal fun CameraOverlay(
     val shutterRowInset = shutterRowBottomInset + CaptureButtonSize.Regular.diameter
 
     ViewfinderOverlay(screenModel = viewfinder) { uiState ->
-        val controlsShown = uiState.isSettingsPanelAvailable && !uiState.captureResult.visible
+        val controlsShown = uiState.isSettingsPanelAvailable &&
+            !uiState.captureResult.visible &&
+            !uiState.controlsHidden
         val isModeSwitching = uiState.modeTabs.isSwitching
         val statusBarVisible = controlsShown && !uiState.recording.isActive && !isModeSwitching
         val controlsEnabled = sheetState.isHidden &&

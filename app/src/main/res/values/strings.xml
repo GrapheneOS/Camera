@@ -47,6 +47,7 @@
     <string name="share_last_capture">Share the last capture</string>
     <string name="start_recording">Start recording</string>
     <string name="stop_recording">Stop recording</string>
+    <string name="lock_recording">Lock recording</string>
     <string name="turn_torch_off">Turn torch off</string>
     <string name="turn_torch_on">Turn torch on</string>
     <string name="unmute_audio">Unmute audio</string>

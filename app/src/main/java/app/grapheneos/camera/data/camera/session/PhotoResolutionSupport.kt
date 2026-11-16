@@ -22,12 +22,13 @@ interface PhotoResolutionSupport {
     /** Null when selecting the highest resolution would not give the camera more pixels. */
     fun resolutions(cameraInfo: CameraInfo): PhotoResolutions?
 
-    fun largestOutputResolution(
+    /** Largest first. */
+    fun outputResolutions(
         cameraInfo: CameraInfo,
         aspectRatio: AspectRatio,
         ultraHdr: Boolean,
         highResolution: Boolean,
-    ): Size?
+    ): List<Size>
 }
 
 internal class PhotoResolutionSupportImpl @Inject constructor() : PhotoResolutionSupport {
@@ -50,13 +51,13 @@ internal class PhotoResolutionSupportImpl @Inject constructor() : PhotoResolutio
         }
     }
 
-    override fun largestOutputResolution(
+    override fun outputResolutions(
         cameraInfo: CameraInfo,
         aspectRatio: AspectRatio,
         ultraHdr: Boolean,
         highResolution: Boolean,
-    ): Size? {
-        val streams = jpegStreams(cameraInfo) ?: return null
+    ): List<Size> {
+        val streams = jpegStreams(cameraInfo) ?: return emptyList()
         val format = photoFormat(ultraHdr)
         val standard = streams.getOutputSizes(format)?.toList().orEmpty()
         val high = when {
@@ -65,8 +66,9 @@ internal class PhotoResolutionSupportImpl @Inject constructor() : PhotoResolutio
         }
 
         return (standard + high)
+            .distinct()
             .filter { size -> matches(size, aspectRatio) }
-            .maxByOrNull { size -> size.width.toLong() * size.height }
+            .sortedByDescending { size -> size.width.toLong() * size.height }
     }
 
     // CameraX counts a size as having an aspect ratio when it is within a 16-pixel alignment of

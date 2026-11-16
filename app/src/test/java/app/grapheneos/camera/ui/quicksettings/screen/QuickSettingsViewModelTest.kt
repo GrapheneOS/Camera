@@ -72,8 +72,11 @@ class QuickSettingsViewModelTest {
 
     private val isRecording = MutableStateFlow(false)
 
-    private val recordingSession = mockk<VideoRecordingSession> {
+    private val isRecordingLit = MutableStateFlow(false)
+
+    private val recordingSession = mockk<VideoRecordingSession>(relaxed = true) {
         every { isRecording } returns this@QuickSettingsViewModelTest.isRecording
+        every { isLit } returns isRecordingLit
     }
 
     private val copyText = mockk<CopyText>()
@@ -100,6 +103,22 @@ class QuickSettingsViewModelTest {
             viewModel.onAction(Action.FlashModeSelected(FlashMode.ON))
 
             assertEquals(FlashMode.ON, storedModeSettings.getValue(PHOTO_SLOT).flashMode)
+        }
+    }
+
+    @Test
+    fun flashModeSelected_duringAQuickVideo_lightsTheRecordingAndLeavesThePhotoFlash() {
+        runTest {
+            storedModeSettings[PHOTO_SLOT] = ModeSettings(flashMode = FlashMode.AUTO)
+            val viewModel = viewModel()
+            isRecording.value = true
+
+            viewModel.onAction(Action.FlashModeSelected(FlashMode.ON))
+            isRecordingLit.value = true
+
+            verify(exactly = 1) { recordingSession.setLit(true) }
+            assertEquals(FlashMode.ON, viewModel.uiState.value.flash?.selected)
+            assertEquals(FlashMode.AUTO, storedModeSettings.getValue(PHOTO_SLOT).flashMode)
         }
     }
 

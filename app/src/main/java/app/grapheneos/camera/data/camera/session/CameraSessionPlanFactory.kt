@@ -38,10 +38,11 @@ interface CameraSessionPlanFactory {
     /** Nothing in these is set through a non-groupable API, so a feature group can be probed. */
     fun createProbeUseCases(aspectRatio: AspectRatio): List<UseCase>
 
+    /** The photo alone where [videoQuality] is null. */
     fun createQuickVideoProbeUseCases(
         aspectRatio: AspectRatio,
         photo: PhotoBindRequest,
-        videoQuality: VideoQuality,
+        videoQuality: VideoQuality?,
     ): List<UseCase>
 }
 
@@ -89,9 +90,9 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
     override fun createQuickVideoProbeUseCases(
         aspectRatio: AspectRatio,
         photo: PhotoBindRequest,
-        videoQuality: VideoQuality,
+        videoQuality: VideoQuality?,
     ): List<UseCase> {
-        return listOf(
+        return listOfNotNull(
             buildProbePreview(
                 aspectRatio = aspectRatio,
             ),
@@ -99,10 +100,13 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
                 photo = photo,
                 aspectRatio = aspectRatio,
             ),
-            buildQuickVideoCapture(
-                quality = videoQuality,
-                mirrorOnFrontCamera = false,
-            ),
+            videoQuality?.let { quality ->
+                buildQuickVideoCapture(
+                    quality = quality,
+                    aspectRatio = aspectRatio,
+                    mirrorOnFrontCamera = false,
+                )
+            },
         )
     }
 
@@ -138,6 +142,7 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
 
             quickVideo != null -> buildQuickVideoCapture(
                 quality = quickVideo.quality,
+                aspectRatio = request.aspectRatio,
                 mirrorOnFrontCamera = quickVideo.mirrorOnFrontCamera,
             )
 
@@ -177,12 +182,15 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
     }
 
     // Plain streams only: stabilization, HDR and 60 fps would change the preview and the photo.
+    // The video is framed as the photo is, so it records what the preview shows.
     private fun buildQuickVideoCapture(
         quality: VideoQuality,
+        aspectRatio: AspectRatio,
         mirrorOnFrontCamera: Boolean,
     ): VideoCapture<Recorder> {
         val recorder = recorderBuilder()
             .setQualitySelector(QualitySelector.from(cameraXConstantsMapper.map(quality)))
+            .setAspectRatio(cameraXConstantsMapper.map(aspectRatio))
             .build()
 
         return videoCapture(
