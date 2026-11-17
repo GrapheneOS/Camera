@@ -255,12 +255,14 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
                 isActive = true,
                 isPaused = operation.isPaused,
                 isMuted = operation.isMuted,
+                isHeldOnShutter = state.recording.isHeldOnShutter(),
             )
 
             is VideoRecordingState.Recording -> RecordingUiModel(
                 isActive = true,
                 isPaused = operation.isPaused,
                 isMuted = operation.isMuted,
+                isHeldOnShutter = state.recording.isHeldOnShutter(),
                 muteToggleVisible = state.settings.includeAudio && !isReleased,
                 timerVisible = !isReleased,
                 duration = operation.duration,

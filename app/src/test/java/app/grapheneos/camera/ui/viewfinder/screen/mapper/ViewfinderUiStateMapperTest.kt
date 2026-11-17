@@ -95,6 +95,7 @@ class ViewfinderUiStateMapperTest {
         val supported = map(session = ViewfinderSessionState(canRecord = true))
 
         assertTrue(supported.shutterRow.captureButton.recordsOnHold)
+        assertFalse(supported.recording.isHeldOnShutter)
         assertFalse(map().shutterRow.captureButton.recordsOnHold)
     }
 
@@ -119,6 +120,7 @@ class ViewfinderUiStateMapperTest {
         assertTrue(held.controlsHidden)
         assertTrue(held.isSettingsPanelAvailable)
         assertTrue(held.recording.timerVisible)
+        assertTrue(held.recording.isHeldOnShutter)
         assertFalse(held.modeTabs.visible)
     }
 
@@ -130,6 +132,7 @@ class ViewfinderUiStateMapperTest {
         )
 
         assertFalse(starting.controlsHidden)
+        assertTrue(starting.recording.isHeldOnShutter)
         assertNull(starting.shutterRow.startButton)
         assertNull(starting.shutterRow.endButton)
     }
@@ -143,6 +146,7 @@ class ViewfinderUiStateMapperTest {
 
         assertNull(held.shutterRow.endButton)
         assertFalse(held.shutterRow.captureButton.recordsOnHold)
+        assertFalse(held.recording.isHeldOnShutter)
     }
 
     @Test
@@ -162,6 +166,7 @@ class ViewfinderUiStateMapperTest {
         )
         assertFalse(released.controlsHidden)
         assertFalse(released.recording.timerVisible)
+        assertFalse(released.recording.isHeldOnShutter)
     }
 
     @Test
@@ -182,6 +187,7 @@ class ViewfinderUiStateMapperTest {
             locked.shutterRow,
         )
         assertFalse(locked.controlsHidden)
+        assertFalse(locked.recording.isHeldOnShutter)
         assertFalse(locked.modeTabs.visible)
     }
 

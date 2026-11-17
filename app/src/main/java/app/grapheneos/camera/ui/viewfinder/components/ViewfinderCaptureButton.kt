@@ -1,13 +1,17 @@
 package app.grapheneos.camera.ui.viewfinder.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
+import app.grapheneos.camera.ui.components.capturebutton.gesture.CaptureButtonHoldState
+import app.grapheneos.camera.ui.components.capturebutton.gesture.rememberCaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonHoldEnd
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarget
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
@@ -21,8 +25,11 @@ internal fun ViewfinderCaptureButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onHoldStart: (() -> Unit)? = null,
+    onHoldDrag: (delta: Offset) -> Unit = {},
     onHoldEnd: (CaptureButtonHoldEnd) -> Unit = {},
     holdTargets: List<CaptureButtonTarget> = emptyList(),
+    holdState: CaptureButtonHoldState = rememberCaptureButtonHoldState(),
+    interactionSource: MutableInteractionSource? = null,
 ) {
     val appearance = ShutterAppearance.of(captureButton.kind)
     val description = stringResource(appearance.description)
@@ -40,8 +47,11 @@ internal fun ViewfinderCaptureButton(
         trigger = appearance.trigger,
         icon = appearance.icon,
         onHoldStart = onHoldStart,
+        onHoldDrag = onHoldDrag,
         onHoldEnd = onHoldEnd,
         holdTargets = holdTargets,
+        holdState = holdState,
+        interactionSource = interactionSource,
     )
 }
 

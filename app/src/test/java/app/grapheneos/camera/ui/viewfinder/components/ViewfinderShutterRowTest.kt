@@ -1,7 +1,10 @@
 package app.grapheneos.camera.ui.viewfinder.components
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,12 +13,21 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.ui.core.theme.CameraTheme
+import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +40,15 @@ class ViewfinderShutterRowTest {
     val composeRule = createComposeRule()
 
     private val isAwaitingThumbnail = mutableStateOf(true)
+    private val actions = mutableListOf<ViewfinderAction>()
+    private val drags = mutableListOf<ShutterDrag>()
+
+    private val shutter: SemanticsNodeInteraction
+        get() {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+
+            return composeRule.onNodeWithContentDescription(context.getString(R.string.capture))
+        }
 
     private val gallery: SemanticsNodeInteraction
         get() {
@@ -36,6 +57,73 @@ class ViewfinderShutterRowTest {
 
             return composeRule.onNodeWithContentDescription(description)
         }
+
+    @Test
+    fun aVerticalStart_reportsTheDragInDpAndStillLocks() {
+        setHoldingShutterRow()
+
+        val pressInRoot = holdShutter(belowCenter = 10f)
+        shutter.performTouchInput {
+            moveBy(Offset(x = 0f, y = -40f))
+            moveBy(Offset(x = -1000f, y = -120f))
+            up()
+        }
+
+        assertEquals(-80.dp, drags.last().offsetY)
+        assertEquals(pressInRoot.y / DENSITY, drags.last().pressY.value, 0.001f)
+        assertEquals(
+            listOf(CaptureAction.ShutterHold.Started, CaptureAction.ShutterHold.Locked),
+            actions,
+        )
+    }
+
+    @Test
+    fun aDragToTheLock_locksWithoutReportingADrag() {
+        setHoldingShutterRow()
+
+        holdShutter()
+        shutter.performTouchInput {
+            moveBy(Offset(x = -1000f, y = 0f))
+            up()
+        }
+
+        assertTrue(drags.isEmpty())
+        assertEquals(CaptureAction.ShutterHold.Locked, actions.last())
+    }
+
+    @Test
+    fun aStartTowardTheLock_zoomsOnlyAfterReturningToThePress() {
+        setHoldingShutterRow()
+
+        holdShutter()
+        shutter.performTouchInput {
+            moveBy(Offset(x = -60f, y = 0f))
+            moveBy(Offset(x = 0f, y = -100f))
+        }
+        val dragsTowardTheLock = drags.toList()
+        shutter.performTouchInput {
+            moveBy(Offset(x = 60f, y = 100f))
+            moveBy(Offset(x = 0f, y = -40f))
+            up()
+        }
+
+        assertTrue(dragsTowardTheLock.isEmpty())
+        assertEquals(listOf(-20.dp), drags.map { drag -> drag.offsetY })
+    }
+
+    @Test
+    fun aStartAwayFromTheLock_zooms() {
+        setHoldingShutterRow()
+
+        holdShutter()
+        shutter.performTouchInput {
+            moveBy(Offset(x = 60f, y = 0f))
+            moveBy(Offset(x = 0f, y = -100f))
+            up()
+        }
+
+        assertEquals(listOf(-50.dp), drags.map { drag -> drag.offsetY })
+    }
 
     @Test
     fun galleryProgress_forAQuickSave_neverShows() {
@@ -75,6 +163,37 @@ class ViewfinderShutterRowTest {
         gallery.assert(NO_PROGRESS)
     }
 
+    private fun setHoldingShutterRow() {
+        composeRule.setContent {
+            CameraTheme {
+                CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
+                    ViewfinderShutterRow(
+                        shutterRow = ShutterRowUiModel(
+                            captureButton = CaptureButtonUiModel(recordsOnHold = true),
+                        ),
+                        lensFacing = LensFacing.BACK,
+                        onCaptureButtonClick = {},
+                        onAction = { actions += it },
+                        onShutterDrag = { drags += it },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun holdShutter(belowCenter: Float = 0f): Offset {
+        val bounds = shutter.fetchSemanticsNode().boundsInRoot
+        val press = Offset(
+            x = bounds.width / 2f,
+            y = bounds.height / 2f + belowCenter,
+        )
+
+        shutter.performTouchInput { down(press) }
+        composeRule.mainClock.advanceTimeBy(HOLD_MILLIS)
+
+        return press + bounds.topLeft
+    }
+
     private fun setShutterRow() {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
@@ -94,6 +213,9 @@ class ViewfinderShutterRowTest {
     }
 
     private companion object {
+        private const val DENSITY = 2f
+        private const val HOLD_MILLIS = 2000L
+
         val NO_PROGRESS = SemanticsMatcher.keyNotDefined(SemanticsProperties.ProgressBarRangeInfo)
     }
 }

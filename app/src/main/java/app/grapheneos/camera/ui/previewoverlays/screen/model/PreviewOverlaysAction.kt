@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.model
 
+import androidx.compose.ui.unit.Dp
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
@@ -87,6 +88,12 @@ internal sealed interface PreviewOverlaysAction {
         ) : ZoomAction
 
         data object PreviewPinchFinished : ZoomAction
+
+        data class ShutterDragged(
+            val offset: Dp,
+            val upwardTravel: Dp,
+            val downwardTravel: Dp,
+        ) : ZoomAction
 
         data class ControlPressChanged(
             val isPressed: Boolean,

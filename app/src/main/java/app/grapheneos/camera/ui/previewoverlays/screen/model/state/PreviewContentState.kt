@@ -10,6 +10,7 @@ internal data class PreviewContentState(
     val isPreviewStreaming: Boolean = false,
     val isTakingPicture: Boolean = false,
     val controlsHidden: Boolean = false,
+    val isRecordingHeldOnShutter: Boolean = false,
     val isTransitionFrameVisible: Boolean = false,
     val isCaptureResultVisible: Boolean = false,
     val selfTimerRemaining: Duration? = null,

@@ -87,6 +87,7 @@ internal fun CaptureButton(
             .graphicsLayer { this.alpha = alpha }
             .captureButtonInput(
                 enabled = enabled,
+                isHoldTurnedOff = holdState.isHeld && onHoldStart == null,
                 holdTargets = holdTargets,
                 listener = gestureListener,
                 keyHandler = keyHandler,
