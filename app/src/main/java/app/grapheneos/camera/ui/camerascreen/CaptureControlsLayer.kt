@@ -21,6 +21,7 @@ import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderRecordingTimer
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderShutterRow
+import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
@@ -32,18 +33,16 @@ internal val CANCEL_BUTTON_SPACE = CANCEL_BUTTON_PADDING + OVERLAY_ICON_BUTTON_S
 @Composable
 internal fun BoxScope.CaptureControlsLayer(
     uiState: ViewfinderUiState,
-    shutterRowBottomInset: Dp,
-    modeStripTopInset: Dp,
-    modeStripBottomInset: Dp,
-    onPanel: Boolean,
+    insets: CameraOverlayInsets,
     onCaptureButtonClick: () -> Unit,
+    onShutterDrag: (ShutterDrag) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     SelfIlluminationTheme(selfIlluminating = uiState.isSelfIlluminating) {
         val colors = MaterialTheme.cameraColors
         val containerColor by animateColorAsState(
             targetValue = when {
-                onPanel -> colors.controlContainer
+                insets.previewBottom >= insets.shutterRowTop -> colors.controlContainer
                 else -> colors.overlayScrim
             },
             animationSpec = SETTLE_COLOR_SPEC,
@@ -57,17 +56,18 @@ internal fun BoxScope.CaptureControlsLayer(
                 lensFacing = uiState.lensFacing,
                 onCaptureButtonClick = onCaptureButtonClick,
                 onAction = onAction,
+                onShutterDrag = onShutterDrag,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = shutterRowBottomInset),
+                    .padding(bottom = insets.shutterRowBottom),
             )
         }
         if (uiState.recording.timerVisible) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = modeStripBottomInset)
-                    .height(modeStripTopInset - modeStripBottomInset),
+                    .padding(bottom = insets.modeStripBottom)
+                    .height(insets.modeStripTop - insets.modeStripBottom),
                 contentAlignment = Alignment.Center,
             ) {
                 ViewfinderRecordingTimer(recording = uiState.recording)

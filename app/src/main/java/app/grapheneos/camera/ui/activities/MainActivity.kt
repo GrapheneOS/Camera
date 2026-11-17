@@ -648,6 +648,7 @@ open class MainActivity : AppCompatActivity() {
 
             overlayInsets = with(Density(context = this)) {
                 CameraOverlayInsets(
+                    height = overlay.height.toDp(),
                     previewBounds = DpRect(
                         left = previewBounds.left.toDp(),
                         top = previewBounds.top.toDp(),
@@ -747,6 +748,7 @@ open class MainActivity : AppCompatActivity() {
             isPreviewStreaming = state.preview.isStreaming,
             isTakingPicture = state.isTakingPicture,
             controlsHidden = state.controlsHidden,
+            isRecordingHeldOnShutter = state.recording.isHeldOnShutter,
             isTransitionFrameVisible = state.preview.lastFrameVisible,
             isCaptureResultVisible = state.captureResult.visible,
             selfTimerRemaining = state.selfTimerRemaining,

@@ -10,6 +10,7 @@ internal data class ZoomState(
     val isExpanded: Boolean = false,
     val isControlPressed: Boolean = false,
     val isPreviewPinching: Boolean = false,
+    val shutterZoom: ShutterZoomState? = null,
     val interactionId: Long = 0,
     val pendingPreset: Preset? = null,
     val keyStepDirection: ZoomDirection? = null,
@@ -30,6 +31,7 @@ internal data class ZoomState(
                     linearZoom = otherValue.linearZoom,
                 )
             },
+            shutterZoom = other.shutterZoom,
             interactionId = other.interactionId,
         )
     }

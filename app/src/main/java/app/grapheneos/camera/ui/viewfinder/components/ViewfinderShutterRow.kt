@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.viewfinder.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,11 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.ui.components.capturebutton.gesture.rememberCaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonDirection
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonHoldEnd
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
@@ -26,6 +29,8 @@ import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarg
 import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
 import app.grapheneos.camera.ui.core.animation.crossfade
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
+import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
+import app.grapheneos.camera.ui.viewfinder.components.gesture.rememberShutterDragTracker
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
@@ -41,6 +46,7 @@ internal fun ViewfinderShutterRow(
     onCaptureButtonClick: () -> Unit,
     onAction: (ViewfinderAction) -> Unit,
     modifier: Modifier = Modifier,
+    onShutterDrag: (ShutterDrag) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val lockTarget = rememberLockTarget(rowWidth = maxWidth)
@@ -62,6 +68,7 @@ internal fun ViewfinderShutterRow(
                     lockTarget = lockTarget,
                     onCaptureButtonClick = onCaptureButtonClick,
                     onAction = onAction,
+                    onShutterDrag = onShutterDrag,
                 )
             }
             ShutterRowSideSlot(button = shutterRow.endButton) { button ->
@@ -129,17 +136,31 @@ private fun CenterButton(
     lockTarget: CaptureButtonTarget,
     onCaptureButtonClick: () -> Unit,
     onAction: (ViewfinderAction) -> Unit,
+    onShutterDrag: (ShutterDrag) -> Unit,
 ) {
     if (!captureButton.visible) return
 
     val recordsOnHold = captureButton.recordsOnHold
+    val holdState = rememberCaptureButtonHoldState()
+    val interactionSource = remember { MutableInteractionSource() }
+    val dragTracker = rememberShutterDragTracker(
+        holdState = holdState,
+        lockTarget = lockTarget,
+        interactionSource = interactionSource,
+    )
 
     ViewfinderCaptureButton(
         captureButton = captureButton,
         onClick = onCaptureButtonClick,
+        modifier = Modifier.onGloballyPositioned { coordinates ->
+            dragTracker.onPositioned(coordinates)
+        },
         onHoldStart = {
             onAction(CaptureAction.ShutterHold.Started)
         }.takeIf { recordsOnHold },
+        onHoldDrag = { delta ->
+            dragTracker.drag(delta)?.let(onShutterDrag)
+        },
         onHoldEnd = { end ->
             onAction(holdEndAction(end))
         },
@@ -147,6 +168,8 @@ private fun CenterButton(
             recordsOnHold -> listOf(lockTarget)
             else -> emptyList()
         },
+        holdState = holdState,
+        interactionSource = interactionSource,
     )
 }
 

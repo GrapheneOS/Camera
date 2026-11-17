@@ -1,23 +1,25 @@
 package app.grapheneos.camera.ui.camerascreen
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
+import app.grapheneos.camera.ui.common.components.bottomBar
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreen
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenModel
+import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.navigation.QuickSettingsNavKey
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsScreenModel
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsNavEvent
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreenModel
+import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderOverlay
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderScreenModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
-
-private val SHUTTER_ROW_BOTTOM_PADDING = 18.dp
 
 @Composable
 internal fun CameraOverlay(
@@ -32,8 +34,7 @@ internal fun CameraOverlay(
     onQuickSettingsNavigate: (QuickSettingsNavEvent) -> Unit,
     onCaptureButtonClick: () -> Unit,
 ) {
-    val shutterRowBottomInset = insets.modeStripTop + SHUTTER_ROW_BOTTOM_PADDING
-    val shutterRowInset = shutterRowBottomInset + CaptureButtonSize.Regular.diameter
+    val onShutterDrag = previewOverlays.rememberShutterDragZoom(insets)
 
     ViewfinderOverlay(screenModel = viewfinder) { uiState ->
         val controlsShown = uiState.isSettingsPanelAvailable &&
@@ -48,7 +49,7 @@ internal fun CameraOverlay(
         Box(modifier = Modifier.fillMaxSize()) {
             PreviewOverlaysScreen(
                 previewBounds = insets.previewBounds,
-                shutterRowInset = shutterRowInset,
+                shutterRowInset = insets.shutterRowTop,
                 screenModel = previewOverlays,
             )
 
@@ -75,7 +76,6 @@ internal fun CameraOverlay(
                 sheetState = sheetState,
                 sheet = sheet,
                 insets = insets,
-                shutterRowInset = shutterRowInset,
                 recording = uiState.recording,
                 onSheetOpenChange = onSheetOpenChange,
                 onNavigate = onQuickSettingsNavigate,
@@ -83,12 +83,29 @@ internal fun CameraOverlay(
             )
             CaptureControlsLayer(
                 uiState = uiState,
-                shutterRowBottomInset = shutterRowBottomInset,
-                modeStripTopInset = insets.modeStripTop,
-                modeStripBottomInset = insets.modeStripBottom,
-                onPanel = insets.previewBottom >= shutterRowInset,
+                insets = insets,
                 onCaptureButtonClick = onCaptureButtonClick,
+                onShutterDrag = onShutterDrag,
                 onAction = viewfinder::onAction,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewOverlaysScreenModel.rememberShutterDragZoom(
+    insets: CameraOverlayInsets,
+): (ShutterDrag) -> Unit {
+    val bottomY = insets.height - WindowInsets.bottomBar.asPaddingValues().calculateBottomPadding()
+
+    return remember(this, insets, bottomY) {
+        { drag: ShutterDrag ->
+            onAction(
+                ZoomAction.ShutterDragged(
+                    offset = drag.offsetY,
+                    upwardTravel = drag.pressY - insets.previewCenterY,
+                    downwardTravel = bottomY - drag.pressY,
+                ),
             )
         }
     }
