@@ -10,6 +10,7 @@ data class ModeTabsUiModel(
     val visible: Boolean = false,
     val availableModes: ImmutableSet<CameraMode> = persistentSetOf(),
     val selectedMode: CameraMode = CameraMode.CAMERA,
+    val targetMode: CameraMode = CameraMode.CAMERA,
     val selectionId: Int = 0,
     val isSwitching: Boolean = false,
 )

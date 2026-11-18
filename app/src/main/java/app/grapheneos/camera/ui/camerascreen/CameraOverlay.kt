@@ -84,6 +84,7 @@ internal fun CameraOverlay(
             CaptureControlsLayer(
                 uiState = uiState,
                 insets = insets,
+                sheetFraction = sheetState::visibleFraction,
                 onCaptureButtonClick = onCaptureButtonClick,
                 onShutterDrag = onShutterDrag,
                 onAction = viewfinder::onAction,

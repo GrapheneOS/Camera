@@ -495,14 +495,20 @@ class ViewfinderViewModel @AssistedInject constructor(
     }
 
     private fun onCaptureButtonClicked() {
+        settleModeStrip()
         performCaptureControl(interactions.captureControl)
     }
 
     private fun onCaptureKeyPressed() {
+        settleModeStrip()
         when (val control = interactions.captureControl) {
             CaptureControl.TOGGLE_TORCH, CaptureControl.CONFIRM_RESULT -> Unit
             else -> performCaptureControl(control)
         }
+    }
+
+    private fun settleModeStrip() {
+        state.modeStrip.pendingMode?.let(::onModeStripSettled)
     }
 
     private fun performCaptureControl(control: CaptureControl) {
@@ -650,6 +656,7 @@ class ViewfinderViewModel @AssistedInject constructor(
     }
 
     private fun onScreenPaused() {
+        settleModeStrip()
         captureDelegate.cancelSelfTimer()
 
         if (!state.isQrMode()) {

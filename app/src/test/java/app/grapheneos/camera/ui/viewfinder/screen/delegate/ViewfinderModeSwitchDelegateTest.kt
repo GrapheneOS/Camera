@@ -46,11 +46,12 @@ class ViewfinderModeSwitchDelegateTest {
     }
 
     @Test
-    fun stripReleased_onTheCurrentMode_settlesWithoutTheLastFrame() {
+    fun stripReleased_backOnTheCurrentMode_takesTheSwitchBack() {
+        delegate.onStripReleased(CameraMode.VIDEO)
+
         delegate.onStripReleased(CameraMode.CAMERA)
 
-        assertEquals(CameraMode.CAMERA, state().modeStrip.pendingMode)
-        assertFalse(state().modeStrip.isSwitchPending)
+        assertEquals(ViewfinderModeStripState(selectionId = 2), state().modeStrip)
         assertFalse(state().preview.isLastFrameShown)
     }
 

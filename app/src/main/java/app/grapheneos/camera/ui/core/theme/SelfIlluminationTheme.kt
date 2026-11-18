@@ -50,6 +50,11 @@ internal fun SelfIlluminationTheme(
     }
 
     val controlColors = MaterialTheme.cameraColors.copy(
+        onBackground = lerp(
+            start = MaterialTheme.cameraColors.onBackground,
+            stop = litColorScheme.onBackground,
+            fraction = litFraction,
+        ),
         controlContainer = lerp(
             start = baseColorScheme.surfaceContainerHighest,
             stop = MaterialTheme.cameraColors.overlayScrim,
