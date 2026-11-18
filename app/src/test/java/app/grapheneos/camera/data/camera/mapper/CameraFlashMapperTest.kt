@@ -7,8 +7,6 @@ import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CameraFlashMapperTest {
@@ -87,8 +85,8 @@ class CameraFlashMapperTest {
             frameRate = VideoFrameRate.FPS_30,
         )
 
-        assertTrue(front.isSelfIlluminating())
-        assertFalse(back.isSelfIlluminating())
+        assertEquals(FlashMode.SELF_ILLUMINATION, front.selectedMode)
+        assertEquals(FlashMode.OFF, back.selectedMode)
     }
 
     private companion object {

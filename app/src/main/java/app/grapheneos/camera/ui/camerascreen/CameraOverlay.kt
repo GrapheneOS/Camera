@@ -63,22 +63,22 @@ internal fun CameraOverlay(
             )
 
             StatusBarLayer(
-                visible = statusBarVisible,
+                uiState = uiState,
                 statusBar = statusBar,
-                sheetState = sheetState,
+                visible = statusBarVisible,
                 enabled = controlsEnabled,
                 height = insets.previewBounds.top,
-                reserveCancelButtonSpace = uiState.cancelButtonVisible,
+                sheetState = sheetState,
                 onItemClick = { setting ->
                     viewfinder.onAction(SettingsAction.StatusBarClicked(setting))
                 },
             )
             QuickSettingsLayer(
+                uiState = uiState,
                 quickSettings = quickSettings,
-                sheetState = sheetState,
                 sheet = sheet,
                 insets = insets,
-                recording = uiState.recording,
+                sheetState = sheetState,
                 onSheetOpenChange = onSheetOpenChange,
                 onNavigate = onQuickSettingsNavigate,
                 onAction = viewfinder::onAction,

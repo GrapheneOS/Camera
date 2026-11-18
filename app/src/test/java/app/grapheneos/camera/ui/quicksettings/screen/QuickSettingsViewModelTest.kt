@@ -34,6 +34,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsScreenEf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
@@ -119,6 +120,22 @@ class QuickSettingsViewModelTest {
             verify(exactly = 1) { recordingSession.setLightEnabled(true) }
             assertEquals(FlashMode.ON, viewModel.uiState.value.flash?.selected)
             assertEquals(FlashMode.AUTO, storedModeSettings.getValue(PHOTO_SLOT).flashMode)
+        }
+    }
+
+    @Test
+    fun flashModeSelected_duringAQuickVideo_switchesAScreenLightToo() {
+        runTest {
+            val viewModel = viewModel()
+            isRecording.value = true
+
+            viewModel.onAction(Action.FlashModeSelected(FlashMode.SELF_ILLUMINATION))
+            viewModel.onAction(Action.FlashModeSelected(FlashMode.OFF))
+
+            verifyOrder {
+                recordingSession.setLightEnabled(true)
+                recordingSession.setLightEnabled(false)
+            }
         }
     }
 

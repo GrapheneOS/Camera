@@ -39,6 +39,7 @@ private val PREVIEW_VIDEO_UI_STATE = StatusBarUiState(
 internal fun StatusBarScreen(
     screenModel: StatusBarScreenModel,
     enabled: Boolean,
+    selfIlluminating: Boolean,
     onItemClick: (QuickSetting) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -47,6 +48,7 @@ internal fun StatusBarScreen(
     StatusBarContent(
         uiState = uiState,
         enabled = enabled,
+        selfIlluminating = selfIlluminating,
         onItemClick = onItemClick,
         modifier = modifier,
     )
@@ -56,12 +58,13 @@ internal fun StatusBarScreen(
 internal fun StatusBarContent(
     uiState: StatusBarUiState,
     enabled: Boolean,
+    selfIlluminating: Boolean,
     onItemClick: (QuickSetting) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // TODO: follow the system theme once the viewfinder's black background does.
     SelfIlluminationTheme(
-        selfIlluminating = uiState.isSelfIlluminating,
+        selfIlluminating = selfIlluminating,
         darkTheme = true,
     ) {
         StatusBar(
@@ -80,6 +83,7 @@ private fun StatusBarPhotoPreview() {
         StatusBarContent(
             uiState = PREVIEW_PHOTO_UI_STATE,
             enabled = true,
+            selfIlluminating = false,
             onItemClick = {},
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,6 +99,7 @@ private fun StatusBarVideoPreview() {
         StatusBarContent(
             uiState = PREVIEW_VIDEO_UI_STATE,
             enabled = true,
+            selfIlluminating = false,
             onItemClick = {},
             modifier = Modifier
                 .fillMaxWidth()

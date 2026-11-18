@@ -59,7 +59,7 @@ class ViewfinderShutterRowTest {
         }
 
     @Test
-    fun aVerticalStart_reportsTheDragInDpAndStillLocks() {
+    fun aVerticalStart_zoomsInDpAndStillLocks() {
         setHoldingShutterRow()
 
         val pressInRoot = holdShutter(belowCenter = 10f)
@@ -69,7 +69,7 @@ class ViewfinderShutterRowTest {
             up()
         }
 
-        assertEquals(-80.dp, drags.last().offsetY)
+        assertEquals(listOf(-20.dp), drags.map { drag -> drag.offsetY })
         assertEquals(pressInRoot.y / DENSITY, drags.last().pressY.value, 0.001f)
         assertEquals(
             listOf(CaptureAction.ShutterHold.Started, CaptureAction.ShutterHold.Locked),
@@ -92,22 +92,21 @@ class ViewfinderShutterRowTest {
     }
 
     @Test
-    fun aStartTowardTheLock_zoomsOnlyAfterReturningToThePress() {
+    fun turningBackFromTheLock_zoomsWithoutTheDriftMadeTowardsIt() {
         setHoldingShutterRow()
 
         holdShutter()
         shutter.performTouchInput {
-            moveBy(Offset(x = -60f, y = 0f))
-            moveBy(Offset(x = 0f, y = -100f))
+            moveBy(Offset(x = -100f, y = -30f))
         }
-        val dragsTowardTheLock = drags.toList()
+        val dragsTowardsTheLock = drags.toList()
         shutter.performTouchInput {
-            moveBy(Offset(x = 60f, y = 100f))
+            moveBy(Offset(x = 100f, y = 0f))
             moveBy(Offset(x = 0f, y = -40f))
             up()
         }
 
-        assertTrue(dragsTowardTheLock.isEmpty())
+        assertTrue(dragsTowardsTheLock.isEmpty())
         assertEquals(listOf(-20.dp), drags.map { drag -> drag.offsetY })
     }
 

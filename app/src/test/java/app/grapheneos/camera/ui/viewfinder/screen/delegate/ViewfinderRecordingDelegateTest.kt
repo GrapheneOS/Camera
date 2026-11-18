@@ -47,11 +47,13 @@ class ViewfinderRecordingDelegateTest {
     private val recorderState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
     private val recorderEvents = MutableSharedFlow<RecordedVideoEvent>()
     private val recorderSaving = MutableStateFlow(false)
+    private val recorderLight = MutableStateFlow(false)
 
     private val videoRecorder = mockk<VideoRecorder>(relaxed = true) {
         every { state } returns recorderState
         every { events } returns recorderEvents
         every { isSaving } returns recorderSaving
+        every { isLightEnabled } returns recorderLight
         every { prepare(any()) } answers {
             recorderState.value = VideoRecordingState.Starting()
             true
@@ -73,6 +75,17 @@ class ViewfinderRecordingDelegateTest {
             recorderState.value = recording
 
             assertEquals(ViewfinderRecordingState(operation = recording), recording())
+        }
+    }
+
+    @Test
+    fun theRecordingLight_isWhatTheViewfinderShows() {
+        runTest {
+            createDelegate()
+
+            recorderLight.value = true
+
+            assertTrue(recording().isLightEnabled)
         }
     }
 

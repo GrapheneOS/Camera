@@ -14,7 +14,6 @@ import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarUiState
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusItemUiModel
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -73,7 +72,6 @@ class StatusBarUiStateMapperTest {
             camera = PHOTO_CAMERA.copy(lensFacing = LensFacing.FRONT),
         )
 
-        assertTrue(state.isSelfIlluminating)
         assertEquals(listOf(StatusItemUiModel.Flash(FlashMode.SELF_ILLUMINATION)), state.items)
     }
 

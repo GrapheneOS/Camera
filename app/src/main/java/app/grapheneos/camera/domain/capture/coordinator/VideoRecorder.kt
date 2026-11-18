@@ -45,6 +45,9 @@ interface VideoRecorder {
     /** True while a finished recording is still being published, whatever the next one is doing. */
     val isSaving: StateFlow<Boolean>
 
+    /** A light switched on for the recording under way; it goes out with the recording. */
+    val isLightEnabled: StateFlow<Boolean>
+
     val events: Flow<RecordedVideoEvent>
 
     /** Returns false, and prepares nothing, while another recording is underway. */
@@ -79,6 +82,8 @@ internal class VideoRecorderImpl @Inject constructor(
 
     private val _isSaving = MutableStateFlow(false)
     override val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    override val isLightEnabled: StateFlow<Boolean> = recordingSession.isLightEnabled
 
     private val _events = Channel<RecordedVideoEvent>(capacity = Channel.BUFFERED)
     override val events: Flow<RecordedVideoEvent> = _events.receiveAsFlow()

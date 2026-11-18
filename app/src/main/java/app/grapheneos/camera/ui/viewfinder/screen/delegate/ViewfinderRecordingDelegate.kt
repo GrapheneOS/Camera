@@ -84,6 +84,9 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
             launch {
                 videoRecorder.isSaving.collect { syncWithRecorder() }
             }
+            launch {
+                videoRecorder.isLightEnabled.collect { syncWithRecorder() }
+            }
 
             videoRecorder.events.collect { event ->
                 onRecordedVideoEvent(event)
@@ -269,6 +272,7 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
                 isSaving = videoRecorder.isSaving.value,
                 orientationAtStart = recording.orientationAtStart.takeIf { isActive },
                 quickVideo = recording.quickVideo.takeIf { isActive },
+                isLightEnabled = videoRecorder.isLightEnabled.value,
             )
         }
     }

@@ -16,7 +16,9 @@ internal fun ViewfinderOverlay(
     ProvideContentRotation(
         degrees = uiState.iconRotationDegrees,
     ) {
-        content(uiState)
+        RecordingHaptics(isRecording = uiState.recording.isActive) {
+            content(uiState)
+        }
     }
     ViewfinderDialogs(
         dialog = uiState.dialog,

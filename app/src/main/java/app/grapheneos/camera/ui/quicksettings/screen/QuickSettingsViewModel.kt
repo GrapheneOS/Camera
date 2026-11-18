@@ -136,7 +136,7 @@ internal class QuickSettingsViewModel @Inject constructor(
     // A video taken from photo mode is lit for itself: the photo's flash stays as it was set.
     private fun onFlashModeSelected(mode: FlashMode) {
         when {
-            state.isQuickVideo() -> recordingSession.setLightEnabled(mode == FlashMode.ON)
+            state.isQuickVideo() -> recordingSession.setLightEnabled(mode != FlashMode.OFF)
             else -> setFlashMode(mode)
         }
     }

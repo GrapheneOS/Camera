@@ -9,6 +9,7 @@ data class ViewfinderRecordingState(
     val retriesOnceStreaming: Boolean = false,
     val orientationAtStart: DeviceOrientation? = null,
     val quickVideo: QuickVideoPhase? = null,
+    val isLightEnabled: Boolean = false,
 ) {
 
     fun isActive(): Boolean {

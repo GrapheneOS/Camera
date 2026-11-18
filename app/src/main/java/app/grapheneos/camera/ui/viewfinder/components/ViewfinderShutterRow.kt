@@ -21,12 +21,14 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.ui.components.capturebutton.CaptureButtonColors
 import app.grapheneos.camera.ui.components.capturebutton.gesture.rememberCaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonDirection
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonHoldEnd
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarget
 import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
+import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.core.animation.crossfade
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
@@ -46,6 +48,7 @@ internal fun ViewfinderShutterRow(
     onCaptureButtonClick: () -> Unit,
     onAction: (ViewfinderAction) -> Unit,
     modifier: Modifier = Modifier,
+    buttonColors: SquareButtonColors = SquareButtonColors.fromTheme(),
     onShutterDrag: (ShutterDrag) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -59,6 +62,7 @@ internal fun ViewfinderShutterRow(
             ShutterRowSideSlot(button = shutterRow.startButton) { button ->
                 ShutterRowStartButton(
                     button = button,
+                    colors = buttonColors,
                     onAction = onAction,
                 )
             }
@@ -66,6 +70,7 @@ internal fun ViewfinderShutterRow(
                 CenterButton(
                     captureButton = shutterRow.captureButton,
                     lockTarget = lockTarget,
+                    colors = captureButtonColors(buttonColors),
                     onCaptureButtonClick = onCaptureButtonClick,
                     onAction = onAction,
                     onShutterDrag = onShutterDrag,
@@ -75,6 +80,7 @@ internal fun ViewfinderShutterRow(
                 ShutterRowEndButton(
                     button = button,
                     lensFacing = lensFacing,
+                    colors = buttonColors,
                     onAction = onAction,
                 )
             }
@@ -134,6 +140,7 @@ private fun ShutterRowSlot(
 private fun CenterButton(
     captureButton: CaptureButtonUiModel,
     lockTarget: CaptureButtonTarget,
+    colors: CaptureButtonColors,
     onCaptureButtonClick: () -> Unit,
     onAction: (ViewfinderAction) -> Unit,
     onShutterDrag: (ShutterDrag) -> Unit,
@@ -169,6 +176,7 @@ private fun CenterButton(
             else -> emptyList()
         },
         holdState = holdState,
+        colors = colors,
         interactionSource = interactionSource,
     )
 }

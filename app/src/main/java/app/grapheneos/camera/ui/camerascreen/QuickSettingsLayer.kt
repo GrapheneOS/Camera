@@ -9,15 +9,16 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsInsets
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsNavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
 
 @Composable
 internal fun QuickSettingsLayer(
+    uiState: ViewfinderUiState,
     quickSettings: QuickSettingsScreenModel,
-    sheetState: QuickSettingsSheetState,
     sheet: QuickSettingsNavKey?,
     insets: CameraOverlayInsets,
-    recording: RecordingUiModel,
+    sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onNavigate: (QuickSettingsNavEvent) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
@@ -32,7 +33,8 @@ internal fun QuickSettingsLayer(
             shutterRow = insets.shutterRowTop,
         ),
         highlight = sheet?.highlight,
-        recordingMuted = recordingMuted(recording),
+        selfIlluminating = uiState.isSelfIlluminating,
+        recordingMuted = recordingMuted(uiState.recording),
         onVisibleChange = onSheetOpenChange,
         onNavigate = onNavigate,
         onRecordingMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted)) },

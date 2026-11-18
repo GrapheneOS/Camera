@@ -23,6 +23,14 @@ data class BoundCamera(
         )
     }
 
+    fun recordingLight(): FlashMode? {
+        return when {
+            lensFacing == LensFacing.FRONT -> FlashMode.SELF_ILLUMINATION
+            hasFlashUnit -> FlashMode.ON
+            else -> null
+        }
+    }
+
     fun flashModes(): List<FlashMode> {
         return buildList {
             add(FlashMode.OFF)

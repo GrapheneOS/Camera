@@ -132,10 +132,8 @@ class QuickSettingsUiStateMapperTest {
         val back = map(modeSettings = modeSettings)
 
         assertEquals(FlashMode.SELF_ILLUMINATION, front.flash?.selected)
-        assertTrue(front.isSelfIlluminating)
         assertFalse(FlashMode.SELF_ILLUMINATION in back.flash?.options.orEmpty())
         assertEquals(FlashMode.OFF, back.flash?.selected)
-        assertFalse(back.isSelfIlluminating)
     }
 
     @Test
@@ -231,7 +229,7 @@ class QuickSettingsUiStateMapperTest {
     @Test
     fun aQuickVideo_offersItsOwnLightInsteadOfThePhotoFlash() {
         val state = map(
-            camera = PHOTO_CAMERA.copy(lensFacing = LensFacing.FRONT),
+            modeSettings = ModeSettings(flashMode = FlashMode.AUTO),
             isRecording = true,
             isRecordingLightEnabled = true,
         )
@@ -244,6 +242,29 @@ class QuickSettingsUiStateMapperTest {
             ),
             state.flash,
         )
+    }
+
+    @Test
+    fun aQuickVideo_onTheFrontLens_offersTheScreenAsItsLight() {
+        val lit = map(
+            camera = FRONT_PHOTO_CAMERA,
+            isRecording = true,
+            isRecordingLightEnabled = true,
+        )
+        val unlit = map(
+            modeSettings = ModeSettings(flashMode = FlashMode.SELF_ILLUMINATION),
+            camera = FRONT_PHOTO_CAMERA,
+            isRecording = true,
+        )
+
+        assertEquals(
+            QuickChoiceUiModel(
+                selected = FlashMode.SELF_ILLUMINATION,
+                options = persistentListOf(FlashMode.OFF, FlashMode.SELF_ILLUMINATION),
+            ),
+            lit.flash,
+        )
+        assertEquals(FlashMode.OFF, unlit.flash?.selected)
     }
 
     @Test

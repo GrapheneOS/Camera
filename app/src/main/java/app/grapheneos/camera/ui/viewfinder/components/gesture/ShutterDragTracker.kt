@@ -28,7 +28,7 @@ internal class ShutterDragTracker(
 
     private var coordinates: LayoutCoordinates? = null
     private var pressPosition: Offset? = null
-    private var gesture = Gesture.Undecided
+    private var zoomOffsetY = 0f
 
     fun onPositioned(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
@@ -38,7 +38,7 @@ internal class ShutterDragTracker(
         when (interaction) {
             is PressInteraction.Press -> {
                 pressPosition = interaction.pressPosition
-                gesture = Gesture.Undecided
+                zoomOffsetY = 0f
             }
 
             is PressInteraction.Release -> pressPosition = null
@@ -46,16 +46,21 @@ internal class ShutterDragTracker(
         }
     }
 
+    // Travel made while heading for the lock does not count, so turning back resumes the zoom where
+    // it stopped.
     fun drag(delta: Offset): ShutterDrag? {
-        val offset = holdState.offset
         val pressY = pressYInRoot()
-        gesture = gestureAfter(offset)
+        val isLocking = leadsToLock(holdState.offset)
+
+        if (!isLocking) {
+            zoomOffsetY += delta.y
+        }
 
         return when {
-            gesture != Gesture.Zoom || delta.y == 0f || pressY == null -> null
+            isLocking || delta.y == 0f || pressY == null -> null
             else -> with(density.value) {
                 ShutterDrag(
-                    offsetY = offset.y.toDp(),
+                    offsetY = zoomOffsetY.toDp(),
                     pressY = pressY.toDp(),
                 )
             }
@@ -72,29 +77,12 @@ internal class ShutterDragTracker(
         }
     }
 
-    private fun gestureAfter(offset: Offset): Gesture {
-        val isPastSlop = offset.getDistance() > viewConfiguration.value.touchSlop
-
-        return when {
-            gesture == Gesture.Lock && !isPastSlop -> Gesture.Undecided
-            gesture != Gesture.Undecided || !isPastSlop -> gesture
-            leadsToLock(offset) -> Gesture.Lock
-            else -> Gesture.Zoom
-        }
-    }
-
     private fun leadsToLock(offset: Offset): Boolean {
         val direction = lockDirection.value
         val travelled = offset.x * direction.x + offset.y * direction.y
         val across = abs(offset.x * direction.y - offset.y * direction.x)
 
-        return travelled > across
-    }
-
-    private enum class Gesture {
-        Undecided,
-        Zoom,
-        Lock,
+        return travelled > viewConfiguration.value.touchSlop && travelled > across
     }
 }
 
