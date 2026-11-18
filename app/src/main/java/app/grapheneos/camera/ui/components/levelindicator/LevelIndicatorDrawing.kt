@@ -16,15 +16,15 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 
-internal val LEVEL_LINE_LENGTH = 124.dp
+internal val LEVEL_LINE_LENGTH = 114.dp
 
-private val LINE_LENGTH = 116.dp
-private val LINE_WIDTH = 1.5.dp
-private val LEVEL_LINE_WIDTH = 2.5.dp
+private val LINE_LENGTH = 106.dp
+private val LINE_WIDTH = 1.2.dp
+private val LEVEL_LINE_WIDTH = 2.dp
 private val DASH_LENGTH = 4.dp
-private val LABEL_OFFSET = 10.dp
-private val CROSSHAIR_ARM = 10.dp
-private val CROSSHAIR_DOT_RADIUS = 2.25.dp
+private val LABEL_OFFSET = 9.dp
+private val CROSSHAIR_ARM = 9.5.dp
+private val CROSSHAIR_DOT_RADIUS = 2.dp
 private val CROSSHAIR_SHIFT_RANGE = 24.dp
 private val HORIZON_SHIFT_RANGE = 40.dp
 

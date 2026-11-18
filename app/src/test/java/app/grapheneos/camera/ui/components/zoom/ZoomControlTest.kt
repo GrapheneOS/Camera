@@ -241,6 +241,6 @@ class ZoomControlTest {
         private const val DRAG_MOVES = 20
         private const val SWIPE_TICKS = 3f
         private const val AFTER_LONG_PRESS_MILLIS = 100L
-        private val TICK_SPACING = 8.75.dp
+        private val TICK_SPACING = 8.dp
     }
 }

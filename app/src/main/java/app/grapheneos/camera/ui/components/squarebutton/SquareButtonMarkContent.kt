@@ -14,8 +14,8 @@ import app.grapheneos.camera.ui.components.motion.crossfade
 import app.grapheneos.camera.ui.components.shuttercore.AnimatedShutterCore
 import app.grapheneos.camera.ui.components.squarebutton.model.SquareButtonMark
 
-private val ICON_SIZE = 32.dp
-private val CORE_SIZE = 46.dp
+private val ICON_SIZE = 30.dp
+private val CORE_SIZE = 44.dp
 
 @Composable
 internal fun SquareButtonMarkContent(

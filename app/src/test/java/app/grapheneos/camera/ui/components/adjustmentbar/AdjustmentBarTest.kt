@@ -420,6 +420,6 @@ class AdjustmentBarTest {
         private const val DRAG_MOVES = 20
         private const val TWO_REPEATS_MILLIS = 250L
         private const val BEFORE_REPEAT_MILLIS = 50L
-        private val TICK_SPACING = 8.75.dp
+        private val TICK_SPACING = 8.dp
     }
 }

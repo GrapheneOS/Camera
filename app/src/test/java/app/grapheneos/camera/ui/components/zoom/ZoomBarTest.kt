@@ -140,6 +140,6 @@ class ZoomBarTest {
         private const val TAG = "zoomBar"
         private const val DRAG_MOVES = 20
         private const val TICK_RATIO = 1.1487f
-        private val TICK_SPACING = 8.75.dp
+        private val TICK_SPACING = 8.dp
     }
 }

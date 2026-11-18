@@ -36,16 +36,16 @@ import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
 import app.grapheneos.camera.ui.core.preview.PREVIEW_LOCK_ICON
 
-private val RING_WIDTH = 1.5.dp
-private val LOCK_ICON_SIZE = 26.dp
+private val RING_WIDTH = 1.4.dp
+private val LOCK_ICON_SIZE = 24.dp
 private val LOCK_ICON_GAP = 8.dp
 
 private const val SHOWN_SCALE_FROM = 1.3f
 private const val LOCK_SCALE_FROM = 0.5f
 private const val FOCUSED_ALPHA = 0.5f
 
-internal val FOCUS_INDICATOR_SIZE = 62.dp
-internal val FOCUS_RING_DIAMETER = 60.dp
+internal val FOCUS_INDICATOR_SIZE = 56.dp
+internal val FOCUS_RING_DIAMETER = 54.dp
 
 /**
  * The ring is as big as the indicator, so centering the indicator on the focus point centers the
