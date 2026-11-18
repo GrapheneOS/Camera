@@ -30,6 +30,8 @@ import app.grapheneos.camera.ui.components.motion.animateEnabledAlpha
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 
 /**
+ * [onSettleStarted] is called as soon as the strip heads for a mode after a release or a tap, the
+ * selected one included, before it has moved there.
  * [onModeSelected] is called once the strip has settled on another mode after a release or a tap;
  * the caller sets [selectedIndex] to it at once, since the strip animates to any other value.
  * [ModeSelectorState.settleNow] finishes a settle at once, for a capture, and so does leaving
@@ -43,6 +45,7 @@ internal fun ModeSelector(
     selectedIndex: Int,
     onModeSelected: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
+    onSettleStarted: (index: Int) -> Unit = {},
     enabled: Boolean = true,
     switching: Boolean = false,
     state: ModeSelectorState = rememberModeSelectorState(initialIndex = selectedIndex),
@@ -59,6 +62,7 @@ internal fun ModeSelector(
         state = state,
         labels = labels,
         selectedIndex = selectedIndex,
+        onSettleStarted = onSettleStarted,
         onModeSelected = onModeSelected,
     )
     ModeSelectorLayers(

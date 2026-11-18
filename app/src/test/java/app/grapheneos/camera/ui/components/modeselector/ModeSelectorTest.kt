@@ -54,6 +54,7 @@ class ModeSelectorTest {
     private var layoutDirection = LayoutDirection.Ltr
     private var acceptsSelection = true
     private var touchSlop = 0f
+    private val settleStarts = mutableListOf<Int>()
     private val selections = mutableListOf<Int>()
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val hapticFeedback = object : HapticFeedback {
@@ -119,6 +120,32 @@ class ModeSelectorTest {
         composeRule.runOnIdle {
             assertEquals(listOf(2), selections)
             assertEquals(2f, state.position)
+        }
+    }
+
+    @Test
+    fun modeSelector_modeTapped_reportsWhereItHeadsBeforeItSettles() {
+        setContent()
+
+        withManualClock {
+            composeRule.onNodeWithText("Night Sight").performClick()
+
+            composeRule.runOnIdle {
+                assertEquals(listOf(2), settleStarts)
+                assertEquals(emptyList<Int>(), selections)
+            }
+        }
+    }
+
+    @Test
+    fun modeSelector_releasedNearTheSelectedMode_reportsItHeadsBack() {
+        setContent()
+
+        drag(pixels = -NUDGE)
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(1), settleStarts)
+            assertEquals(emptyList<Int>(), selections)
         }
     }
 
@@ -209,6 +236,7 @@ class ModeSelectorTest {
         composeRule.onNodeWithTag(TAG).performTouchInput { cancel() }
 
         composeRule.runOnIdle {
+            assertEquals(emptyList<Int>(), settleStarts)
             assertEquals(emptyList<Int>(), selections)
             assertEquals(1f, state.position)
         }
@@ -501,6 +529,7 @@ class ModeSelectorTest {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag(TAG),
+                            onSettleStarted = { index -> settleStarts += index },
                             enabled = enabled,
                             switching = switching,
                             state = state,
