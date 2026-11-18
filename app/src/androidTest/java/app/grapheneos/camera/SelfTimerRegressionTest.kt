@@ -64,7 +64,10 @@ class SelfTimerRegressionTest {
             scenario.onActivity { activity ->
                 assertFalse(isSelfTimerRunning(activity))
                 assertNull(activity.previewOverlays.uiState.value.selfTimerRemaining)
-                assertEquals(CaptureButtonKind.Photo, captureButtonKind(activity))
+                assertEquals(
+                    CaptureButtonKind.Photo(extensionMode = null),
+                    captureButtonKind(activity),
+                )
             }
 
             // Closing from a stopped state waits out the whole activity lifecycle timeout: the
@@ -160,7 +163,10 @@ class SelfTimerRegressionTest {
             scenario.onActivity { activity ->
                 assertFalse(isSelfTimerRunning(activity))
                 assertNull(activity.previewOverlays.uiState.value.selfTimerRemaining)
-                assertEquals(CaptureButtonKind.Photo, captureButtonKind(activity))
+                assertEquals(
+                    CaptureButtonKind.Photo(extensionMode = null),
+                    captureButtonKind(activity),
+                )
                 assertTrue(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
                 assertEquals(View.VISIBLE, activity.tabLayout.visibility)
             }

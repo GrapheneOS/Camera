@@ -1,14 +1,17 @@
 package app.grapheneos.camera.ui.viewfinder.screen.model.ui
 
 import androidx.compose.runtime.Immutable
+import app.grapheneos.camera.data.core.model.ExtensionMode
 import kotlin.time.Duration
 
 @Immutable
 sealed interface CaptureButtonKind {
 
-    data object Photo : CaptureButtonKind
-
     data object Confirm : CaptureButtonKind
+
+    data class Photo(
+        val extensionMode: ExtensionMode?,
+    ) : CaptureButtonKind
 
     data class Video(
         val isRecording: Boolean,
