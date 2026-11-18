@@ -288,13 +288,10 @@ internal class ViewfinderGestureHandler(
     }
 
     private fun startSettingsPanelDrag(delta: Float) {
-        when {
-            settingsPanelDrag.canDrag(delta) -> {
-                settingsPanelDrag.onDragStarted()
-                settingsPanelDrag.onDragged(delta)
-            }
+        settingsPanelDrag.onDragged(delta)
 
-            else -> dragTracker.reject()
+        if (!settingsPanelDrag.isShown()) {
+            dragTracker.reject()
         }
     }
 

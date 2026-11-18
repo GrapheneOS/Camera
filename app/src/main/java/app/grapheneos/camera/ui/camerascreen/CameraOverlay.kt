@@ -47,6 +47,15 @@ internal fun CameraOverlay(
             !isModeSwitching
 
         Box(modifier = Modifier.fillMaxSize()) {
+            SettingsButtonLayer(
+                uiState = uiState,
+                visible = controlsShown,
+                enabled = controlsEnabled,
+                insets = insets,
+                sheetState = sheetState,
+                onSheetOpenChange = onSheetOpenChange,
+                onAction = viewfinder::onAction,
+            )
             PreviewOverlaysScreen(
                 previewBounds = insets.previewBounds,
                 shutterRowInset = insets.shutterRowTop,
@@ -64,13 +73,6 @@ internal fun CameraOverlay(
                     viewfinder.onAction(SettingsAction.StatusBarClicked(setting))
                 },
             )
-            SettingsButtonLayer(
-                uiState = uiState,
-                visible = controlsShown,
-                enabled = controlsEnabled,
-                bottomInset = insets.bottomRow,
-                onAction = viewfinder::onAction,
-            )
             QuickSettingsLayer(
                 quickSettings = quickSettings,
                 sheetState = sheetState,
@@ -84,7 +86,8 @@ internal fun CameraOverlay(
             CaptureControlsLayer(
                 uiState = uiState,
                 insets = insets,
-                sheetFraction = sheetState::visibleFraction,
+                sheetState = sheetState,
+                onSheetOpenChange = onSheetOpenChange,
                 onCaptureButtonClick = onCaptureButtonClick,
                 onShutterDrag = onShutterDrag,
                 onAction = viewfinder::onAction,

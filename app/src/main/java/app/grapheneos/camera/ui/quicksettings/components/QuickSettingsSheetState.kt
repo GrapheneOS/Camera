@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.quicksettings.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -32,6 +33,8 @@ internal class QuickSettingsSheetState(
     var isShown by mutableStateOf(isShown)
         private set
 
+    val dragState = DraggableState { delta -> drag(delta) }
+
     private var height = 0f
     private var releaseVelocity = 0f
     private var dragStartPosition = HIDDEN_POSITION
@@ -52,19 +55,12 @@ internal class QuickSettingsSheetState(
         this.isShown = isShown
     }
 
-    fun canDrag(delta: Float): Boolean {
-        return delta < 0f || !isHidden
-    }
-
-    fun startDrag() {
-        dragStartPosition = position.value
-        dragPosition = position.value
-        releaseVelocity = 0f
-        isDragging = true
-    }
-
     fun drag(delta: Float): Float {
-        if (height == 0f) return 0f
+        if (!isDragging && canDrag(delta)) {
+            startDrag()
+        }
+
+        if (!isDragging || height == 0f) return 0f
 
         val previousPosition = dragPosition
         dragPosition = (dragPosition - delta / height).coerceIn(
@@ -73,6 +69,18 @@ internal class QuickSettingsSheetState(
         )
 
         return (previousPosition - dragPosition) * height
+    }
+
+    // A hidden sheet only opens: a swipe down over the preview switches the camera instead.
+    private fun canDrag(delta: Float): Boolean {
+        return delta < 0f || !isHidden
+    }
+
+    private fun startDrag() {
+        dragStartPosition = position.value
+        dragPosition = position.value
+        releaseVelocity = 0f
+        isDragging = true
     }
 
     fun release(velocity: Float): Boolean {

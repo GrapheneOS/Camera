@@ -22,15 +22,18 @@ class QuickSettingsSheetStateTest {
 
     @Test
     fun aHiddenSheet_isOnlyDraggedOpen() {
-        assertTrue(closedSheet.canDrag(delta = -1f))
-        assertFalse(closedSheet.canDrag(delta = 1f))
-        assertTrue(openSheet.canDrag(delta = 1f))
+        assertEquals(0f, closedSheet.drag(10f))
+        assertFalse(closedSheet.isDragging)
+
+        closedSheet.drag(-10f)
+        openSheet.drag(10f)
+
+        assertTrue(closedSheet.isDragging)
+        assertTrue(openSheet.isDragging)
     }
 
     @Test
     fun drag_movesTheSheetWithTheFingerWithinItsHeight() {
-        closedSheet.startDrag()
-
         assertEquals(-100f, closedSheet.drag(-100f))
         assertEquals(0.25f, closedSheet.targetPosition())
         assertEquals(-300f, closedSheet.drag(-500f))
@@ -45,21 +48,17 @@ class QuickSettingsSheetStateTest {
             minFlingDistance = MIN_FLING_DISTANCE,
         )
 
-        unlaid.startDrag()
-
         assertEquals(0f, unlaid.drag(-100f))
         assertEquals(0f, unlaid.targetPosition())
     }
 
     @Test
     fun slowRelease_settlesOnTheNearerSide() {
-        closedSheet.startDrag()
         closedSheet.drag(-200f)
 
         assertTrue(closedSheet.release(velocity = 0f))
         assertFalse(closedSheet.isDragging)
 
-        openSheet.startDrag()
         openSheet.drag(201f)
 
         assertFalse(openSheet.release(velocity = 0f))
@@ -67,12 +66,10 @@ class QuickSettingsSheetStateTest {
 
     @Test
     fun fling_settlesInItsDirectionPastTheMinimumFlingDistance() {
-        closedSheet.startDrag()
         closedSheet.drag(-MIN_FLING_DISTANCE)
 
         assertTrue(closedSheet.release(velocity = -SETTLE_VELOCITY))
 
-        openSheet.startDrag()
         openSheet.drag(MIN_FLING_DISTANCE)
 
         assertFalse(openSheet.release(velocity = SETTLE_VELOCITY))
@@ -80,12 +77,10 @@ class QuickSettingsSheetStateTest {
 
     @Test
     fun fling_shorterThanTheMinimumFlingDistance_settlesOnTheNearerSide() {
-        closedSheet.startDrag()
         closedSheet.drag(-10f)
 
         assertFalse(closedSheet.release(velocity = -SETTLE_VELOCITY))
 
-        openSheet.startDrag()
         openSheet.drag(10f)
 
         assertTrue(openSheet.release(velocity = SETTLE_VELOCITY))
@@ -93,7 +88,7 @@ class QuickSettingsSheetStateTest {
 
     @Test
     fun show_duringADrag_leavesItToTheRelease() {
-        closedSheet.startDrag()
+        closedSheet.drag(-10f)
         closedSheet.show(true)
 
         assertFalse(closedSheet.isShown)
