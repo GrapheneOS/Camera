@@ -45,14 +45,6 @@
                     app:layout_constraintEnd_toEndOf="@id/preview"
                     app:layout_constraintBottom_toBottomOf="@id/preview" />
 
-                <View
-                    android:id="@+id/bottom_overlay"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:background="@android:color/black"
-                    app:layout_constraintTop_toBottomOf="@id/preview"
-                    app:layout_constraintBottom_toBottomOf="parent"/>
-
                 <ImageView
                     android:id="@+id/main_overlay"
                     android:scaleType="fitStart"

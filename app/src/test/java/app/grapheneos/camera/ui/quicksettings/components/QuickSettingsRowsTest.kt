@@ -127,7 +127,6 @@ class QuickSettingsRowsTest {
                         sheetState = state,
                         rowHighlight = remember { RowHighlightState() },
                         insets = QuickSettingsInsets(),
-                        selfIlluminating = false,
                         recordingMuted = null,
                         onSettle = {},
                         onAction = {},

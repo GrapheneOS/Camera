@@ -13,18 +13,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.grapheneos.camera.ui.camerascreen.gesture.rememberShutterDragZoom
 import app.grapheneos.camera.ui.components.motion.SETTLE_COLOR_SPEC
 import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
-import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.core.theme.cameraColors
+import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenModel
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeStrip
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderRecordingTimer
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderShutterRow
-import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
@@ -36,44 +36,46 @@ internal val CANCEL_BUTTON_SPACE = CANCEL_BUTTON_PADDING + OVERLAY_ICON_BUTTON_S
 @Composable
 internal fun BoxScope.CaptureControlsLayer(
     uiState: ViewfinderUiState,
+    previewOverlays: PreviewOverlaysScreenModel,
     insets: CameraOverlayInsets,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onCaptureButtonClick: () -> Unit,
-    onShutterDrag: (ShutterDrag) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
 ) {
-    SelfIlluminationTheme(selfIlluminating = uiState.isSelfIlluminating) {
-        val buttonColors = animatePanelButtonColors(
-            onPanel = insets.previewBottom >= insets.shutterRowTop,
-        )
+    val onShutterDrag = rememberShutterDragZoom(
+        previewOverlays = previewOverlays,
+        insets = insets,
+    )
+    val buttonColors = animatePanelButtonColors(
+        onPanel = insets.previewBottom >= insets.shutterRowTop,
+    )
 
-        ViewfinderShutterRow(
-            shutterRow = uiState.shutterRow,
-            lensFacing = uiState.lensFacing,
-            onCaptureButtonClick = onCaptureButtonClick,
-            onAction = onAction,
-            onShutterDrag = onShutterDrag,
+    ViewfinderShutterRow(
+        shutterRow = uiState.shutterRow,
+        lensFacing = uiState.lensFacing,
+        onCaptureButtonClick = onCaptureButtonClick,
+        onAction = onAction,
+        onShutterDrag = onShutterDrag,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = insets.shutterRowBottom),
+        buttonColors = buttonColors,
+    )
+    ModeStripSlot(
+        uiState = uiState,
+        insets = insets,
+        sheetState = sheetState,
+        onSheetOpenChange = onSheetOpenChange,
+        onAction = onAction,
+    )
+    if (uiState.cancelButtonVisible) {
+        ViewfinderCancelButton(
+            onClick = { onAction(CaptureAction.CancelClicked) },
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = insets.shutterRowBottom),
-            buttonColors = buttonColors,
+                .align(Alignment.TopStart)
+                .padding(all = CANCEL_BUTTON_PADDING),
         )
-        ModeStripSlot(
-            uiState = uiState,
-            insets = insets,
-            sheetState = sheetState,
-            onSheetOpenChange = onSheetOpenChange,
-            onAction = onAction,
-        )
-        if (uiState.cancelButtonVisible) {
-            ViewfinderCancelButton(
-                onClick = { onAction(CaptureAction.CancelClicked) },
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(all = CANCEL_BUTTON_PADDING),
-            )
-        }
     }
 }
 
@@ -109,6 +111,14 @@ private fun BoxScope.ModeStripSlot(
     onSheetOpenChange: (open: Boolean) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
 ) {
+    val labelColor by animateColorAsState(
+        targetValue = when {
+            insets.previewBottom >= insets.modeStripTop -> MaterialTheme.cameraColors.onBackground
+            else -> MaterialTheme.cameraColors.overlay
+        },
+        animationSpec = SETTLE_COLOR_SPEC,
+    )
+
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -123,6 +133,7 @@ private fun BoxScope.ModeStripSlot(
 
             uiState.modeTabs.visible -> ViewfinderModeStrip(
                 modeTabs = uiState.modeTabs,
+                contentColor = labelColor,
                 sheetFraction = sheetState::visibleFraction,
                 onAction = onAction,
                 modifier = Modifier

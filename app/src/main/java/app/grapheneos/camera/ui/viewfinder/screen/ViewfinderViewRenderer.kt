@@ -148,8 +148,6 @@ internal class ViewfinderViewRenderer(
                 val background = ColorUtils.blendARGB(Color.BLACK, light, fraction)
 
                 activity.previewView.setBackgroundColor(background)
-                activity.rootView.setBackgroundColor(background)
-                activity.bottomOverlay.setBackgroundColor(background)
             }
             start()
         }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.drop
 @Composable
 internal fun ViewfinderModeStrip(
     modeTabs: ModeTabsUiModel,
+    contentColor: Color,
     sheetFraction: () -> Float,
     onAction: (ViewfinderAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -66,16 +68,22 @@ internal fun ViewfinderModeStrip(
         modifier = modifier,
         onSettleStarted = { index -> onAction(CameraAction.ModeStrip.Released(modes[index])) },
         state = state,
-        colors = modeStripColors(sheetFraction = sheetFraction()),
+        colors = modeStripColors(
+            contentColor = contentColor,
+            sheetFraction = sheetFraction(),
+        ),
     )
 }
 
-// The labels sit on the screen's background, and on the settings sheet as it slides up over them.
+// The settings sheet slides up over the labels.
 @Composable
-private fun modeStripColors(sheetFraction: Float): ModeSelectorColors {
+private fun modeStripColors(
+    contentColor: Color,
+    sheetFraction: Float,
+): ModeSelectorColors {
     return ModeSelectorColors.fromTheme().copy(
         contentColor = lerp(
-            start = MaterialTheme.cameraColors.onBackground,
+            start = contentColor,
             stop = MaterialTheme.colorScheme.onSurface,
             fraction = sheetFraction,
         ),
@@ -96,6 +104,7 @@ private fun ViewfinderModeStripPreview() {
                     CameraMode.VIDEO,
                 ),
             ),
+            contentColor = MaterialTheme.cameraColors.onBackground,
             sheetFraction = { 0f },
             onAction = {},
         )

@@ -11,24 +11,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.motion.FADE_IN
 import app.grapheneos.camera.ui.components.motion.FADE_OUT
-import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreen
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreenModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 
 @Composable
 internal fun StatusBarLayer(
-    uiState: ViewfinderUiState,
     statusBar: StatusBarScreenModel,
     visible: Boolean,
     enabled: Boolean,
     height: Dp,
+    reserveCancelButtonSpace: Boolean,
     sheetState: QuickSettingsSheetState,
-    onItemClick: (QuickSetting) -> Unit,
+    onAction: (ViewfinderAction) -> Unit,
 ) {
     val startPadding = when {
-        uiState.cancelButtonVisible -> CANCEL_BUTTON_SPACE
+        reserveCancelButtonSpace -> CANCEL_BUTTON_SPACE
         else -> 0.dp
     }
 
@@ -40,8 +40,7 @@ internal fun StatusBarLayer(
         StatusBarScreen(
             screenModel = statusBar,
             enabled = enabled && visible,
-            selfIlluminating = uiState.isSelfIlluminating,
-            onItemClick = onItemClick,
+            onItemClick = { setting -> onAction(SettingsAction.StatusBarClicked(setting)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)

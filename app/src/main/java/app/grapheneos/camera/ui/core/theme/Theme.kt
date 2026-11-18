@@ -23,8 +23,12 @@ internal fun CameraTheme(
         context = LocalContext.current,
         darkTheme = darkTheme,
     )
+    val cameraColors = CameraColors.fromScheme(
+        colorScheme = colorScheme,
+        darkTheme = darkTheme,
+    )
 
-    CompositionLocalProvider(LocalCameraColors provides CameraColors.fromScheme(colorScheme)) {
+    CompositionLocalProvider(LocalCameraColors provides cameraColors) {
         MaterialTheme(
             colorScheme = colorScheme,
             content = content,

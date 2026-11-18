@@ -46,4 +46,28 @@ class SelfIlluminationThemeTest {
             )
         }
     }
+
+    @Test
+    fun aLightTheme_paintsTheBackgroundWithTheSurface_untilSelfIlluminationLightsIt() {
+        var surface = Color.Unspecified
+        var unlit = Color.Unspecified
+        var lit = Color.Unspecified
+
+        composeRule.setContent {
+            CameraTheme(darkTheme = false) {
+                surface = MaterialTheme.colorScheme.surface
+                SelfIlluminationTheme(selfIlluminating = false) {
+                    unlit = MaterialTheme.cameraColors.background
+                }
+                SelfIlluminationTheme(selfIlluminating = true) {
+                    lit = MaterialTheme.cameraColors.background
+                }
+            }
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(surface, unlit)
+            assertEquals(Color(color = 0xFFFFE8CF), lit)
+        }
+    }
 }
