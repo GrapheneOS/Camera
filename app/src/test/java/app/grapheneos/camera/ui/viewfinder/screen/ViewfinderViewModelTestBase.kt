@@ -19,6 +19,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderRecordingDe
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderScreenWakeDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderSettingsDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
@@ -101,6 +102,7 @@ open class ViewfinderViewModelTestBase {
             modeSwitchDelegate = modeSwitchDelegate,
             uiStateMapper = uiStateMapper,
             cameraBindSettingsMapper = cameraBindSettingsMapper,
+            swipeOutcomeMapper = SwipeOutcomeMapperImpl(),
             interactionsMapper = ViewfinderInteractionsMapperImpl(),
         )
 

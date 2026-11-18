@@ -2,11 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
-import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.viewfinderStateHolder
-import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderPreviewState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
@@ -32,9 +28,7 @@ class ViewfinderModeSwitchDelegateTest {
         }
     }
 
-    private val delegate = ViewfinderModeSwitchDelegateImpl(
-        swipeOutcomeMapper = SwipeOutcomeMapperImpl(),
-    ).also { it.bind(stateHolder) }
+    private val delegate = ViewfinderModeSwitchDelegateImpl().also { it.bind(stateHolder) }
 
     @Test
     fun stripReleased_onAnotherMode_headsThereBehindTheLastFrame() {
@@ -95,31 +89,18 @@ class ViewfinderModeSwitchDelegateTest {
     }
 
     @Test
-    fun adjacentModeSwipes_moveAcrossTheModes() {
-        delegate.onPreviewSwiped(SwipeDirection.LEFT)
+    fun adjacentModes_areSelectedAcrossTheModes() {
+        delegate.selectAdjacentMode(offset = 1)
         assertEquals(CameraMode.VIDEO, state().modeStripTarget())
 
-        delegate.onPreviewSwiped(SwipeDirection.RIGHT)
+        delegate.selectAdjacentMode(offset = -1)
         assertEquals(CameraMode.CAMERA, state().modeStripTarget())
     }
 
     @Test
-    fun swipeUp_inQrMode_offersTheBarcodeFormats() {
-        runTest {
-            stateHolder.update { it.copy(mode = CameraMode.QR_SCAN) }
-            val effects = collectEffects(stateHolder)
-
-            delegate.onPreviewSwiped(SwipeDirection.UP)
-
-            assertEquals(listOf(ViewfinderScreenEffect.ShowQrFormats), effects)
-            assertEquals(ViewfinderModeStripState(), state().modeStrip)
-        }
-    }
-
-    @Test
     fun aSecondFling_movesOnFromWhereTheFirstWasHeaded() {
-        delegate.onPreviewSwiped(SwipeDirection.RIGHT)
-        delegate.onPreviewSwiped(SwipeDirection.RIGHT)
+        delegate.selectAdjacentMode(offset = -1)
+        delegate.selectAdjacentMode(offset = -1)
 
         assertEquals(CameraMode.QR_SCAN, state().modeStripTarget())
         assertEquals(CameraMode.CAMERA, state().mode)
@@ -129,7 +110,7 @@ class ViewfinderModeSwitchDelegateTest {
     fun aSwipePastTheLastMode_movesNothing() {
         stateHolder.update { it.copy(mode = CameraMode.VIDEO) }
 
-        delegate.onPreviewSwiped(SwipeDirection.LEFT)
+        delegate.selectAdjacentMode(offset = 1)
 
         assertEquals(ViewfinderModeStripState(), state().modeStrip)
     }

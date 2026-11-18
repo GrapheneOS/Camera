@@ -7,6 +7,7 @@ import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import kotlin.time.Duration.Companion.seconds
@@ -41,9 +42,28 @@ class SwipeOutcomeMapperTest {
     }
 
     @Test
-    fun verticalSwipes_outsideQrMode_doNothing() {
+    fun swipeUp_outsideQrMode_doesNothing() {
         assertNull(outcome(direction = SwipeDirection.UP, state = photoState))
-        assertNull(outcome(direction = SwipeDirection.DOWN, state = photoState))
+    }
+
+    @Test
+    fun swipeDown_switchesTheLens() {
+        assertEquals(
+            SwipeOutcome.SwitchLens,
+            outcome(direction = SwipeDirection.DOWN, state = photoState),
+        )
+    }
+
+    @Test
+    fun swipeDown_duringAModeSwitchOrInQrMode_doesNothing() {
+        val states = listOf(
+            photoState.copy(modeStrip = ViewfinderModeStripState(isSwitchPending = true)),
+            photoState.copy(mode = CameraMode.QR_SCAN),
+        )
+
+        states.forEach { state ->
+            assertNull(outcome(direction = SwipeDirection.DOWN, state = state))
+        }
     }
 
     @Test

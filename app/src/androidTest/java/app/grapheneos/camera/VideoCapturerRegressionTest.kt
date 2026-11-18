@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.media.model.CapturedItemType
 import app.grapheneos.camera.data.media.repository.CaptureOutputRepositoryImpl
 import app.grapheneos.camera.data.media.store.videoCollectionUri
@@ -300,8 +301,12 @@ class VideoCapturerRegressionTest {
                 waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
 
                 var mode: CameraMode? = null
+                var lensFacingBefore: LensFacing? = null
+                var lensFacing: LensFacing? = null
                 var stillRecording = false
                 scenario.onActivity { activity ->
+                    lensFacingBefore = activity.viewfinder.uiState.value.lensFacing
+
                     // Prove the fling reaches a mode it could switch to, so the assertions below
                     // cannot pass merely because there was nowhere to go.
                     val tabs = activity.tabLayout
@@ -311,11 +316,14 @@ class VideoCapturerRegressionTest {
                     )
 
                     flingRight(activity)
+                    flingDown(activity)
                     mode = activity.viewfinder.uiState.value.mode
+                    lensFacing = activity.viewfinder.uiState.value.lensFacing
                     stillRecording = isRecording(activity)
                 }
 
                 assertEquals(CameraMode.VIDEO, mode)
+                assertEquals("the fling switched the camera", lensFacingBefore, lensFacing)
                 assertTrue("the recording was cut short", stillRecording)
             } finally {
                 stopAndDeleteRecording(scenario, capturedBefore)

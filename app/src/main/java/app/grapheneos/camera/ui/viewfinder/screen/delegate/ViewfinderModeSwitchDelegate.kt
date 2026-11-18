@@ -2,10 +2,6 @@ package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
-import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapper
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
@@ -14,7 +10,7 @@ interface ViewfinderModeSwitchDelegate {
 
     fun bind(stateHolder: ViewfinderStateHolder)
 
-    fun onPreviewSwiped(direction: SwipeDirection)
+    fun selectAdjacentMode(offset: Int)
     fun onStripDragged()
     fun onStripTouchCancelled()
     fun onStripReleased(mode: CameraMode)
@@ -25,9 +21,8 @@ interface ViewfinderModeSwitchDelegate {
     fun onPreviewStreaming(streaming: Boolean)
 }
 
-internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
-    private val swipeOutcomeMapper: SwipeOutcomeMapper,
-) : ViewfinderModeSwitchDelegate {
+internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
+    ViewfinderModeSwitchDelegate {
 
     private lateinit var stateHolder: ViewfinderStateHolder
 
@@ -41,25 +36,12 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
         this.stateHolder = stateHolder
     }
 
-    override fun onPreviewSwiped(direction: SwipeDirection) {
-        val outcome = swipeOutcomeMapper.map(
-            direction = direction,
-            state = state,
-            interactions = interactions,
-        )
+    override fun selectAdjacentMode(offset: Int) {
+        val modes = state.session.availableModes.toList()
+        val index = modes.indexOf(state.modeStripTarget()).takeIf { it >= 0 } ?: return
+        val mode = modes.getOrNull(index + offset) ?: return
 
-        when (outcome) {
-            null -> Unit
-
-            is SwipeOutcome.ShowQrFormats -> {
-                stateHolder.postEffect(Effect.ShowQrFormats)
-            }
-
-            is SwipeOutcome.SelectAdjacentMode -> {
-                val cameraMode = adjacentMode(outcome.offset) ?: return
-                onStripReleased(cameraMode)
-            }
-        }
+        onStripReleased(mode)
     }
 
     override fun onStripDragged() {
@@ -79,7 +61,7 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
         // and rebinding the camera there starts the queued recording on a dead recorder. The touch
         // may already have dragged the strip, so put it back on the mode the camera is really in.
         if (!interactions.canSwitchMode) {
-            moveStrip(pendingMode = null)
+            followCamera()
             return
         }
 
@@ -102,7 +84,9 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
     }
 
     override fun followCamera() {
-        moveStrip(pendingMode = null)
+        stateHolder.update { state ->
+            state.copy(modeStrip = state.modeStrip.movedTo(pendingMode = null))
+        }
     }
 
     override fun cancelSwitch() {
@@ -132,19 +116,6 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
                     isLastFrameShown = !streaming,
                 ),
             )
-        }
-    }
-
-    private fun adjacentMode(offset: Int): CameraMode? {
-        val modes = state.session.availableModes.toList()
-        val index = modes.indexOf(state.modeStripTarget()).takeIf { it >= 0 } ?: return null
-
-        return modes.getOrNull(index + offset)
-    }
-
-    private fun moveStrip(pendingMode: CameraMode?) {
-        stateHolder.update { state ->
-            state.copy(modeStrip = state.modeStrip.movedTo(pendingMode))
         }
     }
 }

@@ -52,6 +52,10 @@ internal class QuickSettingsSheetState(
         this.isShown = isShown
     }
 
+    fun canDrag(delta: Float): Boolean {
+        return delta < 0f || !isHidden
+    }
+
     fun startDrag() {
         dragStartPosition = position.value
         dragPosition = position.value

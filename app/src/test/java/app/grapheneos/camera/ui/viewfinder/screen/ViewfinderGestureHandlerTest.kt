@@ -39,6 +39,10 @@ class ViewfinderGestureHandlerTest {
     private val isSettingsPanelShown = mockk<() -> Boolean>().also { isShown ->
         every { isShown() } returns false
     }
+    private val canDragSettingsPanel = mockk<(Float) -> Boolean>().also { canDrag ->
+        every { canDrag(any()) } returns true
+    }
+    private val onSettingsPanelDragStarted = mockk<() -> Unit>(relaxed = true)
     private val handler = ViewfinderGestureHandler(
         context = context,
         onAction = onAction,
@@ -55,7 +59,8 @@ class ViewfinderGestureHandlerTest {
         ),
         settingsPanelDrag = SettingsPanelDragCallbacks(
             isShown = isSettingsPanelShown,
-            onDragStarted = {},
+            canDrag = canDragSettingsPanel,
+            onDragStarted = onSettingsPanelDragStarted,
             onDragged = {},
             onDragStopped = {},
         ),
@@ -151,6 +156,17 @@ class ViewfinderGestureHandlerTest {
     }
 
     @Test
+    fun aDragTheSettingsPanelRefuses_doesNotMoveIt() {
+        handler.isSettingsPanelAvailable = true
+        every { canDragSettingsPanel(any()) } returns false
+
+        touch(MotionEvent.ACTION_DOWN)
+        touch(action = MotionEvent.ACTION_MOVE, y = 150f)
+
+        verify(exactly = 0) { onSettingsPanelDragStarted() }
+    }
+
+    @Test
     fun anOpenSettingsPanel_preventsStartingAPinch() {
         every { isSettingsPanelShown() } returns true
         touch(MotionEvent.ACTION_DOWN)
@@ -170,13 +186,14 @@ class ViewfinderGestureHandlerTest {
     private fun touch(
         action: Int,
         x: Float = 50f,
+        y: Float = 50f,
     ) {
         val event = MotionEvent.obtain(
             downTime,
             SystemClock.uptimeMillis(),
             action,
             x,
-            50f,
+            y,
             0,
         )
         handler.onTouch(v = view, event = event)

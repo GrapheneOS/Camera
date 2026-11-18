@@ -4,6 +4,8 @@ sealed interface SwipeOutcome {
 
     data object ShowQrFormats : SwipeOutcome
 
+    data object SwitchLens : SwipeOutcome
+
     data class SelectAdjacentMode(
         val offset: Int,
     ) : SwipeOutcome

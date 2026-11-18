@@ -24,7 +24,12 @@ internal class SwipeOutcomeMapperImpl @Inject constructor() : SwipeOutcomeMapper
     ): SwipeOutcome? {
         return when (direction) {
             SwipeDirection.UP -> showQrFormats(state)
-            SwipeDirection.DOWN -> null
+
+            SwipeDirection.DOWN -> switchLens(
+                state = state,
+                interactions = interactions,
+            )
+
             SwipeDirection.LEFT -> selectAdjacentMode(
                 state = state,
                 interactions = interactions,
@@ -43,6 +48,16 @@ internal class SwipeOutcomeMapperImpl @Inject constructor() : SwipeOutcomeMapper
         return when {
             state.isQrMode() && !state.settings.scanAllCodes -> SwipeOutcome.ShowQrFormats
             else -> null
+        }
+    }
+
+    private fun switchLens(
+        state: ViewfinderState,
+        interactions: ViewfinderInteractions,
+    ): SwipeOutcome? {
+        return when {
+            !interactions.canSwitchLens || state.modeStrip.isSwitchPending -> null
+            else -> SwipeOutcome.SwitchLens
         }
     }
 
