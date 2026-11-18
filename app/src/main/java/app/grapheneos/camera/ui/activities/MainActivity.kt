@@ -1,6 +1,5 @@
 package app.grapheneos.camera.ui.activities
 
-import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
@@ -75,7 +74,6 @@ import app.grapheneos.camera.ui.quicksettings.navigation.QuickSettingsNavigatorI
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsViewModel
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarViewModel
 import app.grapheneos.camera.ui.videoplayer.navigation.VideoPlayerLauncher
-import app.grapheneos.camera.ui.viewfinder.components.BottomTabLayout
 import app.grapheneos.camera.ui.viewfinder.components.qr.QROverlay
 import app.grapheneos.camera.ui.viewfinder.components.qr.QRToggle
 import app.grapheneos.camera.ui.viewfinder.components.qr.showMoreQrFormatOptions
@@ -220,9 +218,6 @@ open class MainActivity : AppCompatActivity() {
     val azToggle: QRToggle
         get() = binding.aztecToggle
 
-    val tabLayout: BottomTabLayout
-        get() = binding.cameraModeTabs
-
     val qrOverlay: QROverlay
         get() = binding.qrOverlay
 
@@ -295,7 +290,6 @@ open class MainActivity : AppCompatActivity() {
                 onVolumeKeyReleased(VolumeKey.DOWN)
             }
             KeyEvent.KEYCODE_CAMERA -> {
-                tabLayout.settleNow()
                 viewfinder.onAction(CaptureAction.CaptureKeyPressed)
             }
             KeyEvent.KEYCODE_FOCUS -> {
@@ -341,7 +335,6 @@ open class MainActivity : AppCompatActivity() {
     private fun onVolumeKeyReleased(key: VolumeKey) {
         if (!viewfinder.uiState.value.handlesVolumeKeys) return
 
-        tabLayout.settleNow()
         viewfinder.onAction(CaptureAction.VolumeKeyEvent.Released(key))
         previewOverlays.onAction(ZoomAction.VolumeKeyReleased)
     }
@@ -387,24 +380,16 @@ open class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
 
-        // Leaving a mode switch waiting on an animation that will never finish would strand the
-        // strip on a mode the camera never entered.
-        tabLayout.settleNow()
-
         viewfinder.onAction(LifecycleAction.ScreenPaused)
         previewFrames.clear()
     }
 
-    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         snackBar = Snackbar.make(binding.root, "", Snackbar.LENGTH_LONG)
 
-        renderer = ViewfinderViewRenderer(
-            activity = this,
-            onAction = viewfinder::onAction,
-        )
+        renderer = ViewfinderViewRenderer(activity = this)
         val effectHandler: ViewfinderEffectHandler = ViewfinderEffectHandlerImpl(
             activity = this,
             capturedItemIntents = capturedItemIntents,
@@ -445,11 +430,6 @@ open class MainActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            snapshotFlow { quickSettingsSheet.visibleFraction() }
-                .collect(renderer::renderSettingsPanelFraction)
-        }
-
-        lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 zoomControl.events.collect {
                     previewFrames.discardPrefetch()
@@ -478,9 +458,6 @@ open class MainActivity : AppCompatActivity() {
                     onSheetOpenChange = ::showSettingsPanel,
                     onQuickSettingsNavigate = navigationHandler::handle,
                     onCaptureButtonClick = {
-                        // A mode the strip is still settling into has not reached the camera yet,
-                        // and this would otherwise capture in the mode being left behind.
-                        tabLayout.settleNow()
                         viewfinder.onAction(CaptureAction.CaptureButtonClicked)
                     },
                 )
@@ -488,31 +465,6 @@ open class MainActivity : AppCompatActivity() {
         }
 
         previewView.scaleType = PreviewView.ScaleType.FIT_START
-
-        tabLayout.setOnTouchListener { _, motionEvent ->
-            when (motionEvent.action) {
-                MotionEvent.ACTION_MOVE -> {
-                    if (isModeStripMoved()) {
-                        viewfinder.onAction(CameraAction.ModeStrip.Dragged)
-                    }
-                    false
-                }
-
-                MotionEvent.ACTION_UP -> {
-                    tabLayout.centredMode()?.let { mode ->
-                        viewfinder.onAction(CameraAction.ModeStrip.Released(mode))
-                    }
-                    true
-                }
-
-                MotionEvent.ACTION_CANCEL -> {
-                    viewfinder.onAction(CameraAction.ModeStrip.TouchCancelled)
-                    false
-                }
-
-                else -> false
-            }
-        }
 
         previewView.previewStreamState.observe(this) { state: StreamState ->
             val action = when (state) {
@@ -657,9 +609,8 @@ open class MainActivity : AppCompatActivity() {
                         bottom = previewBounds.bottom.toDp(),
                     ),
                     previewBottom = (overlay.height - previewBounds.bottom).toDp(),
-                    modeStripTop = (overlay.bottom - tabLayout.top).toDp(),
-                    modeStripBottom = (overlay.bottom - tabLayout.bottom).toDp(),
                     bottomRow = (overlay.bottom - binding.bottomRow.bottom).toDp(),
+                    bottomRowTop = (overlay.bottom - binding.bottomRow.top).toDp(),
                 )
             }
         }
@@ -683,10 +634,6 @@ open class MainActivity : AppCompatActivity() {
 
     private fun renderSettingsPanel(open: Boolean) {
         viewfinder.onAction(SettingsAction.SettingsPanelVisibilityChanged(visible = open))
-    }
-
-    private fun isModeStripMoved(): Boolean {
-        return !tabLayout.isSettledOn(viewfinder.uiState.value.mode)
     }
 
     private fun viewfinderCreationExtras(): CreationExtras {

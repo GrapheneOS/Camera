@@ -35,6 +35,8 @@ import app.grapheneos.camera.ui.components.modeselector.gesture.rememberModeSele
 import app.grapheneos.camera.ui.core.theme.CameraTheme
 import kotlin.math.sign
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,6 +122,7 @@ class ModeSelectorTest {
         composeRule.runOnIdle {
             assertEquals(listOf(2), selections)
             assertEquals(2f, state.position)
+            assertNull(state.targetIndex)
         }
     }
 
@@ -132,6 +135,7 @@ class ModeSelectorTest {
 
             composeRule.runOnIdle {
                 assertEquals(listOf(2), settleStarts)
+                assertEquals(2, state.targetIndex)
                 assertEquals(emptyList<Int>(), selections)
             }
         }
@@ -251,6 +255,30 @@ class ModeSelectorTest {
         selectedIndex = 0
 
         composeRule.runOnIdle { assertEquals(0f, state.position) }
+    }
+
+    @Test
+    fun modeSelector_dragged_followsTheFingerWithoutGoingBackOrReporting() {
+        setContent()
+        val positions = mutableListOf<Float>()
+
+        composeRule.onNodeWithTag(TAG).performTouchInput {
+            down(center)
+            moveBy(Offset(x = -touchSlop, y = 0f))
+        }
+        repeat(DRAG_MOVES) {
+            composeRule.onNodeWithTag(TAG).performTouchInput {
+                moveBy(Offset(x = -ACROSS / DRAG_MOVES, y = 0f))
+            }
+            composeRule.runOnIdle { positions += state.position }
+        }
+
+        positions.zipWithNext { before, after ->
+            assertTrue("the strip went back, $before -> $after, in $positions", after >= before)
+        }
+        assertTrue("the strip did not follow the finger", positions.last() > positions.first())
+        assertEquals(emptyList<Int>(), settleStarts)
+        assertEquals(emptyList<Int>(), selections)
     }
 
     @Test

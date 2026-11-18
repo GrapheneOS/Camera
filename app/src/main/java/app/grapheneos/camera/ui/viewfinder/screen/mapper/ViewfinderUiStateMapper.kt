@@ -76,7 +76,8 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         return ModeTabsUiModel(
             visible = modeTabsVisible(state),
             availableModes = state.session.availableModes.toImmutableSet(),
-            selectedMode = state.modeStripTarget(),
+            selectedMode = state.mode,
+            targetMode = state.modeStripTarget(),
             selectionId = state.modeStrip.selectionId,
             isSwitching = state.modeStrip.isDragged || state.modeStrip.isSwitchPending,
         )

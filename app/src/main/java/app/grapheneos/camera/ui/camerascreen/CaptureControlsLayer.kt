@@ -3,8 +3,10 @@ package app.grapheneos.camera.ui.camerascreen
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,6 +21,7 @@ import app.grapheneos.camera.ui.core.theme.LocalCameraColors
 import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
+import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeStrip
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderRecordingTimer
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderShutterRow
 import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
@@ -34,6 +37,7 @@ internal val CANCEL_BUTTON_SPACE = CANCEL_BUTTON_PADDING + OVERLAY_ICON_BUTTON_S
 internal fun BoxScope.CaptureControlsLayer(
     uiState: ViewfinderUiState,
     insets: CameraOverlayInsets,
+    sheetFraction: () -> Float,
     onCaptureButtonClick: () -> Unit,
     onShutterDrag: (ShutterDrag) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
@@ -62,15 +66,26 @@ internal fun BoxScope.CaptureControlsLayer(
                     .padding(bottom = insets.shutterRowBottom),
             )
         }
-        if (uiState.recording.timerVisible) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = insets.modeStripBottom)
-                    .height(insets.modeStripTop - insets.modeStripBottom),
-                contentAlignment = Alignment.Center,
-            ) {
-                ViewfinderRecordingTimer(recording = uiState.recording)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = insets.modeStripBottom)
+                .height(insets.modeStripTop - insets.modeStripBottom),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                uiState.recording.timerVisible -> ViewfinderRecordingTimer(
+                    recording = uiState.recording,
+                )
+
+                uiState.modeTabs.visible -> ViewfinderModeStrip(
+                    modeTabs = uiState.modeTabs,
+                    sheetFraction = sheetFraction,
+                    onAction = onAction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(unbounded = true),
+                )
             }
         }
         if (uiState.cancelButtonVisible) {

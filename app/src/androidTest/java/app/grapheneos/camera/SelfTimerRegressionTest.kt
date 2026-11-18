@@ -1,7 +1,6 @@
 package app.grapheneos.camera
 
 import android.Manifest
-import android.view.View
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -134,9 +133,9 @@ class SelfTimerRegressionTest {
                 assertEquals(10.seconds, activity.previewOverlays.uiState.value.selfTimerRemaining)
                 assertTrue(captureButtonKind(activity) is CaptureButtonKind.SelfTimer)
                 assertFalse(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
-                assertEquals(View.INVISIBLE, activity.tabLayout.visibility)
             }
             composeRule.onNodeWithContentDescription(R.string.cancel_timer).assertExists()
+            composeRule.onModeTab(CameraMode.CAMERA).assertDoesNotExist()
 
             scenario.onActivity { activity ->
                 activity.viewfinder.onAction(CaptureAction.SelfTimerCancelClicked)
@@ -168,9 +167,9 @@ class SelfTimerRegressionTest {
                     captureButtonKind(activity),
                 )
                 assertTrue(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
-                assertEquals(View.VISIBLE, activity.tabLayout.visibility)
             }
             composeRule.onNodeWithContentDescription(R.string.capture).assertExists()
+            composeRule.onModeTab(CameraMode.CAMERA).assertExists()
         }
     }
 

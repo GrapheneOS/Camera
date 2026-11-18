@@ -309,10 +309,11 @@ class VideoCapturerRegressionTest {
 
                     // Prove the fling reaches a mode it could switch to, so the assertions below
                     // cannot pass merely because there was nowhere to go.
-                    val tabs = activity.tabLayout
+                    val uiState = activity.viewfinder.uiState.value
+                    val modes = uiState.modeTabs.availableModes.toList()
                     assertNotNull(
-                        "no mode to the right of ${activity.viewfinder.uiState.value.mode}",
-                        tabs.getTabAt(tabs.selectedTabPosition - 1)
+                        "no mode to the right of ${uiState.mode}",
+                        modes.getOrNull(modes.indexOf(uiState.mode) - 1),
                     )
 
                     flingRight(activity)
@@ -372,8 +373,7 @@ class VideoCapturerRegressionTest {
     @Test
     fun tappingAModeTabDuringTheDeferredStart_leavesTheModeAlone() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
-            waitUntil(scenario, "mode tabs are built") { it.tabLayout.tabCount > 0 }
+            awaitModeTabs(scenario)
 
             scenario.onActivity {
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
@@ -393,16 +393,14 @@ class VideoCapturerRegressionTest {
                     activity.viewfinder.onAction(RecordingAction.RecordingRequested)
                     assertTrue(isRecording(activity))
 
-                    assertTrue(
-                        "no CAMERA tab to tap",
-                        CameraMode.CAMERA in activity.tabLayout.getAllModes(),
-                    )
+                    val modeTabs = activity.viewfinder.uiState.value.modeTabs
+                    assertTrue("no CAMERA tab to tap", CameraMode.CAMERA in modeTabs.availableModes)
 
-                    // What both of the strip's touch listeners do with a tap
+                    // What the strip reports for a tap
                     activity.viewfinder.onAction(CameraAction.ModeStrip.Released(CameraMode.CAMERA))
 
                     mode = activity.viewfinder.uiState.value.mode
-                    highlighted = activity.tabLayout.selectedMode
+                    highlighted = activity.viewfinder.uiState.value.modeTabs.targetMode
                 }
 
                 waitForStartSound(scenario, startSound)

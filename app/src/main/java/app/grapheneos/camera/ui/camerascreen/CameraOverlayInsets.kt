@@ -17,14 +17,23 @@ internal data class CameraOverlayInsets(
         bottom = 0.dp,
     ),
     val previewBottom: Dp = 0.dp,
-    val modeStripTop: Dp = 0.dp,
-    val modeStripBottom: Dp = 0.dp,
     val bottomRow: Dp = 0.dp,
+    val bottomRowTop: Dp = 0.dp,
 ) {
 
     val previewCenterY: Dp
         get() {
             return (previewBounds.top + previewBounds.bottom) / 2
+        }
+
+    val modeStripBottom: Dp
+        get() {
+            return bottomRowTop + MODE_STRIP_BOTTOM_PADDING
+        }
+
+    val modeStripTop: Dp
+        get() {
+            return modeStripBottom + MODE_STRIP_HEIGHT
         }
 
     val shutterRowBottom: Dp
@@ -38,6 +47,8 @@ internal data class CameraOverlayInsets(
         }
 
     private companion object {
+        private val MODE_STRIP_BOTTOM_PADDING = 24.dp
+        private val MODE_STRIP_HEIGHT = 30.dp
         private val SHUTTER_ROW_BOTTOM_PADDING = 18.dp
     }
 }

@@ -46,6 +46,11 @@ internal class ModeSelectorState(
             return !isDragging && settleRequest == null
         }
 
+    val targetIndex: Int?
+        get() {
+            return settleRequest?.index
+        }
+
     internal var settleRequest by mutableStateOf<SettleRequest?>(null)
         private set
 

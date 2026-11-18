@@ -57,29 +57,14 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
     }
 
     override fun onStripReleased(mode: CameraMode) {
-        // The strip is untouchable during a recording but not while its start sound still plays,
-        // and rebinding the camera there starts the queued recording on a dead recorder. The touch
-        // may already have dragged the strip, so put it back on the mode the camera is really in.
-        if (!interactions.canSwitchMode) {
-            followCamera()
-            return
-        }
-
-        val isSwitchPending = mode != state.mode
-
-        // Blurred while the strip is still gliding, not once the camera has gone: the rebind holds
-        // the main thread for half a second, so a frame left to the stream state would only
-        // reach the screen after the wait it is there to explain. Guarded on the mode really
-        // changing, since nothing would rebind to take it back down again.
-        stateHolder.update {
-            it.copy(
-                modeStrip = it.modeStrip
-                    .movedTo(pendingMode = mode)
-                    .copy(isSwitchPending = isSwitchPending),
-                preview = it.preview.copy(
-                    isLastFrameShown = it.preview.isLastFrameShown || isSwitchPending,
-                ),
-            )
+        when {
+            // The strip is untouchable during a recording but not while its start sound still
+            // plays, and rebinding the camera there starts the queued recording on a dead recorder.
+            // The touch may already have dragged the strip, so put it back on the camera's mode.
+            !interactions.canSwitchMode -> followCamera()
+            // Nothing rebinds for the mode the camera is in, and the strip reports no settle on it.
+            mode == state.mode -> cancelSwitch()
+            else -> headTo(mode)
         }
     }
 
@@ -96,10 +81,9 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
             val isLastFrameShown = state.preview.isLastFrameShown && !state.preview.isStreaming
 
             state.copy(
-                modeStrip = state.modeStrip.copy(
-                    pendingMode = null,
-                    isSwitchPending = false,
-                ),
+                modeStrip = state.modeStrip
+                    .movedTo(pendingMode = null)
+                    .copy(isSwitchPending = false),
                 preview = state.preview.copy(isLastFrameShown = isLastFrameShown),
             )
         }
@@ -115,6 +99,20 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
                     isStreaming = streaming,
                     isLastFrameShown = !streaming,
                 ),
+            )
+        }
+    }
+
+    // Blurred while the strip is still gliding, not once the camera has gone: the rebind holds the
+    // main thread for half a second, so a frame left to the stream state would only reach the
+    // screen after the wait it is there to explain.
+    private fun headTo(mode: CameraMode) {
+        stateHolder.update { state ->
+            state.copy(
+                modeStrip = state.modeStrip
+                    .movedTo(pendingMode = mode)
+                    .copy(isSwitchPending = true),
+                preview = state.preview.copy(isLastFrameShown = true),
             )
         }
     }

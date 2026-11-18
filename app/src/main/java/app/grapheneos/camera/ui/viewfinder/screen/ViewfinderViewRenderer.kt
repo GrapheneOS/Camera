@@ -1,45 +1,29 @@
 package app.grapheneos.camera.ui.viewfinder.screen
 
 import android.animation.ValueAnimator
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.ui.activities.MainActivity
-import app.grapheneos.camera.ui.core.theme.cameraColorScheme
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.PreviewUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
 import app.grapheneos.camera.util.setBlurBitmapCompat
-import com.google.android.material.color.MaterialColors
 
 internal class ViewfinderViewRenderer(
     private val activity: MainActivity,
-    private val onAction: (ViewfinderAction) -> Unit,
 ) {
-
-    private val modeStripRenderer by lazy {
-        ViewfinderModeStripRenderer(
-            tabs = activity.tabLayout,
-            onAction = onAction,
-        )
-    }
 
     private var renderedAspectRatio: AspectRatio? = null
     private var renderedSensorOrientationDegrees: Int? = null
     private var renderedKeepScreenOn = false
     private var renderedSelfIlluminating = false
-    private var litFraction = 0f
-    private var settingsPanelFraction = 0f
-    private val panelTextColor by lazy { panelTextColor() }
     private var renderedLastFrameVisible: Boolean? = null
     private var renderedStreaming: Boolean? = null
     private var blursLastFrame = true
@@ -49,7 +33,6 @@ internal class ViewfinderViewRenderer(
     fun render(state: ViewfinderUiState) {
         renderPreview(state)
         renderQr(state.qr)
-        modeStripRenderer.render(state.modeTabs)
         renderKeepScreenOn(state.keepScreenOn)
         renderSelfIllumination(state.isSelfIlluminating)
         renderSettingsPanelAvailability(state.isSettingsPanelAvailable)
@@ -153,9 +136,7 @@ internal class ViewfinderViewRenderer(
     }
 
     private fun animateSelfIllumination(lit: Boolean) {
-        val tabLayout = activity.tabLayout
         val light = activity.getColor(R.color.self_illumination_light)
-        val indicator = MaterialColors.getColor(tabLayout, androidx.appcompat.R.attr.colorPrimary)
 
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SELF_ILLUMINATION_DURATION
@@ -165,15 +146,10 @@ internal class ViewfinderViewRenderer(
                     else -> 1f - animator.animatedFraction
                 }
                 val background = ColorUtils.blendARGB(Color.BLACK, light, fraction)
-                litFraction = fraction
 
                 activity.previewView.setBackgroundColor(background)
                 activity.rootView.setBackgroundColor(background)
                 activity.bottomOverlay.setBackgroundColor(background)
-                renderTabTextColors()
-                tabLayout.setSelectedTabIndicatorColor(
-                    ColorUtils.blendARGB(indicator, Color.BLACK, fraction),
-                )
             }
             start()
         }
@@ -181,35 +157,6 @@ internal class ViewfinderViewRenderer(
 
     private fun renderSettingsPanelAvailability(available: Boolean) {
         activity.gestureHandler.isSettingsPanelAvailable = available
-    }
-
-    fun renderSettingsPanelFraction(fraction: Float) {
-        settingsPanelFraction = fraction
-        renderTabTextColors()
-    }
-
-    private fun renderTabTextColors() {
-        val tabLayout = activity.tabLayout
-        val selectedText = MaterialColors.getColor(
-            tabLayout,
-            com.google.android.material.R.attr.colorOnPrimary,
-        )
-        val text = ColorUtils.blendARGB(Color.WHITE, panelTextColor, settingsPanelFraction)
-
-        tabLayout.setTabTextColors(
-            ColorUtils.blendARGB(text, Color.BLACK, litFraction),
-            ColorUtils.blendARGB(selectedText, Color.WHITE, litFraction),
-        )
-    }
-
-    private fun panelTextColor(): Int {
-        val nightMode = activity.resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK
-
-        return cameraColorScheme(
-            context = activity,
-            darkTheme = nightMode == Configuration.UI_MODE_NIGHT_YES,
-        ).onSurface.toArgb()
     }
 
     private fun renderScreenBrightness(lit: Boolean) {

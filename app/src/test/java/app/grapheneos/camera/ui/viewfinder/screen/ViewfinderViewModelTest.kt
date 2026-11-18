@@ -8,6 +8,7 @@ import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.DialogAction
@@ -299,6 +300,21 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
+    fun captureButtonClicked_duringTheStripGlide_switchesToTheModeItIsHeadingFor() {
+        assertSwitchesToTheStripTarget(CaptureAction.CaptureButtonClicked)
+    }
+
+    @Test
+    fun captureKeyPressed_duringTheStripGlide_switchesToTheModeItIsHeadingFor() {
+        assertSwitchesToTheStripTarget(CaptureAction.CaptureKeyPressed)
+    }
+
+    @Test
+    fun screenPaused_duringTheStripGlide_switchesToTheModeItIsHeadingFor() {
+        assertSwitchesToTheStripTarget(LifecycleAction.ScreenPaused)
+    }
+
+    @Test
     fun modeStripSettled_onAModeThatDisappeared_cancelsTheSwitch() {
         runTest {
             val viewModel = createViewModel()
@@ -400,6 +416,28 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
             viewModel.onAction(LifecycleAction.ScreenResumed)
 
             verify(exactly = 1) { galleryDelegate.refreshThumbnail() }
+        }
+    }
+
+    private fun assertSwitchesToTheStripTarget(action: ViewfinderAction) {
+        runTest {
+            val viewModel = createViewModel()
+            every { modeDelegate.select(any()) } returns true
+            stateHolder.update {
+                it.copy(
+                    modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.VIDEO),
+                    session = it.session.copy(
+                        availableModes = setOf(CameraMode.CAMERA, CameraMode.VIDEO),
+                    ),
+                )
+            }
+
+            viewModel.onAction(action)
+
+            verifyOrder {
+                modeDelegate.select(CameraMode.VIDEO)
+                cameraDelegate.canBeginBind(forced = true)
+            }
         }
     }
 
