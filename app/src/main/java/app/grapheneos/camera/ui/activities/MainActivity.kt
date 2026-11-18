@@ -195,9 +195,6 @@ open class MainActivity : AppCompatActivity() {
     val previewView: PreviewView
         get() = binding.preview
 
-    val bottomOverlay: View
-        get() = binding.bottomOverlay
-
     val rootView: View
         get() = binding.root
 

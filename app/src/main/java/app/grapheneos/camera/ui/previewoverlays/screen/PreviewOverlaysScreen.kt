@@ -35,7 +35,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.PreviewOverlaysU
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val CONTROLS_GAP = 24.dp
+private val CONTROLS_GAP = 32.dp
 
 @Composable
 internal fun PreviewOverlaysScreen(

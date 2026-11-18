@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.grapheneos.camera.data.core.model.CameraModeCategory
-import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
@@ -32,28 +31,26 @@ internal fun BoxScope.SettingsButtonLayer(
 ) {
     if (!visible) return
 
-    SelfIlluminationTheme(selfIlluminating = uiState.isSelfIlluminating) {
-        Box(
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .height(insets.previewBottom)
+            .quickSettingsSheetDrag(
+                state = sheetState,
+                onSettle = onSheetOpenChange,
+            ),
+    ) {
+        ViewfinderBottomRow(
+            isVideoMode = uiState.mode.category == CameraModeCategory.VIDEO,
+            muteToggleVisible = uiState.recording.muteToggleVisible,
+            isMuted = uiState.recording.isMuted,
+            onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
+            onMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted = muted)) },
+            enabled = enabled,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(insets.previewBottom)
-                .quickSettingsSheetDrag(
-                    state = sheetState,
-                    onSettle = onSheetOpenChange,
-                ),
-        ) {
-            ViewfinderBottomRow(
-                isVideoMode = uiState.mode.category == CameraModeCategory.VIDEO,
-                muteToggleVisible = uiState.recording.muteToggleVisible,
-                isMuted = uiState.recording.isMuted,
-                onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
-                onMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted = muted)) },
-                enabled = enabled,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(bottom = insets.bottomRow),
-            )
-        }
+                .align(Alignment.BottomStart)
+                .padding(bottom = insets.bottomRow),
+        )
     }
 }

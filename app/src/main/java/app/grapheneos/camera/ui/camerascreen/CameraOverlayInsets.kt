@@ -49,6 +49,6 @@ internal data class CameraOverlayInsets(
     private companion object {
         private val MODE_STRIP_BOTTOM_PADDING = 24.dp
         private val MODE_STRIP_HEIGHT = 30.dp
-        private val SHUTTER_ROW_BOTTOM_PADDING = 18.dp
+        private val SHUTTER_ROW_BOTTOM_PADDING = 32.dp
     }
 }

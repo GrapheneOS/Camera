@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.grapheneos.camera.ui.core.effect.CollectEvents
 import app.grapheneos.camera.ui.core.model.QuickSetting
-import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsHeader
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsRows
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheet
@@ -39,7 +38,6 @@ internal fun QuickSettingsScreen(
     visible: Boolean,
     insets: QuickSettingsInsets,
     highlight: QuickSetting?,
-    selfIlluminating: Boolean,
     recordingMuted: Boolean?,
     onVisibleChange: (visible: Boolean) -> Unit,
     onNavigate: (QuickSettingsNavEvent) -> Unit,
@@ -88,7 +86,6 @@ internal fun QuickSettingsScreen(
             sheetState = sheetState,
             rowHighlight = rowHighlight,
             insets = insets,
-            selfIlluminating = selfIlluminating,
             recordingMuted = recordingMuted,
             onSettle = onVisibleChange,
             onAction = screenModel::onAction,
@@ -108,53 +105,48 @@ internal fun QuickSettingsContent(
     sheetState: QuickSettingsSheetState,
     rowHighlight: RowHighlightState,
     insets: QuickSettingsInsets,
-    selfIlluminating: Boolean,
     recordingMuted: Boolean?,
     onSettle: (isShown: Boolean) -> Unit,
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SelfIlluminationTheme(
-        selfIlluminating = selfIlluminating,
-    ) {
-        QuickSettingsSheet(
-            state = sheetState,
-            solidHeight = insets.previewBottom - insets.shutterRow,
-            tailHeight = insets.shutterRow,
-            onSettle = onSettle,
-            modifier = modifier,
-        ) { enabled ->
-            val title = quickSettingsTitle(isVideoMode = uiState.isVideoMode)
+    QuickSettingsSheet(
+        state = sheetState,
+        solidHeight = insets.previewBottom - insets.shutterRow,
+        tailHeight = insets.shutterRow,
+        onSettle = onSettle,
+        modifier = modifier,
+    ) { enabled ->
+        val title = quickSettingsTitle(isVideoMode = uiState.isVideoMode)
 
-            Column(
-                modifier = Modifier
-                    .verticalScroll(
-                        state = rememberScrollState(),
-                        enabled = enabled,
-                    )
-                    .semantics { paneTitle = title },
-            ) {
-                QuickSettingsHeader(
-                    isVideoMode = uiState.isVideoMode,
-                    settingsButtonVisible = uiState.settingsButtonVisible,
+        Column(
+            modifier = Modifier
+                .verticalScroll(
+                    state = rememberScrollState(),
                     enabled = enabled,
-                    onSettingsClick = {
-                        onAction(RequiresIdleRecorder.CameraSettingsClicked)
-                    },
-                    onSettingsLongClick = {
-                        onAction(RequiresIdleRecorder.CameraSettingsLongClicked)
-                    },
                 )
-                QuickSettingsRows(
-                    uiState = uiState,
-                    recordingMuted = recordingMuted,
-                    rowHighlight = rowHighlight,
-                    enabled = enabled,
-                    onAction = onAction,
-                    onRecordingMutedChange = onRecordingMutedChange,
-                )
-            }
+                .semantics { paneTitle = title },
+        ) {
+            QuickSettingsHeader(
+                isVideoMode = uiState.isVideoMode,
+                settingsButtonVisible = uiState.settingsButtonVisible,
+                enabled = enabled,
+                onSettingsClick = {
+                    onAction(RequiresIdleRecorder.CameraSettingsClicked)
+                },
+                onSettingsLongClick = {
+                    onAction(RequiresIdleRecorder.CameraSettingsLongClicked)
+                },
+            )
+            QuickSettingsRows(
+                uiState = uiState,
+                recordingMuted = recordingMuted,
+                rowHighlight = rowHighlight,
+                enabled = enabled,
+                onAction = onAction,
+                onRecordingMutedChange = onRecordingMutedChange,
+            )
         }
     }
 }

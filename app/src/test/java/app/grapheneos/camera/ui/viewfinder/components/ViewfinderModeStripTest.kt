@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -125,6 +126,7 @@ class ViewfinderModeStripTest {
             CameraTheme {
                 ViewfinderModeStrip(
                     modeTabs = modeTabs,
+                    contentColor = Color.White,
                     sheetFraction = { 0f },
                     onAction = { action -> actions += action },
                     modifier = Modifier

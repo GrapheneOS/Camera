@@ -2,7 +2,6 @@ package app.grapheneos.camera.ui.core.theme
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,22 +13,16 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 internal fun SelfIlluminationTheme(
     selfIlluminating: Boolean,
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val selfIlluminationColor = MaterialTheme.cameraColors.selfIllumination
-    val baseColorScheme = remember(context, darkTheme) {
-        cameraColorScheme(
-            context = context,
-            darkTheme = darkTheme,
-        )
-    }
-    val litColorScheme = remember(context, selfIlluminationColor) {
+    val baseColorScheme = MaterialTheme.colorScheme
+    val baseColors = MaterialTheme.cameraColors
+    val litColorScheme = remember(context, baseColors.selfIllumination) {
         cameraColorScheme(
             context = context,
             darkTheme = false,
-        ).copy(surfaceContainer = selfIlluminationColor)
+        ).copy(surfaceContainer = baseColors.selfIllumination)
     }
     val litFraction by animateFloatAsState(
         targetValue = when {
@@ -49,20 +42,25 @@ internal fun SelfIlluminationTheme(
         )
     }
 
-    val controlColors = MaterialTheme.cameraColors.copy(
+    val controlColors = baseColors.copy(
+        background = lerp(
+            start = baseColors.background,
+            stop = baseColors.selfIllumination,
+            fraction = litFraction,
+        ),
         onBackground = lerp(
-            start = MaterialTheme.cameraColors.onBackground,
+            start = baseColors.onBackground,
             stop = litColorScheme.onBackground,
             fraction = litFraction,
         ),
         controlContainer = lerp(
-            start = baseColorScheme.surfaceContainerHighest,
-            stop = MaterialTheme.cameraColors.overlayScrim,
+            start = baseColors.controlContainer,
+            stop = baseColors.overlayScrim,
             fraction = litFraction,
         ),
         onControlContainer = lerp(
-            start = baseColorScheme.onSurface,
-            stop = MaterialTheme.cameraColors.overlay,
+            start = baseColors.onControlContainer,
+            stop = baseColors.overlay,
             fraction = litFraction,
         ),
     )
