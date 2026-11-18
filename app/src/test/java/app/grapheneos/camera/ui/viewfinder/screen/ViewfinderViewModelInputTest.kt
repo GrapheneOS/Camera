@@ -12,6 +12,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Capture
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
@@ -21,6 +22,7 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -376,16 +378,31 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun previewSwipes_reachTheModeStrip() {
+    fun previewSwipes_reachTheModeStripAndTheBarcodeFormats() {
         runTest {
             val viewModel = createViewModel()
+            val effects = collectEffects(viewModel)
 
             viewModel.onAction(CameraAction.Preview.Swiped(SwipeDirection.LEFT))
+            stateHolder.update { state -> state.copy(mode = CameraMode.QR_SCAN) }
             viewModel.onAction(CameraAction.Preview.Swiped(SwipeDirection.UP))
 
+            verify(exactly = 1) { modeSwitchDelegate.selectAdjacentMode(offset = 1) }
+            assertEquals(listOf(ViewfinderScreenEffect.ShowQrFormats), effects)
+        }
+    }
+
+    @Test
+    fun swipeDown_switchesTheLensAndRebinds() {
+        runTest {
+            val viewModel = createViewModel()
+            every { cameraDelegate.switchLens(extensionMode = any()) } returns true
+
+            viewModel.onAction(CameraAction.Preview.Swiped(SwipeDirection.DOWN))
+
             verifyOrder {
-                modeSwitchDelegate.onPreviewSwiped(SwipeDirection.LEFT)
-                modeSwitchDelegate.onPreviewSwiped(SwipeDirection.UP)
+                cameraDelegate.switchLens(extensionMode = any())
+                cameraDelegate.canBeginBind(forced = true)
             }
         }
     }

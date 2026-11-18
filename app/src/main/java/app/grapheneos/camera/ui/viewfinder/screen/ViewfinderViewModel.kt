@@ -25,6 +25,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderRecordingDe
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderScreenWakeDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderSettingsDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapper
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapper
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
@@ -43,6 +44,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCamer
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
@@ -84,6 +87,7 @@ class ViewfinderViewModel @AssistedInject constructor(
     private val dialogDelegate: ViewfinderDialogDelegate,
     private val modeSwitchDelegate: ViewfinderModeSwitchDelegate,
     private val cameraBindSettingsMapper: CameraBindSettingsMapper,
+    private val swipeOutcomeMapper: SwipeOutcomeMapper,
     interactionsMapper: ViewfinderInteractionsMapper,
     uiStateMapper: ViewfinderUiStateMapper,
 ) : ViewModel(),
@@ -200,7 +204,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (action) {
             is CameraAction.ModeSelected -> onModeSelected(action.mode)
             is CameraAction.ModeStrip -> onModeStripAction(action)
-            is CameraAction.LensSwitchClicked -> onLensSwitchClicked()
+            is CameraAction.LensSwitchClicked -> switchLens()
             is CameraAction.Preview -> onPreviewAction(action)
             is CameraAction.DisplayRotationChanged -> onDisplayRotationChanged(action.rotation)
         }
@@ -318,7 +322,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun onPreviewAction(action: CameraAction.Preview) {
         when (action) {
-            is CameraAction.Preview.Swiped -> modeSwitchDelegate.onPreviewSwiped(action.direction)
+            is CameraAction.Preview.Swiped -> onPreviewSwiped(action.direction)
             is CameraAction.Preview.Tapped -> settingsDelegate.closeSettingsPanel()
         }
     }
@@ -467,7 +471,24 @@ class ViewfinderViewModel @AssistedInject constructor(
             mode in state.session.availableModes
     }
 
-    private fun onLensSwitchClicked() {
+    private fun onPreviewSwiped(direction: SwipeDirection) {
+        val outcome = swipeOutcomeMapper.map(
+            direction = direction,
+            state = state,
+            interactions = interactions,
+        )
+
+        when (outcome) {
+            null -> Unit
+            is SwipeOutcome.ShowQrFormats -> emitEffect(Effect.ShowQrFormats)
+            is SwipeOutcome.SwitchLens -> switchLens()
+            is SwipeOutcome.SelectAdjacentMode -> {
+                modeSwitchDelegate.selectAdjacentMode(outcome.offset)
+            }
+        }
+    }
+
+    private fun switchLens() {
         if (interactions.canSwitchLens && cameraDelegate.switchLens(state.mode.extensionMode)) {
             startCamera(forced = true)
         }

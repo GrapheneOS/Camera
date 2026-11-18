@@ -21,6 +21,13 @@ class QuickSettingsSheetStateTest {
     }
 
     @Test
+    fun aHiddenSheet_isOnlyDraggedOpen() {
+        assertTrue(closedSheet.canDrag(delta = -1f))
+        assertFalse(closedSheet.canDrag(delta = 1f))
+        assertTrue(openSheet.canDrag(delta = 1f))
+    }
+
+    @Test
     fun drag_movesTheSheetWithTheFingerWithinItsHeight() {
         closedSheet.startDrag()
 
