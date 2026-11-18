@@ -2,13 +2,19 @@ package app.grapheneos.camera.ui.viewfinder.components
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FaceRetouchingNatural
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.HdrOn
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Portrait
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.grapheneos.camera.R
+import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTrigger
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterCore
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterTone
@@ -32,6 +38,7 @@ internal data class ShutterAppearance(
                 is CaptureButtonKind.Photo -> ShutterAppearance(
                     description = R.string.capture,
                     core = ShutterCore.Disc,
+                    icon = kind.extensionMode?.let(::extensionIcon),
                 )
 
                 is CaptureButtonKind.Confirm -> ShutterAppearance(
@@ -45,6 +52,16 @@ internal data class ShutterAppearance(
                     core = ShutterCore.None,
                     icon = Icons.Rounded.Close,
                 )
+            }
+        }
+
+        private fun extensionIcon(extensionMode: ExtensionMode): ImageVector {
+            return when (extensionMode) {
+                ExtensionMode.AUTO -> Icons.Rounded.AutoAwesome
+                ExtensionMode.FACE_RETOUCH -> Icons.Rounded.FaceRetouchingNatural
+                ExtensionMode.BOKEH -> Icons.Rounded.Portrait
+                ExtensionMode.NIGHT -> Icons.Rounded.Bedtime
+                ExtensionMode.HDR -> Icons.Rounded.HdrOn
             }
         }
 

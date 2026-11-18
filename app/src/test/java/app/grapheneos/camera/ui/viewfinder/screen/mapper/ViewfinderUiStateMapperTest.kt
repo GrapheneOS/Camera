@@ -5,6 +5,7 @@ import androidx.core.graphics.createBitmap
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
+import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
@@ -79,7 +80,15 @@ class ViewfinderUiStateMapperTest {
         assertEquals(CaptureResultUiModel(visible = true, image = image), shown.captureResult)
 
         assertEquals(CaptureResultUiModel(), map().captureResult)
-        assertEquals(CaptureButtonKind.Photo, map().shutterRow.captureButton.kind)
+        assertEquals(PHOTO, map().shutterRow.captureButton.kind)
+    }
+
+    @Test
+    fun anExtensionMode_showsItsExtensionOnTheShutter() {
+        assertEquals(
+            CaptureButtonKind.Photo(extensionMode = ExtensionMode.NIGHT),
+            map(mode = CameraMode.NIGHT).shutterRow.captureButton.kind,
+        )
     }
 
     @Test
@@ -159,7 +168,7 @@ class ViewfinderUiStateMapperTest {
         assertEquals(
             ShutterRowUiModel(
                 startButton = null,
-                captureButton = CaptureButtonUiModel(kind = CaptureButtonKind.Photo),
+                captureButton = CaptureButtonUiModel(kind = PHOTO),
                 endButton = null,
             ),
             released.shutterRow,
@@ -430,7 +439,7 @@ class ViewfinderUiStateMapperTest {
         assertEquals(EndButtonUiModel.LensSwitch(), state.shutterRow.endButton)
         assertEquals(StartButtonUiModel.Gallery(), state.shutterRow.startButton)
         assertNull(state.selfTimerRemaining)
-        assertEquals(CaptureButtonKind.Photo, state.shutterRow.captureButton.kind)
+        assertEquals(PHOTO, state.shutterRow.captureButton.kind)
     }
 
     @Test
@@ -715,5 +724,6 @@ class ViewfinderUiStateMapperTest {
 
     private companion object {
         val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
+        val PHOTO = CaptureButtonKind.Photo(extensionMode = null)
     }
 }

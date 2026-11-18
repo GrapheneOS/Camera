@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
 import app.grapheneos.camera.ui.components.capturebutton.gesture.CaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.gesture.rememberCaptureButtonHoldState
@@ -61,7 +62,15 @@ private fun ViewfinderCaptureButtonPreview() {
     CameraPreviewTheme {
         Row {
             ViewfinderCaptureButton(
-                captureButton = CaptureButtonUiModel(kind = CaptureButtonKind.Photo),
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.Photo(extensionMode = null),
+                ),
+                onClick = {},
+            )
+            ViewfinderCaptureButton(
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.Photo(extensionMode = ExtensionMode.NIGHT),
+                ),
                 onClick = {},
             )
             ViewfinderCaptureButton(

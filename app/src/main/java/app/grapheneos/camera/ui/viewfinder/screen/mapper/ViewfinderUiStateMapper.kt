@@ -207,10 +207,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
 
     private fun modeButtonKind(state: ViewfinderState): CaptureButtonKind {
         return when (state.mode.category) {
-            CameraModeCategory.PHOTO -> photoButtonKind(
-                selfTimer = state.capture.selfTimer,
-                quickVideo = state.recording.quickVideo,
-            )
+            CameraModeCategory.PHOTO -> photoButtonKind(state)
 
             CameraModeCategory.VIDEO -> CaptureButtonKind.Video(
                 isRecording = state.recording.isActive(),
@@ -223,25 +220,19 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
         }
     }
 
-    private fun photoButtonKind(
-        selfTimer: SelfTimerState,
-        quickVideo: QuickVideoPhase?,
-    ): CaptureButtonKind {
-        return when (selfTimer) {
-            is SelfTimerState.Inactive -> quickVideoButtonKind(quickVideo)
+    private fun photoButtonKind(state: ViewfinderState): CaptureButtonKind {
+        val selfTimer = state.capture.selfTimer
+        val quickVideo = state.recording.quickVideo
 
-            is SelfTimerState.Running -> CaptureButtonKind.SelfTimer(
+        return when {
+            selfTimer is SelfTimerState.Running -> CaptureButtonKind.SelfTimer(
                 remaining = selfTimer.remaining,
                 total = selfTimer.total,
             )
-        }
-    }
 
-    private fun quickVideoButtonKind(quickVideo: QuickVideoPhase?): CaptureButtonKind {
-        return when (quickVideo) {
-            null, QuickVideoPhase.Released -> CaptureButtonKind.Photo
-            is QuickVideoPhase.Locked -> CaptureButtonKind.QuickVideo(isLocked = true)
-            is QuickVideoPhase.Held -> CaptureButtonKind.QuickVideo(isLocked = false)
+            quickVideo is QuickVideoPhase.Locked -> CaptureButtonKind.QuickVideo(isLocked = true)
+            quickVideo is QuickVideoPhase.Held -> CaptureButtonKind.QuickVideo(isLocked = false)
+            else -> CaptureButtonKind.Photo(extensionMode = state.mode.extensionMode)
         }
     }
 
