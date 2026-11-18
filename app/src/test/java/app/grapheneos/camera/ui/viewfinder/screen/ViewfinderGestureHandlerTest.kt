@@ -39,10 +39,7 @@ class ViewfinderGestureHandlerTest {
     private val isSettingsPanelShown = mockk<() -> Boolean>().also { isShown ->
         every { isShown() } returns false
     }
-    private val canDragSettingsPanel = mockk<(Float) -> Boolean>().also { canDrag ->
-        every { canDrag(any()) } returns true
-    }
-    private val onSettingsPanelDragStarted = mockk<() -> Unit>(relaxed = true)
+    private val onSettingsPanelDragStopped = mockk<(Float) -> Unit>(relaxed = true)
     private val handler = ViewfinderGestureHandler(
         context = context,
         onAction = onAction,
@@ -59,10 +56,8 @@ class ViewfinderGestureHandlerTest {
         ),
         settingsPanelDrag = SettingsPanelDragCallbacks(
             isShown = isSettingsPanelShown,
-            canDrag = canDragSettingsPanel,
-            onDragStarted = onSettingsPanelDragStarted,
             onDragged = {},
-            onDragStopped = {},
+            onDragStopped = onSettingsPanelDragStopped,
         ),
     )
     private val downTime = SystemClock.uptimeMillis()
@@ -156,14 +151,22 @@ class ViewfinderGestureHandlerTest {
     }
 
     @Test
-    fun aDragTheSettingsPanelRefuses_doesNotMoveIt() {
+    fun aDragTheHiddenSettingsPanelRefuses_isNotReleasedToIt() {
         handler.isSettingsPanelAvailable = true
-        every { canDragSettingsPanel(any()) } returns false
 
-        touch(MotionEvent.ACTION_DOWN)
-        touch(action = MotionEvent.ACTION_MOVE, y = 150f)
+        dragDown()
 
-        verify(exactly = 0) { onSettingsPanelDragStarted() }
+        verify(exactly = 0) { onSettingsPanelDragStopped(any()) }
+    }
+
+    @Test
+    fun aDragTheSettingsPanelTakes_isReleasedToIt() {
+        handler.isSettingsPanelAvailable = true
+        every { isSettingsPanelShown() } returns true
+
+        dragDown()
+
+        verify(exactly = 1) { onSettingsPanelDragStopped(any()) }
     }
 
     @Test
@@ -174,6 +177,12 @@ class ViewfinderGestureHandlerTest {
         assertFalse(handler.onScaleBegin(mockk()))
 
         verify(exactly = 0) { onPinchStarted() }
+    }
+
+    private fun dragDown() {
+        touch(MotionEvent.ACTION_DOWN)
+        touch(action = MotionEvent.ACTION_MOVE, y = 150f)
+        touch(action = MotionEvent.ACTION_UP, y = 150f)
     }
 
     private fun waitForLongPress() {

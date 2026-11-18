@@ -1,4 +1,4 @@
-package app.grapheneos.camera.ui.quicksettings.components
+package app.grapheneos.camera.ui.quicksettings.components.gesture
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
+import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 
 @Composable
 internal fun rememberSheetNestedScrollConnection(
@@ -44,13 +45,10 @@ private class SheetNestedScrollConnection(
         available: Offset,
         source: NestedScrollSource,
     ): Offset {
-        if (source != NestedScrollSource.UserInput || available.y == 0f) return Offset.Zero
-
-        if (!state.isDragging) {
-            state.startDrag()
+        return when {
+            source != NestedScrollSource.UserInput || available.y == 0f -> Offset.Zero
+            else -> Offset(x = 0f, y = state.drag(available.y))
         }
-
-        return Offset(x = 0f, y = state.drag(available.y))
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {

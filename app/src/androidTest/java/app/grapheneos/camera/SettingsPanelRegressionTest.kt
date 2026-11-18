@@ -1,10 +1,15 @@
 package app.grapheneos.camera
 
 import android.Manifest
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
+import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.ui.activities.MainActivity
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
@@ -24,6 +29,9 @@ class SettingsPanelRegressionTest {
 
     @get:Rule
     val screenAwake = ScreenAwakeRule()
+
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
 
     /**
      * Back used to fall through the panel to the activity, which left the panel on screen and
@@ -69,7 +77,49 @@ class SettingsPanelRegressionTest {
         }
     }
 
+    @Test
+    fun swipingUpTheModeStrip_opensTheSettingsPanel() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            awaitPhotoMode(scenario)
+
+            composeRule.onModeTab(CameraMode.CAMERA).performTouchInput {
+                swipeUp(startY = centerY, endY = centerY - SWIPE_PX)
+            }
+
+            waitUntil(scenario, "the settings panel opened") { interceptsBack(it) }
+        }
+    }
+
+    /** The strip takes a sideways drag, so the sheet that a vertical one opens stays shut. */
+    @Test
+    fun swipingTheModeStripSideways_changesTheModeAndLeavesThePanelShut() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            awaitPhotoMode(scenario)
+
+            composeRule.onModeTab(CameraMode.CAMERA).performTouchInput {
+                swipeLeft(startX = centerX, endX = centerX - SWIPE_PX)
+            }
+
+            waitUntil(scenario, "the strip switched to video") {
+                it.viewfinder.uiState.value.mode == CameraMode.VIDEO
+            }
+            scenario.onActivity { assertFalse(interceptsBack(it)) }
+        }
+    }
+
+    private fun awaitPhotoMode(scenario: ActivityScenario<MainActivity>) {
+        awaitModeTabs(scenario)
+        scenario.onActivity { it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA)) }
+        waitUntil(scenario, "photo mode is bound") {
+            cameraSession(it).boundCamera.value?.mode == CameraMode.CAMERA
+        }
+    }
+
     private fun interceptsBack(activity: MainActivity): Boolean {
         return activity.onBackPressedDispatcher.hasEnabledCallbacks()
+    }
+
+    private companion object {
+        private const val SWIPE_PX = 400f
     }
 }

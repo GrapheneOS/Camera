@@ -146,7 +146,7 @@ class QuickSettingsRowsTest {
             composeRule.onNodeWithContentDescription("Camera settings").assertIsNotEnabled()
             option.assertIsNotEnabled()
 
-            composeRule.runOnIdle { state.startDrag() }
+            composeRule.runOnIdle { state.drag(-1f) }
             composeRule.waitForIdle()
             composeRule.mainClock.advanceTimeByFrame()
             option.assertIsEnabled()

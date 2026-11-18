@@ -178,8 +178,6 @@ open class MainActivity : AppCompatActivity() {
             ),
             settingsPanelDrag = SettingsPanelDragCallbacks(
                 isShown = { !quickSettingsSheet.isHidden },
-                canDrag = quickSettingsSheet::canDrag,
-                onDragStarted = quickSettingsSheet::startDrag,
                 onDragged = { delta -> quickSettingsSheet.drag(delta) },
                 onDragStopped = { velocity ->
                     showSettingsPanel(quickSettingsSheet.release(velocity))

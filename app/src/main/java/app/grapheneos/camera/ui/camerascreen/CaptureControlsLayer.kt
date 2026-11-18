@@ -20,6 +20,8 @@ import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON
 import app.grapheneos.camera.ui.core.theme.LocalCameraColors
 import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.core.theme.cameraColors
+import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
+import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeStrip
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderRecordingTimer
@@ -37,7 +39,8 @@ internal val CANCEL_BUTTON_SPACE = CANCEL_BUTTON_PADDING + OVERLAY_ICON_BUTTON_S
 internal fun BoxScope.CaptureControlsLayer(
     uiState: ViewfinderUiState,
     insets: CameraOverlayInsets,
-    sheetFraction: () -> Float,
+    sheetState: QuickSettingsSheetState,
+    onSheetOpenChange: (open: Boolean) -> Unit,
     onCaptureButtonClick: () -> Unit,
     onShutterDrag: (ShutterDrag) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
@@ -80,11 +83,16 @@ internal fun BoxScope.CaptureControlsLayer(
 
                 uiState.modeTabs.visible -> ViewfinderModeStrip(
                     modeTabs = uiState.modeTabs,
-                    sheetFraction = sheetFraction,
+                    sheetFraction = sheetState::visibleFraction,
                     onAction = onAction,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .wrapContentHeight(unbounded = true),
+                        .wrapContentHeight(unbounded = true)
+                        .quickSettingsSheetDrag(
+                            state = sheetState,
+                            onSettle = onSheetOpenChange,
+                            enabled = uiState.isSettingsPanelAvailable,
+                        ),
                 )
             }
         }

@@ -1,9 +1,6 @@
 package app.grapheneos.camera.ui.quicksettings.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +29,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
+import app.grapheneos.camera.ui.quicksettings.components.gesture.rememberSheetNestedScrollConnection
 import kotlin.math.roundToInt
 
 private const val TOP_ALPHA = 0.7f
@@ -113,12 +112,10 @@ private fun SheetBody(
         modifier = modifier
             .fillMaxWidth()
             .nestedScroll(connection = nestedScrollConnection)
-            .draggable(
-                state = rememberDraggableState { delta -> state.drag(delta) },
-                orientation = Orientation.Vertical,
+            .quickSettingsSheetDrag(
+                state = state,
+                onSettle = onSettle,
                 enabled = enabled,
-                onDragStarted = { state.startDrag() },
-                onDragStopped = { velocity -> onSettle(state.release(velocity)) },
             ),
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
