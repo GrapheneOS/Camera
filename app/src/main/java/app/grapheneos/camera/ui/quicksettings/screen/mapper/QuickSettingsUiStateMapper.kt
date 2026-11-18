@@ -43,21 +43,22 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
             frameRate = state.modeSettings.videoFrameRate,
         )
 
+        val flashChoice = when {
+            state.isQuickVideo() -> quickVideoLight(
+                state = state,
+                camera = camera,
+            )
+
+            else -> flash(
+                camera = camera,
+                flash = flash,
+            )
+        }
+
         return QuickSettingsUiState(
             settingsButtonVisible = settingsButtonVisible,
             isVideoMode = camera.isVideoMode || state.isQuickVideo(),
-            isSelfIlluminating = flash.isSelfIlluminating(),
-            flash = when {
-                state.isQuickVideo() -> quickVideoLight(
-                    state = state,
-                    camera = camera,
-                )
-
-                else -> flash(
-                    camera = camera,
-                    flash = flash,
-                )
-            },
+            flash = flashChoice,
             selfTimer = selfTimer(
                 state = state,
                 camera = camera,
@@ -86,16 +87,18 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
         state: QuickSettingsState,
         camera: BoundCamera,
     ): QuickChoiceUiModel<FlashMode>? {
+        val light = camera.recordingLight() ?: return null
+
         return QuickChoiceUiModel(
             selected = when {
-                state.isRecordingLightEnabled -> FlashMode.ON
+                state.isRecordingLightEnabled -> light
                 else -> FlashMode.OFF
             },
             options = persistentListOf(
                 FlashMode.OFF,
-                FlashMode.ON,
+                light,
             ),
-        ).takeIf { camera.hasFlashUnit }
+        )
     }
 
     private fun flash(

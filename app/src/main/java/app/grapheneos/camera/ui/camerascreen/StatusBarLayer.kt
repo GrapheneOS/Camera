@@ -15,19 +15,20 @@ import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreen
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreenModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 
 @Composable
 internal fun StatusBarLayer(
-    visible: Boolean,
+    uiState: ViewfinderUiState,
     statusBar: StatusBarScreenModel,
-    sheetState: QuickSettingsSheetState,
+    visible: Boolean,
     enabled: Boolean,
     height: Dp,
-    reserveCancelButtonSpace: Boolean,
+    sheetState: QuickSettingsSheetState,
     onItemClick: (QuickSetting) -> Unit,
 ) {
     val startPadding = when {
-        reserveCancelButtonSpace -> CANCEL_BUTTON_SPACE
+        uiState.cancelButtonVisible -> CANCEL_BUTTON_SPACE
         else -> 0.dp
     }
 
@@ -39,6 +40,7 @@ internal fun StatusBarLayer(
         StatusBarScreen(
             screenModel = statusBar,
             enabled = enabled && visible,
+            selfIlluminating = uiState.isSelfIlluminating,
             onItemClick = onItemClick,
             modifier = Modifier
                 .fillMaxWidth()

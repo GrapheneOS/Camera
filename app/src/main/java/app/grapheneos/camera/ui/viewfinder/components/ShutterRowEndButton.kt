@@ -14,6 +14,7 @@ import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
 import app.grapheneos.camera.ui.components.lensswitchbutton.LensSwitchButton
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterCore
+import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
@@ -23,6 +24,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.EndButtonUiModel
 internal fun ShutterRowEndButton(
     button: EndButtonUiModel,
     lensFacing: LensFacing,
+    colors: SquareButtonColors,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     when (button) {
@@ -35,6 +37,7 @@ internal fun ShutterRowEndButton(
                 icon = Icons.Rounded.Cached,
                 modifier = Modifier.semantics { contentDescription = description },
                 enabled = button.enabled,
+                colors = colors,
             )
         }
 
@@ -46,12 +49,14 @@ internal fun ShutterRowEndButton(
                 core = ShutterCore.Disc,
                 modifier = Modifier.semantics { contentDescription = description },
                 size = CaptureButtonSize.Small,
+                colors = captureButtonColors(colors),
             )
         }
 
         EndButtonUiModel.PlayResult -> ShutterRowIconButton(
             icon = Icons.Rounded.PlayArrow,
             description = R.string.play_preview,
+            colors = colors,
             onClick = { onAction(CaptureAction.PlayResultClicked) },
         )
     }

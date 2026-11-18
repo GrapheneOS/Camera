@@ -39,6 +39,7 @@ internal fun QuickSettingsScreen(
     visible: Boolean,
     insets: QuickSettingsInsets,
     highlight: QuickSetting?,
+    selfIlluminating: Boolean,
     recordingMuted: Boolean?,
     onVisibleChange: (visible: Boolean) -> Unit,
     onNavigate: (QuickSettingsNavEvent) -> Unit,
@@ -87,6 +88,7 @@ internal fun QuickSettingsScreen(
             sheetState = sheetState,
             rowHighlight = rowHighlight,
             insets = insets,
+            selfIlluminating = selfIlluminating,
             recordingMuted = recordingMuted,
             onSettle = onVisibleChange,
             onAction = screenModel::onAction,
@@ -106,6 +108,7 @@ internal fun QuickSettingsContent(
     sheetState: QuickSettingsSheetState,
     rowHighlight: RowHighlightState,
     insets: QuickSettingsInsets,
+    selfIlluminating: Boolean,
     recordingMuted: Boolean?,
     onSettle: (isShown: Boolean) -> Unit,
     onAction: (Action) -> Unit,
@@ -113,7 +116,7 @@ internal fun QuickSettingsContent(
     modifier: Modifier = Modifier,
 ) {
     SelfIlluminationTheme(
-        selfIlluminating = uiState.isSelfIlluminating,
+        selfIlluminating = selfIlluminating,
     ) {
         QuickSettingsSheet(
             state = sheetState,

@@ -41,6 +41,7 @@ import app.grapheneos.camera.data.camera.model.HighFrameRateLimit
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.CameraModeCategory
+import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -164,7 +165,7 @@ private fun SampleLayers(
 ) {
     val background by animateColorAsState(
         targetValue = when {
-            state.statusBar.isSelfIlluminating -> MaterialTheme.cameraColors.selfIllumination
+            state.isSelfIlluminating -> MaterialTheme.cameraColors.selfIllumination
             else -> Color.Black
         },
     )
@@ -181,6 +182,7 @@ private fun SampleLayers(
             StatusBarContent(
                 uiState = state.statusBar,
                 enabled = sheetState.isHidden,
+                selfIlluminating = state.isSelfIlluminating,
                 onItemClick = state::openSheet,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -191,7 +193,7 @@ private fun SampleLayers(
                 modifier = Modifier.clickable { state.closeSheet() },
             )
         }
-        SelfIlluminationTheme(selfIlluminating = state.statusBar.isSelfIlluminating) {
+        SelfIlluminationTheme(selfIlluminating = state.isSelfIlluminating) {
             ViewfinderBottomRow(
                 isVideoMode = state.quickSettings.isVideoMode,
                 muteToggleVisible = false,
@@ -240,6 +242,7 @@ private fun SampleSheet(
             sheetState = sheetState,
             rowHighlight = rowHighlight,
             insets = insets,
+            selfIlluminating = state.isSelfIlluminating,
             recordingMuted = null,
             onSettle = state::settleSheet,
             onAction = state::onQuickSettingsAction,
@@ -376,6 +379,11 @@ private class CameraScreenSampleState {
                     boundCamera = boundCamera(),
                 ),
             )
+        }
+
+    val isSelfIlluminating: Boolean
+        get() {
+            return quickSettings.flash?.selected == FlashMode.SELF_ILLUMINATION
         }
 
     val flashUnitLabel: String

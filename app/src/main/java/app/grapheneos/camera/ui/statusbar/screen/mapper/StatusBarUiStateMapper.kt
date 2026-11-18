@@ -35,7 +35,6 @@ internal class StatusBarUiStateMapperImpl @Inject constructor(
                 camera = camera,
                 flashMode = flash.selectedMode,
             ),
-            isSelfIlluminating = flash.isSelfIlluminating(),
         )
     }
 

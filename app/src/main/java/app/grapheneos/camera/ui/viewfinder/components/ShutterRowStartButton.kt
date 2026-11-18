@@ -21,9 +21,11 @@ import app.grapheneos.camera.R
 import app.grapheneos.camera.ui.components.progress.model.RingProgress
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterCore
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterTone
+import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.components.squarebutton.SquareMarkButton
 import app.grapheneos.camera.ui.components.squarebutton.model.SquareButtonMark
 import app.grapheneos.camera.ui.components.thumbnailbutton.ThumbnailButton
+import app.grapheneos.camera.ui.components.thumbnailbutton.ThumbnailButtonColors
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
@@ -37,27 +39,32 @@ private val THUMBNAIL_INDICATOR_DELAY = 200.milliseconds
 @Composable
 internal fun ShutterRowStartButton(
     button: StartButtonUiModel,
+    colors: SquareButtonColors,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     when (button) {
         is StartButtonUiModel.Gallery -> GalleryButton(
             gallery = button,
+            colors = colors,
             onAction = onAction,
         )
 
         StartButtonUiModel.Retake -> ShutterRowIconButton(
             icon = Icons.AutoMirrored.Rounded.Undo,
             description = R.string.retake,
+            colors = colors,
             onClick = { onAction(CaptureAction.RetakeClicked) },
         )
 
         is StartButtonUiModel.PauseResume -> PauseResumeButton(
             isPaused = button.isPaused,
+            colors = colors,
             onAction = onAction,
         )
 
         is StartButtonUiModel.ScanAllCodes -> ScanAllCodesButton(
             isEnabled = button.isEnabled,
+            colors = colors,
             onAction = onAction,
         )
     }
@@ -66,6 +73,7 @@ internal fun ShutterRowStartButton(
 @Composable
 private fun GalleryButton(
     gallery: StartButtonUiModel.Gallery,
+    colors: SquareButtonColors,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     val thumbnail = gallery.thumbnail
@@ -92,12 +100,14 @@ private fun GalleryButton(
         onLongClick = { onAction(CaptureAction.GalleryLongClicked) },
         onLongClickLabel = stringResource(R.string.share_last_capture),
         placeholderIcon = Icons.Rounded.PhotoLibrary,
+        colors = ThumbnailButtonColors.fromTheme().copy(buttonColors = colors),
     )
 }
 
 @Composable
 private fun PauseResumeButton(
     isPaused: Boolean,
+    colors: SquareButtonColors,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     val description = when {
@@ -116,12 +126,14 @@ private fun PauseResumeButton(
             else -> SquareButtonMark.Icon(icon = Icons.Rounded.Pause)
         },
         modifier = Modifier.semantics { contentDescription = description },
+        colors = colors,
     )
 }
 
 @Composable
 private fun ScanAllCodesButton(
     isEnabled: Boolean,
+    colors: SquareButtonColors,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     val onClick = { onAction(SettingsAction.ScanAllCodesToggled(enabled = !isEnabled)) }
@@ -130,12 +142,14 @@ private fun ScanAllCodesButton(
         isEnabled -> ShutterRowIconButton(
             icon = Icons.Rounded.Close,
             description = R.string.stop_scanning_all_formats,
+            colors = colors,
             onClick = onClick,
         )
 
         else -> ShutterRowIconButton(
             icon = Icons.Rounded.QrCodeScanner,
             description = R.string.scan_all_formats,
+            colors = colors,
             onClick = onClick,
         )
     }

@@ -90,7 +90,10 @@ data class ViewfinderState(
     }
 
     fun selfIlluminates(): Boolean {
-        return modeSettings.flashMode == FlashMode.SELF_ILLUMINATION &&
-            session.lensFacing == LensFacing.FRONT
+        return when {
+            session.lensFacing != LensFacing.FRONT -> false
+            isPhotoMode() && recording.isActive() -> recording.isLightEnabled
+            else -> modeSettings.flashMode == FlashMode.SELF_ILLUMINATION
+        }
     }
 }

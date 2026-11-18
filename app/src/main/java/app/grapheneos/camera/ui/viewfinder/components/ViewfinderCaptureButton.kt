@@ -11,10 +11,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
+import app.grapheneos.camera.ui.components.capturebutton.CaptureButtonColors
 import app.grapheneos.camera.ui.components.capturebutton.gesture.CaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.gesture.rememberCaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonHoldEnd
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarget
+import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
@@ -30,6 +32,7 @@ internal fun ViewfinderCaptureButton(
     onHoldEnd: (CaptureButtonHoldEnd) -> Unit = {},
     holdTargets: List<CaptureButtonTarget> = emptyList(),
     holdState: CaptureButtonHoldState = rememberCaptureButtonHoldState(),
+    colors: CaptureButtonColors = CaptureButtonColors.fromTheme(),
     interactionSource: MutableInteractionSource? = null,
 ) {
     val appearance = ShutterAppearance.of(captureButton.kind)
@@ -52,7 +55,16 @@ internal fun ViewfinderCaptureButton(
         onHoldEnd = onHoldEnd,
         holdTargets = holdTargets,
         holdState = holdState,
+        colors = colors,
         interactionSource = interactionSource,
+    )
+}
+
+@Composable
+internal fun captureButtonColors(buttonColors: SquareButtonColors): CaptureButtonColors {
+    return CaptureButtonColors.fromTheme().copy(
+        containerColor = buttonColors.containerColor,
+        contentColor = buttonColors.contentColor,
     )
 }
 

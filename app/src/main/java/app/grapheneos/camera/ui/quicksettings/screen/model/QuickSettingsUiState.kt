@@ -10,7 +10,6 @@ import kotlin.time.Duration
 @Immutable
 internal data class QuickSettingsUiState(
     val isVideoMode: Boolean = false,
-    val isSelfIlluminating: Boolean = false,
     val flash: QuickChoiceUiModel<FlashMode>? = null,
     val selfTimer: QuickChoiceUiModel<Duration>? = null,
     val aspectRatio: QuickChoiceUiModel<AspectRatio>? = null,

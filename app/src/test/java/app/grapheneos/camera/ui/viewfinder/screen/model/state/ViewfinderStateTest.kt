@@ -8,6 +8,7 @@ import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import com.google.zxing.BarcodeFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,6 +107,18 @@ class ViewfinderStateTest {
         assertTrue(state(modeSettings = enabled, session = front).selfIlluminates())
         assertFalse(state(modeSettings = enabled, session = back).selfIlluminates())
         assertFalse(state(session = front).selfIlluminates())
+    }
+
+    @Test
+    fun selfIlluminate_duringAQuickVideo_followsTheRecordingLight() {
+        val enabled = ModeSettings(flashMode = FlashMode.SELF_ILLUMINATION)
+        val front = ViewfinderSessionState(lensFacing = LensFacing.FRONT)
+        val recording = ViewfinderRecordingState(operation = VideoRecordingState.Recording())
+        val unlit = state(modeSettings = enabled, session = front).copy(recording = recording)
+        val lit = state(session = front).copy(recording = recording.copy(isLightEnabled = true))
+
+        assertFalse(unlit.selfIlluminates())
+        assertTrue(lit.selfIlluminates())
     }
 
     @Test
