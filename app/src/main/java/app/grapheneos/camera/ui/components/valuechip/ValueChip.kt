@@ -17,14 +17,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.motion.LocalContentRotation
 import app.grapheneos.camera.ui.components.motion.rotateLayout
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.theme.TABULAR_FIGURES
 
-private val CHIP_HEIGHT = 32.dp
-private val CHIP_MIN_WIDTH = 52.dp
+private val CHIP_HEIGHT = 28.dp
+private val CHIP_MIN_WIDTH = 48.dp
 private val CHIP_PADDING = 12.dp
 private val LABEL_SIZE = 14.dp
 private val LABEL_LINE_HEIGHT = 20.dp
@@ -51,6 +52,7 @@ internal fun ValueChip(
 internal fun ValueChip(
     modifier: Modifier = Modifier,
     colors: ValueChipColors = ValueChipColors.fromTheme(),
+    minHeight: Dp = CHIP_HEIGHT,
     content: @Composable RowScope.(textStyle: TextStyle) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -64,7 +66,7 @@ internal fun ValueChip(
     Row(
         modifier = modifier
             .rotateLayout(rotation = LocalContentRotation.current)
-            .heightIn(min = CHIP_HEIGHT)
+            .heightIn(min = minHeight)
             .widthIn(min = CHIP_MIN_WIDTH)
             .background(
                 color = colors.containerColor,

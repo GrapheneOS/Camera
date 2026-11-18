@@ -31,8 +31,8 @@ import app.grapheneos.camera.ui.components.highlight.highlightedContent
 import app.grapheneos.camera.ui.components.modeselector.gesture.ModeSelectorState
 import app.grapheneos.camera.ui.components.motion.animatePressScale
 
-internal val ITEM_PADDING = 24.dp
-private val ITEM_HEIGHT = 34.dp
+internal val ITEM_PADDING = 22.dp
+private val ITEM_HEIGHT = 32.dp
 
 private const val PRESSED_SCALE = 1.05f
 

@@ -25,7 +25,7 @@ import app.grapheneos.camera.ui.components.motion.animateEnabledAlpha
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.PREVIEW_RESTART_ICON
 
-internal val SQUARE_BUTTON_SIZE = 60.dp
+internal val SQUARE_BUTTON_SIZE = 56.dp
 internal val SQUARE_BUTTON_SHAPE = RoundedCornerShape(size = 12.dp)
 
 @Composable

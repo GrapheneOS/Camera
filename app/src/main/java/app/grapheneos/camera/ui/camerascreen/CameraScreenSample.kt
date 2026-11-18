@@ -86,7 +86,7 @@ private val NAVIGATION_BAR_HEIGHT = 24.dp
 private val BOTTOM_ROW_BOTTOM_PADDING = 30.dp
 private val BOTTOM_ROW_HEIGHT = 48.dp
 private val MODES_BOTTOM_PADDING = 24.dp
-private val SHUTTER_ROW_BOTTOM_PADDING = 32.dp
+private val SHUTTER_ROW_BOTTOM_PADDING = 30.dp
 private val CONTROLS_PADDING = 8.dp
 
 private val SAMPLE_MODES = listOf(

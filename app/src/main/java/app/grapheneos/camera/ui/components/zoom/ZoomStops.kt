@@ -40,7 +40,7 @@ import app.grapheneos.camera.ui.components.text.inkCenteringOffsetY
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.theme.TABULAR_FIGURES
 
-private val STOP_SIZE = 48.dp
+private val STOP_SIZE = 44.dp
 private val LABEL_SIZE = 16.dp
 
 private const val SELECTED_LABEL_SCALE = 1.15f

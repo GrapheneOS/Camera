@@ -27,8 +27,8 @@ import kotlin.math.abs
 private const val SELECTED_LABEL_SCALE = 1.1f
 private const val LABEL_GROWTH_TICKS = 1f
 
-private val TICKS_RAISE = 6.dp
-private val LABEL_OFFSET = 12.dp
+private val TICKS_RAISE = 5.dp
+private val LABEL_OFFSET = 13.dp
 
 internal fun DrawScope.drawZoomBar(
     position: Float,

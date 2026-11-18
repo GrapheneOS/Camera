@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 
 internal val RULER_SIZE = DpSize(
     width = 284.dp,
-    height = 52.dp,
+    height = 48.dp,
 )
 
 @Immutable
@@ -29,12 +29,12 @@ internal class RulerMetrics(
     val focusStroke = Stroke(width = with(density) { FOCUS_RING_WIDTH.toPx() })
 
     private companion object {
-        private val TICK_SPACING = 8.75.dp
-        private val MINOR_TICK_HEIGHT = 8.dp
-        private val MAJOR_TICK_HEIGHT = 14.dp
-        private val TICK_WIDTH = 1.5.dp
+        private val TICK_SPACING = 8.dp
+        private val MINOR_TICK_HEIGHT = 7.dp
+        private val MAJOR_TICK_HEIGHT = 12.5.dp
+        private val TICK_WIDTH = 1.dp
         private val INDICATOR_WIDTH = 4.dp
-        private val INDICATOR_HEIGHT = 18.dp
+        private val INDICATOR_HEIGHT = 16.dp
         private val FADE_WIDTH = 56.dp
         private val FOCUS_RING_WIDTH = 3.dp
     }

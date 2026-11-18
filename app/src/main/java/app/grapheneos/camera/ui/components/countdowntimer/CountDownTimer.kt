@@ -40,7 +40,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val FONT_SIZE = 190.dp
+private val FONT_SIZE = 174.dp
 private val BACKGROUND_SHAPE = RoundedCornerShape(size = 28.dp)
 
 /** The digits ignore the font scale and shrink to fit the incoming constraints. */
