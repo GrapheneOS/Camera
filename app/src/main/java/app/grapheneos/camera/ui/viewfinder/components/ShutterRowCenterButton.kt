@@ -30,8 +30,6 @@ internal fun ShutterRowCenterButton(
     onAction: (ViewfinderAction) -> Unit,
     onShutterDrag: (ShutterDrag) -> Unit,
 ) {
-    if (!captureButton.visible) return
-
     val recordsOnHold = captureButton.recordsOnHold
     val lockTarget = rememberLockTarget(distance = lockDistance)
     val holdState = rememberCaptureButtonHoldState()

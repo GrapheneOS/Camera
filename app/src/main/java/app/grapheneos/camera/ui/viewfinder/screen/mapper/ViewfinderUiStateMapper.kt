@@ -206,7 +206,6 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
     ): CaptureButtonUiModel {
         return CaptureButtonUiModel(
             kind = captureButtonKind(state),
-            visible = !state.capture.isShutterHeld,
             enabled = interactions.captureControl != CaptureControl.NONE,
             recordsOnHold = interactions.canStartQuickVideo || state.recording.isHeldOnShutter(),
         )

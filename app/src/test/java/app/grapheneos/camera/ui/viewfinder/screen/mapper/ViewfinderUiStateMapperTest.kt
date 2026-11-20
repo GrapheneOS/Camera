@@ -92,14 +92,6 @@ class ViewfinderUiStateMapperTest {
     }
 
     @Test
-    fun aHeldShutter_staysOffTheScreen() {
-        val held = map(capture = ViewfinderCaptureState(isShutterHeld = true))
-
-        assertFalse(held.shutterRow.captureButton.visible)
-        assertFalse(held.shutterRow.captureButton.enabled)
-    }
-
-    @Test
     fun photoCaptureButton_recordsOnHoldOnlyWhereAVideoIsBound() {
         val supported = map(session = ViewfinderSessionState(canRecord = true))
 
