@@ -49,7 +49,8 @@ import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
  * whenever the screen decides to. [onPressChanged] reports a hold until release or cancellation,
  * so a screen that collapses on a timer can wait for the release. [expandLabel] names
  * the accessibility action that expands the stops, the only way to the bar without a gesture.
- * Set [animateValueChanges] to false when [value] is already driven by a continuous gesture.
+ * Set [animateValueChanges] to false when [value] is already driven by a continuous gesture, and
+ * [holdAtStops] to false where a drag must never pause on a stop, as in a video being recorded.
  * Set [showContainer] to false when the caller draws the container behind the control.
  */
 @Composable
@@ -68,6 +69,7 @@ internal fun ZoomControl(
     showCurrentValue: Boolean = true,
     showContainer: Boolean = true,
     animateValueChanges: Boolean = true,
+    holdAtStops: Boolean = true,
     onValueChangeFinished: () -> Unit = {},
     onPressChanged: (Boolean) -> Unit = {},
     barColors: ZoomBarColors = ZoomBarColors.fromTheme(),
@@ -92,6 +94,7 @@ internal fun ZoomControl(
             tickSpacing = metrics.tickSpacing,
         ),
         animateValueChanges = animateValueChanges,
+        holdAtStops = holdAtStops,
     )
     val expander = rememberZoomControlExpander(
         enabled = enabled,

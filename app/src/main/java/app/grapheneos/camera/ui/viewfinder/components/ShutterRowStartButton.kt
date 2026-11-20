@@ -31,6 +31,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Capture
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThumbnailUiModel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
@@ -76,8 +77,9 @@ private fun GalleryButton(
     colors: SquareButtonColors,
     onAction: (ViewfinderAction) -> Unit,
 ) {
-    val thumbnail = gallery.thumbnail
-    val image = remember(thumbnail) { thumbnail?.asImageBitmap() }
+    val shown = gallery.thumbnail as? ThumbnailUiModel.Shown
+    val isEmpty = gallery.thumbnail == ThumbnailUiModel.Empty
+    val image = remember(shown?.bitmap) { shown?.bitmap?.asImageBitmap() }
     val description = stringResource(R.string.open_gallery)
     var showsProgress by remember(gallery.isAwaitingThumbnail) { mutableStateOf(false) }
 
@@ -92,7 +94,7 @@ private fun GalleryButton(
         image = image,
         onClick = { onAction(CaptureAction.GalleryClicked) },
         modifier = Modifier.semantics { contentDescription = description },
-        animateImageChange = gallery.animateChange,
+        animateImageChange = shown?.animateChange ?: false,
         enabled = gallery.enabled,
         progress = when {
             showsProgress -> RingProgress.Indeterminate
@@ -100,7 +102,7 @@ private fun GalleryButton(
         },
         onLongClick = { onAction(CaptureAction.GalleryLongClicked) },
         onLongClickLabel = stringResource(R.string.share_last_capture),
-        placeholderIcon = Icons.Rounded.PhotoLibrary.takeIf { gallery.isEmpty },
+        placeholderIcon = Icons.Rounded.PhotoLibrary.takeIf { isEmpty },
         colors = ThumbnailButtonColors.fromTheme().copy(buttonColors = colors),
     )
 }

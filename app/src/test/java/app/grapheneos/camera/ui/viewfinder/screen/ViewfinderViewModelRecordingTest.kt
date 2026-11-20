@@ -265,7 +265,7 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
 
             verifyOrder {
                 galleryDelegate.recordCapturedItem(item)
-                galleryDelegate.refreshThumbnail(animateChange = true)
+                galleryDelegate.showRecordingThumbnail(item)
             }
         }
     }

@@ -691,6 +691,7 @@ open class MainActivity : AppCompatActivity() {
             isPreviewStreaming = state.preview.isStreaming,
             isTakingPicture = state.isTakingPicture,
             controlsHidden = state.controlsHidden,
+            isRecording = state.recording.isActive,
             isRecordingHeldOnShutter = state.recording.isHeldOnShutter,
             isTransitionFrameVisible = state.preview.lastFrameVisible,
             isCaptureResultVisible = state.captureResult.visible,

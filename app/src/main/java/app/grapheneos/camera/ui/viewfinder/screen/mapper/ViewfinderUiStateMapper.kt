@@ -10,6 +10,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteract
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderThumbnail
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
@@ -20,6 +21,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThumbnailUiModel
 import javax.inject.Inject
 import kotlinx.collections.immutable.toImmutableSet
 
@@ -178,15 +180,24 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             startButton = when {
                 state.isCaptureSession -> null
                 else -> StartButtonUiModel.Gallery(
-                    thumbnail = state.gallery.thumbnail,
-                    animateChange = state.gallery.animateThumbnailChange,
-                    isEmpty = state.gallery.isThumbnailLoaded && state.gallery.thumbnail == null,
+                    thumbnail = thumbnail(state.gallery.thumbnail),
                     isAwaitingThumbnail = state.capture.picture.isAwaitingThumbnail,
                     enabled = interactions.canOpenGallery,
                 )
             },
             endButton = EndButtonUiModel.LensSwitch(enabled = interactions.canSwitchLens),
         )
+    }
+
+    private fun thumbnail(thumbnail: ViewfinderThumbnail): ThumbnailUiModel {
+        return when (thumbnail) {
+            is ViewfinderThumbnail.Loading -> ThumbnailUiModel.Loading
+            is ViewfinderThumbnail.Empty -> ThumbnailUiModel.Empty
+            is ViewfinderThumbnail.Shown -> ThumbnailUiModel.Shown(
+                bitmap = thumbnail.bitmap,
+                animateChange = thumbnail is ViewfinderThumbnail.Captured,
+            )
+        }
     }
 
     private fun captureButton(

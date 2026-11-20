@@ -429,7 +429,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
             is ViewfinderRecordingEvent.Saved -> {
                 galleryDelegate.recordCapturedItem(event.item)
-                galleryDelegate.refreshThumbnail(animateChange = true)
+                galleryDelegate.showRecordingThumbnail(event.item)
             }
         }
     }
@@ -624,7 +624,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun onScreenResumed() {
         permissionDelegate.refresh()
-        galleryDelegate.refreshThumbnail(animateChange = false)
+        galleryDelegate.refreshThumbnail()
 
         startResumedWork()
 
