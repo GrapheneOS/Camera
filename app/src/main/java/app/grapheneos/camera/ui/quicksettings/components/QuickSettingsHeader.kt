@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
 import app.grapheneos.camera.ui.core.animation.crossfade
 
-private val HORIZONTAL_PADDING = 16.dp
 private val BOTTOM_PADDING = 8.dp
 private val TITLE_SPACING = 16.dp
 private val SETTINGS_BUTTON_WIDTH = 52.dp
@@ -47,8 +46,8 @@ internal fun QuickSettingsHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = HORIZONTAL_PADDING,
-                end = HORIZONTAL_PADDING,
+                start = LocalQuickSettingsInset.current,
+                end = LocalQuickSettingsInset.current,
                 bottom = BOTTOM_PADDING,
             ),
         horizontalArrangement = Arrangement.spacedBy(space = TITLE_SPACING),

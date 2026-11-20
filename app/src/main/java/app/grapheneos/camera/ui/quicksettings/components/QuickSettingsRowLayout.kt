@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.quicksettings.components
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,19 +32,22 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.MultiContentMeasurePolicy
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
+import kotlinx.coroutines.flow.first
+
+internal val QUICK_SETTINGS_OPTION_SIZE = 40.dp
+internal val QUICK_SETTINGS_OPTION_SPACING = 8.dp
 
 private val ROW_MIN_HEIGHT = 56.dp
-private val ROW_HORIZONTAL_PADDING = 16.dp
 private val ROW_VERTICAL_PADDING = 4.dp
 private val LABEL_SPACING = 16.dp
 private val LABEL_RIPPLE_HORIZONTAL_PADDING = 8.dp
 private val LABEL_RIPPLE_VERTICAL_PADDING = 4.dp
-private val OPTION_SPACING = 8.dp
 private val UNAVAILABLE_ICON_SPACING = 4.dp
 private val UNAVAILABLE_ICON_SIZE = 18.dp
 
@@ -49,6 +55,7 @@ private val UNAVAILABLE_ICON_SIZE = 18.dp
 internal fun QuickSettingsRowLayout(
     label: String,
     value: String,
+    selectedIndexFromEnd: Int,
     modifier: Modifier = Modifier,
     highlight: () -> Float = { 0f },
     onUnavailableClick: (() -> Unit)? = null,
@@ -68,12 +75,9 @@ internal fun QuickSettingsRowLayout(
                 )
             },
             {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(state = rememberScrollState())
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(space = OPTION_SPACING),
-                    content = options,
+                QuickSettingsRowOptions(
+                    selectedIndexFromEnd = selectedIndexFromEnd,
+                    options = options,
                 )
             },
         ),
@@ -87,8 +91,10 @@ internal fun QuickSettingsRowLayout(
                 )
             }
             .padding(
-                horizontal = ROW_HORIZONTAL_PADDING,
-                vertical = ROW_VERTICAL_PADDING,
+                start = LocalQuickSettingsInset.current,
+                end = LocalQuickSettingsInset.current,
+                top = ROW_VERTICAL_PADDING,
+                bottom = ROW_VERTICAL_PADDING,
             ),
         measurePolicy = QuickSettingsRowMeasurePolicy,
     )
@@ -148,6 +154,45 @@ private fun QuickSettingsRowLabel(
     }
 }
 
+@Composable
+private fun QuickSettingsRowOptions(
+    selectedIndexFromEnd: Int,
+    options: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .horizontalScroll(
+                state = rememberOptionsScrollState(selectedIndexFromEnd),
+                reverseScrolling = true,
+            )
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(space = QUICK_SETTINGS_OPTION_SPACING),
+        content = options,
+    )
+}
+
+// Not bringIntoView: it scrolls the sheet's list too, and the sheet takes what the list can't scroll
+// as a drag.
+@Composable
+private fun rememberOptionsScrollState(selectedIndexFromEnd: Int): ScrollState {
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+
+    LaunchedEffect(scrollState, selectedIndexFromEnd) {
+        val viewportSize = snapshotFlow { scrollState.viewportSize }.first { it > 0 }
+        val optionSize = with(density) { QUICK_SETTINGS_OPTION_SIZE.roundToPx() }
+        val spacing = with(density) { QUICK_SETTINGS_OPTION_SPACING.roundToPx() }
+        val optionFromEnd = (optionSize + spacing) * selectedIndexFromEnd
+        val shown = scrollState.value
+            .coerceAtLeast(optionFromEnd + optionSize - viewportSize)
+            .coerceAtMost(optionFromEnd)
+
+        scrollState.scrollTo(shown.coerceIn(0, scrollState.maxValue))
+    }
+
+    return scrollState
+}
+
 private object QuickSettingsRowMeasurePolicy : MultiContentMeasurePolicy {
 
     override fun MeasureScope.measure(
@@ -156,14 +201,18 @@ private object QuickSettingsRowMeasurePolicy : MultiContentMeasurePolicy {
     ): MeasureResult {
         val (label, options) = measurables.map { it.single() }
         val width = constraints.maxWidth
-        val labelSpacing = LABEL_SPACING.roundToPx()
+        val spacing = LABEL_SPACING.roundToPx()
         val labelMinWidth = label.minIntrinsicWidth(height = constraints.maxHeight)
         val optionsPlaceable = options.measure(
-            Constraints(maxWidth = (width - labelSpacing - labelMinWidth).coerceAtLeast(0)),
+            Constraints(maxWidth = (width - spacing - labelMinWidth).coerceAtLeast(0)),
         )
-        val labelPlaceable = label.measure(
-            Constraints(maxWidth = width - labelSpacing - optionsPlaceable.width),
+        val labelSpace = width - optionsPlaceable.width
+        val labelSpacing = labelSpacing(
+            labelWidth = label.maxIntrinsicWidth(height = constraints.maxHeight),
+            labelSpace = labelSpace,
+            spacing = spacing,
         )
+        val labelPlaceable = label.measure(Constraints(maxWidth = labelSpace - labelSpacing))
         val height = maxOf(labelPlaceable.height, optionsPlaceable.height)
             .coerceAtLeast(constraints.minHeight)
 
@@ -176,6 +225,19 @@ private object QuickSettingsRowMeasurePolicy : MultiContentMeasurePolicy {
                 x = width - optionsPlaceable.width,
                 y = (height - optionsPlaceable.height) / 2,
             )
+        }
+    }
+
+    // The label's ripple padding already parts it from the options, so the spacing gives way when
+    // that keeps the label on one line.
+    private fun labelSpacing(
+        labelWidth: Int,
+        labelSpace: Int,
+        spacing: Int,
+    ): Int {
+        return when (labelWidth) {
+            in labelSpace - spacing..labelSpace -> labelSpace - labelWidth
+            else -> spacing
         }
     }
 }

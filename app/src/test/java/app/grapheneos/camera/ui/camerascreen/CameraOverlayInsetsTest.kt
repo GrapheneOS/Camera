@@ -29,7 +29,7 @@ class CameraOverlayInsetsTest {
         )
         val layout = layoutFor(insets)
 
-        assertEquals(CaptureButtonSize.Regular.diameter, layout.shutterDiameter)
+        assertEquals(CaptureButtonSize.Regular.diameter, layout.shutterRow.shutterDiameter)
         assertTrue(insets.previewBottomInset > layout.shutterRowTopInset)
         assertTrue(layout.modeStripBottomInset > wide.previewBottomInset)
         assertTrue(wide.previewBottomInset > layout.settingsRowTopInset)
@@ -52,8 +52,8 @@ class CameraOverlayInsetsTest {
         )
         val layout = layoutFor(insets = insets, modeStripHeight = 52.dp)
 
-        assertTrue(layout.shutterDiameter >= SQUARE_BUTTON_SIZE + 20.dp)
-        assertTrue(layout.shutterDiameter < CaptureButtonSize.Regular.diameter)
+        assertTrue(layout.shutterRow.shutterDiameter >= SQUARE_BUTTON_SIZE + 20.dp)
+        assertTrue(layout.shutterRow.shutterDiameter < CaptureButtonSize.Regular.diameter)
         assertEquals(insets.previewBounds, insets.visiblePreviewBounds)
         assertTrue(insets.previewBottomInset > layout.shutterRowTopInset)
         assertTrue(layout.modeStripBottomInset > wide.previewBottomInset)
@@ -183,8 +183,8 @@ class CameraOverlayInsetsTest {
         )
         val layout = layoutFor(insets = insets, modeStripHeight = 64.dp)
 
-        assertTrue(layout.shutterDiameter > SQUARE_BUTTON_SIZE)
-        assertTrue(layout.shutterDiameter < CaptureButtonSize.Regular.diameter)
+        assertTrue(layout.shutterRow.shutterDiameter > SQUARE_BUTTON_SIZE)
+        assertTrue(layout.shutterRow.shutterDiameter < CaptureButtonSize.Regular.diameter)
         assertEquals(64.dp, layout.modeStripTopInset - layout.modeStripBottomInset)
         val spaceAboveShutter = insets.windowSize.height - layout.shutterRowTopInset
         assertTrue(spaceAboveShutter - insets.previewBounds.top > RULER_SIZE.height)
@@ -201,7 +201,7 @@ class CameraOverlayInsetsTest {
         expected: CaptureControlsLayout,
         actual: CaptureControlsLayout,
     ) {
-        assertEquals(expected.shutterDiameter, actual.shutterDiameter)
+        assertEquals(expected.shutterRow, actual.shutterRow)
         assertEquals(expected.shutterRowBottomInset, actual.shutterRowBottomInset)
         assertEquals(expected.modeStripBottomInset, actual.modeStripBottomInset)
         assertEquals(expected.settingsRowBottomInset, actual.settingsRowBottomInset)

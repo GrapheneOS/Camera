@@ -9,6 +9,7 @@ import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
 import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.ruler.RULER_SIZE
+import app.grapheneos.camera.ui.viewfinder.components.ShutterRowGeometry
 
 @Immutable
 internal data class CameraOverlayInsets(
@@ -89,7 +90,10 @@ internal data class CameraOverlayInsets(
             modeStripBottomInset = modeStripBottom,
             modeStripHeight = modeStripHeight,
             shutterRowBottomInset = shutterBottom,
-            shutterDiameter = shutterDiameter,
+            shutterRow = ShutterRowGeometry(
+                availableWidth = windowSize.width,
+                shutterDiameter = shutterDiameter,
+            ),
             zoomControlsBottomInset = maxOf(shutterTop, standardFrameInset),
         )
     }

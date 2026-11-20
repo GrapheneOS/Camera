@@ -75,15 +75,12 @@
     <string name="video_quality_sd">480p (SD)</string>
     <string name="video_quality_uhd">2160p (UHD)</string>
     <string name="video_quality_unknown">Unknown</string>
-    <string name="video_quality_uhd_short">4K</string>
-    <string name="video_quality_fhd_short">FHD</string>
-    <string name="video_quality_hd_short">HD</string>
-    <string name="video_quality_sd_short">SD</string>
 
     <string name="quick_settings_photo_title">Photo settings</string>
     <string name="quick_settings_video_title">Video settings</string>
     <string name="quick_settings_resolution">Resolution</string>
     <string name="quick_settings_copy_version">Copy app version</string>
+    <string name="quick_settings_scroll_to_top">Scroll to top</string>
     <string name="quick_settings_frame_rate">Frame rate</string>
     <string name="quick_settings_fps">%1$d fps</string>
     <string name="quick_settings_why_unavailable">Why some options are unavailable</string>
