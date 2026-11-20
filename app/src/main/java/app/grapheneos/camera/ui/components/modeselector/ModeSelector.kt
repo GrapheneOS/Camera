@@ -91,6 +91,7 @@ private fun ModeSelectorLayers(
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.labelLarge.copy(color = colors.contentColor)
+    val itemHeight = modeSelectorItemHeight()
     val itemActions = remember(labels, state, enabled, selectedIndex) {
         val selectActions = labels.mapIndexed { index, label ->
             CustomAccessibilityAction(label = label) {
@@ -118,6 +119,7 @@ private fun ModeSelectorLayers(
                     index = index,
                     selected = index == selectedIndex,
                     enabled = enabled,
+                    height = itemHeight,
                     state = state,
                     style = style,
                     highlightColor = colors.selectedContainerColor,

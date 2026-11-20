@@ -65,12 +65,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <View
-            android:id="@+id/bottom_row"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/bottom_row_height"
-            android:layout_alignParentBottom="true" />
-
         <LinearLayout
             android:id="@+id/qr_scan_toggles"
             android:layout_width="match_parent"

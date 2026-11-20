@@ -42,6 +42,10 @@ internal fun PreviewControls(
 ) {
     val zoom = control as? PreviewControlUiModel.Zoom
     val exposure = control as? PreviewControlUiModel.Exposure
+    val horizontalPadding = when {
+        exposure != null -> OVERLAY_ICON_BUTTON_SIZE + RESET_BUTTON_GAP * 2
+        else -> RESET_BUTTON_GAP
+    }
 
     Column(
         modifier = modifier,
@@ -65,7 +69,7 @@ internal fun PreviewControls(
                 onAction = onAction,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = OVERLAY_ICON_BUTTON_SIZE + RESET_BUTTON_GAP * 2),
+                    .padding(horizontal = horizontalPadding),
             )
             exposure?.let { visibleExposure ->
                 PreviewExposureReset(

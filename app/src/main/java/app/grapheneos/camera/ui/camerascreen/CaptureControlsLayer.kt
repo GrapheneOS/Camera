@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.camerascreen.gesture.rememberShutterDragZoom
 import app.grapheneos.camera.ui.components.motion.SETTLE_COLOR_SPEC
@@ -38,6 +38,7 @@ internal fun BoxScope.CaptureControlsLayer(
     uiState: ViewfinderUiState,
     previewOverlays: PreviewOverlaysScreenModel,
     insets: CameraOverlayInsets,
+    layout: CaptureControlsLayout,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onCaptureButtonClick: () -> Unit,
@@ -48,7 +49,7 @@ internal fun BoxScope.CaptureControlsLayer(
         insets = insets,
     )
     val buttonColors = animatePanelButtonColors(
-        onPanel = insets.previewBottom >= insets.shutterRowTop,
+        onPanel = insets.previewBottomInset >= layout.shutterRowTopInset,
     )
 
     ViewfinderShutterRow(
@@ -59,12 +60,14 @@ internal fun BoxScope.CaptureControlsLayer(
         onShutterDrag = onShutterDrag,
         modifier = Modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = insets.shutterRowBottom),
+            .padding(bottom = layout.shutterRowBottomInset),
         buttonColors = buttonColors,
+        shutterDiameter = layout.shutterDiameter,
     )
     ModeStripSlot(
         uiState = uiState,
-        insets = insets,
+        previewBottomInset = insets.previewBottomInset,
+        layout = layout,
         sheetState = sheetState,
         onSheetOpenChange = onSheetOpenChange,
         onAction = onAction,
@@ -106,15 +109,17 @@ private fun animatePanelButtonColors(onPanel: Boolean): SquareButtonColors {
 @Composable
 private fun BoxScope.ModeStripSlot(
     uiState: ViewfinderUiState,
-    insets: CameraOverlayInsets,
+    previewBottomInset: Dp,
+    layout: CaptureControlsLayout,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
 ) {
+    val colors = MaterialTheme.cameraColors
     val labelColor by animateColorAsState(
         targetValue = when {
-            insets.previewBottom >= insets.modeStripTop -> MaterialTheme.cameraColors.onBackground
-            else -> MaterialTheme.cameraColors.overlay
+            previewBottomInset >= layout.modeStripTopInset -> colors.onBackground
+            else -> colors.overlay
         },
         animationSpec = SETTLE_COLOR_SPEC,
     )
@@ -122,8 +127,8 @@ private fun BoxScope.ModeStripSlot(
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = insets.modeStripBottom)
-            .height(insets.modeStripTop - insets.modeStripBottom),
+            .padding(bottom = layout.modeStripBottomInset)
+            .height(layout.modeStripHeight),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -138,7 +143,6 @@ private fun BoxScope.ModeStripSlot(
                 onAction = onAction,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentHeight(unbounded = true)
                     .quickSettingsSheetDrag(
                         state = sheetState,
                         onSettle = onSheetOpenChange,

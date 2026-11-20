@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.DpSize
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -54,6 +55,7 @@ import app.grapheneos.camera.ui.camerascreen.HiddenStatusBar
 import app.grapheneos.camera.ui.camerasettings.navigation.CameraSettingsIntents
 import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.components.focusindicator.FOCUS_INDICATOR_SIZE
+import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
 import app.grapheneos.camera.ui.core.gesture.MIN_FLING_DISTANCE
 import app.grapheneos.camera.ui.core.gesture.SETTLE_VELOCITY
@@ -233,6 +235,7 @@ open class MainActivity : AppCompatActivity() {
     )
 
     private var overlayInsets by mutableStateOf(CameraOverlayInsets())
+    private var bottomWindowInset = 0
 
     private val quickSettingsSheet by lazy {
         val density = Density(context = this)
@@ -471,8 +474,6 @@ open class MainActivity : AppCompatActivity() {
 
         setContentView(binding.getRoot())
 
-        var isInsetSet = false
-
         val hiddenStatusBar = HiddenStatusBar(
             window = window,
             view = rootView,
@@ -483,8 +484,9 @@ open class MainActivity : AppCompatActivity() {
             hiddenStatusBar.onWindowInsetsApplied(windowInsets)
 
             val insets = windowInsets.getInsetsIgnoringVisibility(
-                WindowInsetsCompat.Type.systemBars()
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
+            bottomWindowInset = insets.bottom
 
             view.layoutParams = (view.layoutParams as ViewGroup.MarginLayoutParams).let {
                 it.setMargins(
@@ -497,42 +499,17 @@ open class MainActivity : AppCompatActivity() {
                 it
             }
 
-            binding.bottomRow.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = insets.bottom +
-                    resources.getDimensionPixelSize(R.dimen.bottom_row_above_navigation_bar)
+            val topBarBelowStatusBar = resources.getDimensionPixelSize(
+                R.dimen.top_bar_below_status_bar,
+            )
+            val minimumTopBarHeight = with(Density(context = this)) {
+                OVERLAY_ICON_BUTTON_SIZE.roundToPx()
             }
-
-            if (insets.top != 0 && !isInsetSet) {
-                val topBarBelowStatusBar = resources.getDimensionPixelSize(
-                    R.dimen.top_bar_below_status_bar,
-                )
-
-                binding.mainFrame.layoutParams =
-                    (binding.mainFrame.layoutParams as ViewGroup.MarginLayoutParams).let {
-                        it.setMargins(
-                            it.leftMargin,
-                            insets.top + topBarBelowStatusBar,
-                            it.rightMargin,
-                            it.bottomMargin,
-                        )
-
-                        it
-                    }
-
-                qrScanToggles.layoutParams =
-                    (qrScanToggles.layoutParams as ViewGroup.MarginLayoutParams).let {
-                        it.setMargins(
-                            it.leftMargin,
-                            (16 * resources.displayMetrics.density.toInt()) +
-                                insets.top,
-                            it.rightMargin,
-                            it.bottomMargin,
-                        )
-
-                        it
-                    }
-
-                isInsetSet = true
+            binding.mainFrame.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = maxOf(insets.top + topBarBelowStatusBar, minimumTopBarHeight)
+            }
+            qrScanToggles.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = (16 * resources.displayMetrics.density.toInt()) + insets.top
             }
 
             WindowInsetsCompat.CONSUMED
@@ -596,16 +573,18 @@ open class MainActivity : AppCompatActivity() {
 
             overlayInsets = with(Density(context = this)) {
                 CameraOverlayInsets(
-                    height = overlay.height.toDp(),
+                    windowSize = DpSize(
+                        width = overlay.width.toDp(),
+                        height = overlay.height.toDp(),
+                    ),
+                    topBarHeight = (binding.mainFrame.top - overlay.top).toDp(),
+                    bottomWindowInset = bottomWindowInset.toDp(),
                     previewBounds = DpRect(
                         left = previewBounds.left.toDp(),
                         top = previewBounds.top.toDp(),
                         right = previewBounds.right.toDp(),
                         bottom = previewBounds.bottom.toDp(),
                     ),
-                    previewBottom = (overlay.height - previewBounds.bottom).toDp(),
-                    bottomRow = (overlay.bottom - binding.bottomRow.bottom).toDp(),
-                    bottomRowTop = (overlay.bottom - binding.bottomRow.top).toDp(),
                 )
             }
         }

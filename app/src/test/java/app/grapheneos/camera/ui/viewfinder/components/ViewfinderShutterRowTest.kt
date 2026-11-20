@@ -1,8 +1,10 @@
 package app.grapheneos.camera.ui.viewfinder.components
 
 import android.content.Context
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -24,6 +27,7 @@ import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.EndButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
 import org.junit.Assert.assertEquals
@@ -57,6 +61,39 @@ class ViewfinderShutterRowTest {
 
             return composeRule.onNodeWithContentDescription(description)
         }
+
+    @Test
+    fun narrowShutterRow_keepsTheSideButtonsSymmetric() {
+        composeRule.setContent {
+            CameraTheme {
+                ViewfinderShutterRow(
+                    shutterRow = ShutterRowUiModel(
+                        startButton = StartButtonUiModel.Gallery(),
+                        endButton = EndButtonUiModel.LensSwitch(),
+                    ),
+                    lensFacing = LensFacing.BACK,
+                    onCaptureButtonClick = {},
+                    onAction = {},
+                    modifier = Modifier.width(180.dp),
+                )
+            }
+        }
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val lensSwitchLabel = context.getString(R.string.flip_camera)
+        val lensSwitch = composeRule.onNodeWithContentDescription(lensSwitchLabel)
+        val start = gallery.fetchSemanticsNode().boundsInRoot
+        val center = shutter.fetchSemanticsNode().boundsInRoot
+        val end = lensSwitch.fetchSemanticsNode().boundsInRoot
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+
+        assertTrue(start.left >= root.left)
+        assertTrue(end.right <= root.right)
+        assertTrue(start.right <= center.left)
+        assertTrue(end.left >= center.right)
+        assertEquals(start.width, end.width, 1f)
+        assertEquals(center.center.x - start.center.x, end.center.x - center.center.x, 1f)
+    }
 
     @Test
     fun aVerticalStart_zoomsInDpAndStillLocks() {

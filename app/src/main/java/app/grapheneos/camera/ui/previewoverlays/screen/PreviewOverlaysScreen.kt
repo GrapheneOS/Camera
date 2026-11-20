@@ -35,12 +35,12 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.PreviewOverlaysU
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val CONTROLS_GAP = 32.dp
+private val CONTROLS_GAP = 8.dp
 
 @Composable
 internal fun PreviewOverlaysScreen(
     previewBounds: DpRect,
-    shutterRowInset: Dp,
+    controlsInset: Dp,
     modifier: Modifier = Modifier,
     screenModel: PreviewOverlaysScreenModel = viewModel<PreviewOverlaysViewModel>(),
 ) {
@@ -58,7 +58,7 @@ internal fun PreviewOverlaysScreen(
         level = level,
         zoomRatio = { zoomRatio.value },
         previewBounds = previewBounds,
-        shutterRowInset = shutterRowInset,
+        controlsInset = controlsInset,
         modifier = modifier,
         onAction = screenModel::onAction,
     )
@@ -70,7 +70,7 @@ private fun PreviewOverlaysContent(
     level: State<LevelUiState>,
     zoomRatio: () -> Float,
     previewBounds: DpRect,
-    shutterRowInset: Dp,
+    controlsInset: Dp,
     modifier: Modifier = Modifier,
     onAction: (Action) -> Unit = {},
 ) {
@@ -88,7 +88,7 @@ private fun PreviewOverlaysContent(
             onAction = onAction,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = shutterRowInset + CONTROLS_GAP),
+                .padding(bottom = controlsInset + CONTROLS_GAP),
         )
     }
 }
@@ -147,7 +147,7 @@ private fun PreviewOverlaysPreview() {
                     right = 240.dp,
                     bottom = 320.dp,
                 ),
-                shutterRowInset = 0.dp,
+                controlsInset = 0.dp,
             )
         }
     }
