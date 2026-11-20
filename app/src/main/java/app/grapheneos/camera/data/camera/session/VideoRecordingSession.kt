@@ -7,6 +7,7 @@ import androidx.camera.video.Recording
 import app.grapheneos.camera.data.camera.mapper.RecordingEventMapper
 import app.grapheneos.camera.data.camera.model.RecordingEvent
 import app.grapheneos.camera.data.camera.model.RecordingRequest
+import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.di.core.MainImmediateDispatcher
 import java.util.concurrent.Executor
 import javax.inject.Inject
@@ -112,7 +113,10 @@ internal class VideoRecordingSessionImpl @Inject constructor(
     override fun setLightEnabled(enabled: Boolean) {
         if (recording == null) return
 
-        torchControl.enable(enabled)
+        if (cameraSession.boundCamera.value?.recordingLight() == FlashMode.ON) {
+            torchControl.enable(enabled)
+        }
+
         _isLightEnabled.value = enabled
     }
 

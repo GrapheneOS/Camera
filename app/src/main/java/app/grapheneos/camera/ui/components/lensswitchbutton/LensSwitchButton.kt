@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.squarebutton.SquareButton
@@ -35,10 +37,14 @@ internal fun LensSwitchButton(
     colors: SquareButtonColors = SquareButtonColors.fromTheme(),
     interactionSource: MutableInteractionSource? = null,
 ) {
+    val hapticFeedback = LocalHapticFeedback.current
     val turn = animateFlipTurn(flipped = flipped)
 
     SquareButton(
-        onClick = onClick,
+        onClick = {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+            onClick()
+        },
         modifier = modifier,
         enabled = enabled,
         colors = colors,
