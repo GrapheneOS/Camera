@@ -37,7 +37,10 @@ internal class LicensesEffectHandlerImpl(
 
     private fun openUrl(url: String) {
         try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            val intent = Intent(Intent.ACTION_VIEW, url.toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+            activity.startActivity(intent)
         } catch (exception: ActivityNotFoundException) {
             Log.w(TAG, "No app opens $url", exception)
         }
