@@ -179,6 +179,8 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
                 state.isCaptureSession -> null
                 else -> StartButtonUiModel.Gallery(
                     thumbnail = state.gallery.thumbnail,
+                    animateChange = state.gallery.animateThumbnailChange,
+                    isEmpty = state.gallery.isThumbnailLoaded && state.gallery.thumbnail == null,
                     isAwaitingThumbnail = state.capture.picture.isAwaitingThumbnail,
                     enabled = interactions.canOpenGallery,
                 )

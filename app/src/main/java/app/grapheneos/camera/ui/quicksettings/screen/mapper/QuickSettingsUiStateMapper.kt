@@ -190,8 +190,10 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
         state: QuickSettingsState,
         camera: BoundCamera,
     ): Boolean? {
+        val includeAudio = state.settings.includeAudio
+
         return when {
-            !state.isRecording && camera.isVideoMode -> state.settings.includeAudio
+            camera.isVideoMode && (includeAudio || !state.isRecording) -> includeAudio
             else -> null
         }
     }

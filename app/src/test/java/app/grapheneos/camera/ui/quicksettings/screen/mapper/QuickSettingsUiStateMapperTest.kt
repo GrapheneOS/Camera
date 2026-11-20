@@ -208,7 +208,7 @@ class QuickSettingsUiStateMapperTest {
     }
 
     @Test
-    fun whileRecording_offersOnlyTheLights() {
+    fun whileRecording_offersOnlyTheLightsAndTheSound() {
         val state = map(
             camera = BOOSTED_VIDEO_CAMERA.copy(
                 lensFacing = LensFacing.FRONT,
@@ -220,7 +220,7 @@ class QuickSettingsUiStateMapperTest {
         assertNotNull(state.flash)
         assertNull(state.videoQuality)
         assertNull(state.videoFrameRate)
-        assertNull(state.audio)
+        assertNotNull(state.audio)
         assertFalse(map(camera = null, isRecording = true).settingsButtonVisible)
         assertFalse(state.settingsButtonVisible)
         assertTrue(map(camera = VIDEO_CAMERA).settingsButtonVisible)
@@ -265,6 +265,17 @@ class QuickSettingsUiStateMapperTest {
             lit.flash,
         )
         assertEquals(FlashMode.OFF, unlit.flash?.selected)
+    }
+
+    @Test
+    fun aRecordingWithoutSound_offersNoSoundRow() {
+        val state = map(
+            settings = CameraSettings(includeAudio = false),
+            camera = VIDEO_CAMERA,
+            isRecording = true,
+        )
+
+        assertNull(state.audio)
     }
 
     @Test

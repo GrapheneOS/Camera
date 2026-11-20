@@ -21,6 +21,11 @@ internal data class CameraOverlayInsets(
     val bottomRowTop: Dp = 0.dp,
 ) {
 
+    val isMeasured: Boolean
+        get() {
+            return height > 0.dp
+        }
+
     val previewCenterY: Dp
         get() {
             return (previewBounds.top + previewBounds.bottom) / 2

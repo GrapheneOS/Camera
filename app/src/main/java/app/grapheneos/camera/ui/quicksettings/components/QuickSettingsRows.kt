@@ -166,7 +166,7 @@ private fun VideoRows(
             icon = { frameRate -> frameRateIcon(frameRate) },
         )
     }
-    AudioRows(
+    AudioRow(
         audio = uiState.audio,
         recordingMuted = recordingMuted,
         enabled = enabled,
@@ -176,7 +176,7 @@ private fun VideoRows(
 }
 
 @Composable
-private fun AudioRows(
+private fun AudioRow(
     audio: Boolean?,
     recordingMuted: Boolean?,
     enabled: Boolean,
@@ -184,27 +184,19 @@ private fun AudioRows(
     onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
     AnimatedSettingRow(
-        setting = audio,
+        setting = recordingMuted?.let { muted -> !muted } ?: audio,
         enabled = enabled,
-    ) { includesAudio, rowEnabled ->
+    ) { audible, rowEnabled ->
         QuickSettingsRow(
             enabled = rowEnabled,
             label = stringResource(R.string.include_audio),
-            checked = includesAudio,
-            onToggle = { onAction(RequiresIdleRecorder.AudioToggled(enabled = it)) },
-            offIcon = Icons.Outlined.MicOff,
-            onIcon = Icons.Outlined.Mic,
-        )
-    }
-    AnimatedSettingRow(
-        setting = recordingMuted,
-        enabled = enabled,
-    ) { muted, rowEnabled ->
-        QuickSettingsRow(
-            enabled = rowEnabled,
-            label = stringResource(R.string.include_audio),
-            checked = !muted,
-            onToggle = { audible -> onRecordingMutedChange(!audible) },
+            checked = audible,
+            onToggle = { checked ->
+                when {
+                    recordingMuted != null -> onRecordingMutedChange(!checked)
+                    else -> onAction(RequiresIdleRecorder.AudioToggled(enabled = checked))
+                }
+            },
             offIcon = Icons.Outlined.MicOff,
             onIcon = Icons.Outlined.Mic,
         )

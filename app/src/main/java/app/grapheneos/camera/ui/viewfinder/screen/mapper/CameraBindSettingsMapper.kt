@@ -5,6 +5,7 @@ import app.grapheneos.camera.data.camera.model.PhotoBindSettings
 import app.grapheneos.camera.data.camera.model.QrBindSettings
 import app.grapheneos.camera.data.camera.model.QuickVideoBindSettings
 import app.grapheneos.camera.data.camera.model.VideoBindSettings
+import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.JpegQuality
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderBindTarget
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
@@ -46,7 +47,7 @@ internal class CameraBindSettingsMapperImpl @Inject constructor() : CameraBindSe
             quickVideo = QuickVideoBindSettings(
                 quality = state.quickVideoQuality,
                 mirrorOnFrontCamera = settings.keepSelfiesAsSeen,
-            ).takeIf { state.isPhotoMode() && !state.isCaptureSession },
+            ).takeIf { state.mode == CameraMode.CAMERA && !state.isCaptureSession },
             qr = QrBindSettings(
                 lensFacing = target.qrLensFacing,
                 barcodeFormats = state.barcodeFormats(),

@@ -21,6 +21,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderHost
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderDialog
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderGalleryState
 import io.mockk.CapturingSlot
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -39,6 +40,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -77,7 +79,7 @@ class ViewfinderGalleryDelegateTest {
             every { capturedItemSession.lastCapturedItem } returns ITEM
             val delegate = createDelegate()
 
-            delegate.refreshThumbnail()
+            delegate.refreshThumbnail(animateChange = false)
             assertNull(thumbnail())
 
             prepared.complete(Unit)
@@ -103,8 +105,8 @@ class ViewfinderGalleryDelegateTest {
                 loadedThumbnail = loadingInTurn(THUMBNAIL, createBitmap(1, 1)),
             )
 
-            delegate.refreshThumbnail()
-            delegate.refreshThumbnail()
+            delegate.refreshThumbnail(animateChange = false)
+            delegate.refreshThumbnail(animateChange = false)
 
             assertSame(THUMBNAIL, thumbnail())
         }
@@ -119,10 +121,46 @@ class ViewfinderGalleryDelegateTest {
                 loadedThumbnail = loadingInTurn(THUMBNAIL, reloaded),
             )
 
-            delegate.refreshThumbnail()
-            delegate.refreshThumbnail()
+            delegate.refreshThumbnail(animateChange = false)
+            delegate.refreshThumbnail(animateChange = false)
 
             assertSame(reloaded, thumbnail())
+        }
+    }
+
+    @Test
+    fun refreshThumbnail_ofAnItemFromBefore_doesNotAnimate() {
+        runTest {
+            every { capturedItemSession.lastCapturedItem } returns ITEM
+            val delegate = createDelegate()
+
+            delegate.refreshThumbnail(animateChange = false)
+
+            assertTrue(gallery().isThumbnailLoaded)
+            assertFalse(gallery().animateThumbnailChange)
+        }
+    }
+
+    @Test
+    fun refreshThumbnail_ofASavedRecording_animates() {
+        runTest {
+            every { capturedItemSession.lastCapturedItem } returns ITEM
+            val delegate = createDelegate()
+
+            delegate.refreshThumbnail(animateChange = true)
+
+            assertTrue(gallery().animateThumbnailChange)
+        }
+    }
+
+    @Test
+    fun showThumbnail_ofACapture_animates() {
+        runTest {
+            val delegate = createDelegate()
+
+            delegate.showThumbnail(THUMBNAIL)
+
+            assertTrue(gallery().animateThumbnailChange)
         }
     }
 
@@ -142,7 +180,7 @@ class ViewfinderGalleryDelegateTest {
             val delegate = createDelegate()
             delegate.showThumbnail(THUMBNAIL)
 
-            delegate.refreshThumbnail()
+            delegate.refreshThumbnail(animateChange = false)
 
             assertNull(thumbnail())
         }
@@ -168,7 +206,7 @@ class ViewfinderGalleryDelegateTest {
             val delegate = createDelegate(loadedThumbnail = { loaded.await() })
             val captured = createBitmap(2, 2)
 
-            delegate.refreshThumbnail()
+            delegate.refreshThumbnail(animateChange = false)
             delegate.showThumbnail(captured)
             loaded.complete(THUMBNAIL)
 
@@ -306,7 +344,11 @@ class ViewfinderGalleryDelegateTest {
     }
 
     private fun thumbnail(): Bitmap? {
-        return stateHolder.state.value.gallery.thumbnail
+        return gallery().thumbnail
+    }
+
+    private fun gallery(): ViewfinderGalleryState {
+        return stateHolder.state.value.gallery
     }
 
     private fun TestScope.createDelegate(

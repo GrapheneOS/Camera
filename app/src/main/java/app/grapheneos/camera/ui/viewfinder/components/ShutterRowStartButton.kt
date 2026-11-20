@@ -92,6 +92,7 @@ private fun GalleryButton(
         image = image,
         onClick = { onAction(CaptureAction.GalleryClicked) },
         modifier = Modifier.semantics { contentDescription = description },
+        animateImageChange = gallery.animateChange,
         enabled = gallery.enabled,
         progress = when {
             showsProgress -> RingProgress.Indeterminate
@@ -99,7 +100,7 @@ private fun GalleryButton(
         },
         onLongClick = { onAction(CaptureAction.GalleryLongClicked) },
         onLongClickLabel = stringResource(R.string.share_last_capture),
-        placeholderIcon = Icons.Rounded.PhotoLibrary,
+        placeholderIcon = Icons.Rounded.PhotoLibrary.takeIf { gallery.isEmpty },
         colors = ThumbnailButtonColors.fromTheme().copy(buttonColors = colors),
     )
 }
