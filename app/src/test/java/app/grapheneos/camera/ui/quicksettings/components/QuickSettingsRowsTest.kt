@@ -198,14 +198,14 @@ class QuickSettingsRowsTest {
     }
 
     @Test
-    fun audioRow_duringARecording_mutesTheRecordingAndLeavesTheSetting() {
+    fun audioRow_duringARecording_isOneRowThatMutesTheRecording() {
         val actions = mutableListOf<QuickSettingsAction>()
         val mutes = mutableListOf<Boolean>()
         composeRule.setContent {
             CameraTheme {
                 Column(modifier = Modifier.width(400.dp)) {
                     QuickSettingsRows(
-                        uiState = QuickSettingsUiState(),
+                        uiState = QuickSettingsUiState(audio = true),
                         recordingMuted = false,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },

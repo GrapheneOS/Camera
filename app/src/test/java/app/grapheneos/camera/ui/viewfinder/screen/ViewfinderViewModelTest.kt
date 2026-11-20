@@ -415,7 +415,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(LifecycleAction.ScreenResumed)
 
-            verify(exactly = 1) { galleryDelegate.refreshThumbnail() }
+            verify(exactly = 1) { galleryDelegate.refreshThumbnail(animateChange = false) }
         }
     }
 

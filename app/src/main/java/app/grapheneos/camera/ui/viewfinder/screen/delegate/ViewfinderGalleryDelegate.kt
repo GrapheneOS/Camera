@@ -36,7 +36,7 @@ interface ViewfinderGalleryDelegate {
 
     fun onScreenDestroyed()
 
-    fun refreshThumbnail()
+    fun refreshThumbnail(animateChange: Boolean)
 
     fun showThumbnail(thumbnail: Bitmap?)
 
@@ -93,7 +93,7 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
         host = null
     }
 
-    override fun refreshThumbnail() {
+    override fun refreshThumbnail(animateChange: Boolean) {
         val thumbnailSize = host?.thumbnailSize ?: return
 
         thumbnailLoad?.cancel()
@@ -115,6 +115,7 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
                 setThumbnail(
                     thumbnail = thumbnail,
                     item = item,
+                    animateChange = animateChange,
                 )
             }
         }
@@ -126,6 +127,7 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
         setThumbnail(
             thumbnail = thumbnail,
             item = capturedItemSession.lastCapturedItem,
+            animateChange = true,
         )
     }
 
@@ -193,11 +195,14 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
     private fun setThumbnail(
         thumbnail: Bitmap?,
         item: CapturedItem?,
+        animateChange: Boolean,
     ) {
         updateGallery { gallery ->
             gallery.copy(
                 thumbnail = thumbnail,
                 thumbnailItem = item.takeIf { thumbnail != null },
+                isThumbnailLoaded = true,
+                animateThumbnailChange = animateChange,
             )
         }
     }

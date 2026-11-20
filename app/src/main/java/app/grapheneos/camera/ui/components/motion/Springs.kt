@@ -6,6 +6,7 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -35,6 +36,10 @@ internal val PUNCH_SPEC = FloatSpringSpec(
 internal val SETTLE_SPEC = springOf<Float>(dampingRatio = SETTLE_DAMPING)
 internal val SETTLE_SIZE_SPEC = springOf<IntSize>(dampingRatio = SETTLE_DAMPING)
 internal val SETTLE_COLOR_SPEC = springOf<Color>(dampingRatio = SETTLE_DAMPING)
+internal val SETTLE_RECT_SPEC = springOf(
+    dampingRatio = SETTLE_DAMPING,
+    visibilityThreshold = Rect.VisibilityThreshold,
+)
 
 internal val QUICK_SPEC: SpringSpec<Float> = spring(stiffness = Spring.StiffnessMedium)
 internal val QUICK_COLOR_SPEC: SpringSpec<Color> = spring(stiffness = Spring.StiffnessMedium)

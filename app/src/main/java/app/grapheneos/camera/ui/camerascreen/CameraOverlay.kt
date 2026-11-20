@@ -27,6 +27,8 @@ internal fun CameraOverlay(
     onQuickSettingsNavigate: (QuickSettingsNavEvent) -> Unit,
     onCaptureButtonClick: () -> Unit,
 ) {
+    if (!insets.isMeasured) return
+
     ViewfinderOverlay(screenModel = viewfinder) { uiState ->
         val controlsShown = uiState.isSettingsPanelAvailable &&
             !uiState.captureResult.visible &&

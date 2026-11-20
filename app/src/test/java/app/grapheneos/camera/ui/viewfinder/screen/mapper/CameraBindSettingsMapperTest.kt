@@ -78,8 +78,8 @@ class CameraBindSettingsMapperTest {
     }
 
     @Test
-    fun quickVideo_isOnlyOfferedBesideAPhotoTheAppKeeps() {
-        val photo = ViewfinderState(mode = CameraMode.NIGHT, requiresVideoModeOnly = false)
+    fun quickVideo_isOnlyOfferedInThePhotoMode() {
+        val photo = ViewfinderState(mode = CameraMode.CAMERA, requiresVideoModeOnly = false)
         val target = ViewfinderBindTarget(qrLensFacing = LensFacing.BACK)
 
         val quickVideos = listOf(
@@ -87,10 +87,11 @@ class CameraBindSettingsMapperTest {
             photo.copy(isCaptureSession = true),
             photo.copy(mode = CameraMode.VIDEO),
             photo.copy(mode = CameraMode.QR_SCAN),
+            photo.copy(mode = CameraMode.NIGHT),
         ).map { state -> mapper.map(state = state, target = target).quickVideo }
 
         assertNotNull(quickVideos[0])
-        assertEquals(listOf(null, null, null), quickVideos.drop(1))
+        assertEquals(listOf(null, null, null, null), quickVideos.drop(1))
     }
 
     @Test

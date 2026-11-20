@@ -75,7 +75,6 @@ internal fun ViewfinderModeStrip(
     )
 }
 
-// The settings sheet slides up over the labels.
 @Composable
 private fun modeStripColors(
     contentColor: Color,
