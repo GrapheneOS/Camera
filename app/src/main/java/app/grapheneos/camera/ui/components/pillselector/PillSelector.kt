@@ -32,10 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -203,6 +205,7 @@ private fun <Item> RowScope.PillSelectorEntryItem(
 ) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
+    val hapticFeedback = LocalHapticFeedback.current
     val leftPadding = with(density) { padding.calculateLeftPadding(layoutDirection).roundToPx() }
     val rightPadding = with(density) { padding.calculateRightPadding(layoutDirection).roundToPx() }
     var contentWidth by remember { mutableIntStateOf(0) }
@@ -238,7 +241,12 @@ private fun <Item> RowScope.PillSelectorEntryItem(
         PillSelectorItem(
             selected = selected,
             enabled = enabled && entry.isShown,
-            onClick = { onIndexSelected(index) },
+            onClick = {
+                if (!selected) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                onIndexSelected(index)
+            },
             selection = selection,
             index = index,
             colors = colors,

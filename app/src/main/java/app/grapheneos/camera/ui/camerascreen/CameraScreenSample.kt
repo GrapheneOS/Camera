@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,6 +77,7 @@ import app.grapheneos.camera.ui.statusbar.screen.mapper.StatusBarUiStateMapperIm
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarState
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarUiState
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
+import app.grapheneos.camera.ui.viewfinder.components.cameraModeLabel
 
 private const val SCREEN_WIDTH_DP = 376
 private const val SCREEN_HEIGHT_DP = 835
@@ -310,7 +312,7 @@ private fun SampleShutterControls(
         }
         Spacer(modifier = Modifier.height(SHUTTER_ROW_BOTTOM_PADDING))
         ModeSelector(
-            labels = SAMPLE_MODES.map { mode -> mode.name },
+            labels = SAMPLE_MODES.map { mode -> stringResource(cameraModeLabel(mode)) },
             selectedIndex = state.modeIndex,
             onModeSelected = state::selectMode,
             modifier = Modifier.fillMaxWidth(),

@@ -22,6 +22,8 @@ internal interface CaptureButtonGestureListener {
     val holdTargets: List<CaptureButtonTarget>
     val layoutDirection: LayoutDirection
 
+    fun onPress()
+
     fun onClick()
 
     fun onHoldStart()
@@ -114,6 +116,10 @@ private class CaptureButtonGestureListenerImpl(
         get() {
             return currentLayoutDirection.value
         }
+
+    override fun onPress() {
+        currentHapticFeedback.value.performHapticFeedback(HapticFeedbackType.VirtualKey)
+    }
 
     override fun onClick() {
         if (currentEnabled.value) {

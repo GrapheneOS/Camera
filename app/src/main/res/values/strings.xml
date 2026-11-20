@@ -19,14 +19,14 @@
     <string name="settings">Settings</string>
     <string name="show_details">Show details</string>
 
-    <string name="auto_mode">AUTO</string>
-    <string name="camera">CAMERA</string>
-    <string name="face_retouch_mode">FACE RETOUCH</string>
+    <string name="auto_mode">Auto</string>
+    <string name="camera">Camera</string>
+    <string name="face_retouch_mode">Face Retouch</string>
     <string name="hdr_mode">HDR</string>
-    <string name="night_mode">NIGHT</string>
-    <string name="portrait_mode">PORTRAIT</string>
-    <string name="qr_scan_mode">QR SCAN</string>
-    <string name="video">VIDEO</string>
+    <string name="night_mode">Night</string>
+    <string name="portrait_mode">Portrait</string>
+    <string name="qr_scan_mode">QR Scan</string>
+    <string name="video">Video</string>
 
     <string name="cancel_timer">Cancel Timer</string>
     <string name="capture">Capture</string>

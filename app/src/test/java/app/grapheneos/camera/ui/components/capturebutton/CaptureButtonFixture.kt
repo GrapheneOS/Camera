@@ -2,12 +2,16 @@ package app.grapheneos.camera.ui.components.capturebutton
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -35,6 +39,7 @@ internal class CaptureButtonFixture(
     var drag = Offset.Zero
         private set
     val holdEnds = mutableListOf<CaptureButtonHoldEnd>()
+    val haptics = mutableListOf<HapticFeedbackType>()
     val holdState = CaptureButtonHoldState()
     var isPressed = false
         private set
@@ -50,33 +55,40 @@ internal class CaptureButtonFixture(
     var holdTargets by mutableStateOf<List<CaptureButtonTarget>>(emptyList())
 
     private val interactionSource = MutableInteractionSource()
+    private val hapticFeedback = object : HapticFeedback {
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            haptics += hapticFeedbackType
+        }
+    }
 
     fun setContent() {
         composeRule.setContent {
             isPressed = interactionSource.collectIsPressedAsState().value
 
             CameraTheme {
-                if (isShown) {
-                    CaptureButton(
-                        onClick = { clicks += 1 },
-                        core = ShutterCore.Disc,
-                        modifier = Modifier.semantics { contentDescription = DESCRIPTION },
-                        size = size,
-                        tone = tone,
-                        enabled = enabled,
-                        progress = progress,
-                        trigger = trigger,
-                        icon = icon,
-                        onHoldStart = when {
-                            isHoldEnabled -> ::countHoldStart
-                            else -> null
-                        },
-                        onHoldDrag = { delta -> drag += delta },
-                        onHoldEnd = { end -> holdEnds += end },
-                        holdTargets = holdTargets,
-                        holdState = holdState,
-                        interactionSource = interactionSource,
-                    )
+                CompositionLocalProvider(LocalHapticFeedback provides hapticFeedback) {
+                    if (isShown) {
+                        CaptureButton(
+                            onClick = { clicks += 1 },
+                            core = ShutterCore.Disc,
+                            modifier = Modifier.semantics { contentDescription = DESCRIPTION },
+                            size = size,
+                            tone = tone,
+                            enabled = enabled,
+                            progress = progress,
+                            trigger = trigger,
+                            icon = icon,
+                            onHoldStart = when {
+                                isHoldEnabled -> ::countHoldStart
+                                else -> null
+                            },
+                            onHoldDrag = { delta -> drag += delta },
+                            onHoldEnd = { end -> holdEnds += end },
+                            holdTargets = holdTargets,
+                            holdState = holdState,
+                            interactionSource = interactionSource,
+                        )
+                    }
                 }
             }
         }
