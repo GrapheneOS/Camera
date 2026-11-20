@@ -126,6 +126,7 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
             isCurrentValueVisible = state.zoom.pendingPreset == null,
             isExpanded = state.zoom.isExpanded,
             isPinching = state.zoom.isPreviewPinching,
+            holdsAtStops = !content.isRecording,
         )
     }
 

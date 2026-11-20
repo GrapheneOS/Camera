@@ -13,6 +13,7 @@ internal sealed interface PreviewControlUiModel {
         val isCurrentValueVisible: Boolean = true,
         val isExpanded: Boolean = false,
         val isPinching: Boolean = false,
+        val holdsAtStops: Boolean = true,
     ) : PreviewControlUiModel
 
     @Immutable
