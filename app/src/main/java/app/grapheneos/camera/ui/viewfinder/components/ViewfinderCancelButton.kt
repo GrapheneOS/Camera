@@ -16,6 +16,7 @@ import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 internal fun ViewfinderCancelButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val description = stringResource(R.string.cancel)
 
@@ -23,6 +24,7 @@ internal fun ViewfinderCancelButton(
         onClick = onClick,
         icon = Icons.Rounded.Close,
         modifier = modifier.semantics { contentDescription = description },
+        enabled = enabled,
     )
 }
 

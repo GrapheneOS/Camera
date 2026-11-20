@@ -11,11 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.camerascreen.gesture.rememberShutterDragZoom
 import app.grapheneos.camera.ui.components.motion.SETTLE_COLOR_SPEC
-import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenModel
@@ -30,8 +30,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Capture
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 
 private val CANCEL_BUTTON_PADDING = 16.dp
-
-internal val CANCEL_BUTTON_SPACE = CANCEL_BUTTON_PADDING + OVERLAY_ICON_BUTTON_SIZE
 
 @Composable
 internal fun BoxScope.CaptureControlsLayer(
@@ -76,8 +74,13 @@ internal fun BoxScope.CaptureControlsLayer(
         ViewfinderCancelButton(
             onClick = { onAction(CaptureAction.CancelClicked) },
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(all = CANCEL_BUTTON_PADDING),
+                .align(Alignment.TopEnd)
+                .padding(
+                    end = CANCEL_BUTTON_PADDING,
+                    top = insets.previewBounds.top + CANCEL_BUTTON_PADDING,
+                )
+                .graphicsLayer { alpha = 1f - sheetState.visibleFraction() },
+            enabled = sheetState.isHidden,
         )
     }
 }

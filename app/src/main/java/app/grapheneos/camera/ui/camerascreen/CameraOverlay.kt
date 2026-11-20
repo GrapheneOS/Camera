@@ -64,7 +64,6 @@ internal fun CameraOverlay(
                 visible = controls.statusBarVisible,
                 enabled = controls.enabled && sheetState.isHidden,
                 height = insets.previewBounds.top,
-                reserveCancelButtonSpace = uiState.cancelButtonVisible,
                 sheetState = sheetState,
                 onAction = viewfinder::onAction,
             )
@@ -93,7 +92,9 @@ internal fun CameraOverlay(
     }
 }
 
-private class OverlayControls(uiState: ViewfinderUiState) {
+private class OverlayControls(
+    uiState: ViewfinderUiState,
+) {
     private val isModeSwitching = uiState.modeTabs.isSwitching
     val settingsVisible = uiState.isSettingsPanelAvailable &&
         !uiState.captureResult.visible &&
