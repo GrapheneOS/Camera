@@ -15,6 +15,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsNavEvent
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreenModel
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderOverlay
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderScreenModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 
 @Composable
 internal fun CameraOverlay(
@@ -36,14 +37,7 @@ internal fun CameraOverlay(
     val previewBounds = insets.visiblePreviewBounds
 
     ViewfinderOverlay(screenModel = viewfinder) { uiState ->
-        val settingsAvailable = uiState.isSettingsPanelAvailable &&
-            !uiState.captureResult.visible &&
-            !uiState.controlsHidden
-        val isModeSwitching = uiState.modeTabs.isSwitching
-        val statusBarVisible = settingsAvailable && !uiState.recording.isActive && !isModeSwitching
-        val controlsEnabled = sheetState.isHidden &&
-            !uiState.preview.lastFrameVisible &&
-            !isModeSwitching
+        val controls = OverlayControls(uiState = uiState)
 
         Box(modifier = Modifier.fillMaxSize()) {
             BackgroundLayer(
@@ -52,8 +46,8 @@ internal fun CameraOverlay(
             )
             SettingsButtonLayer(
                 uiState = uiState,
-                visible = settingsAvailable,
-                enabled = controlsEnabled,
+                visible = controls.settingsVisible,
+                enabled = controls.enabled && sheetState.isHidden,
                 previewBottomInset = insets.previewBottomInset,
                 layout = layout,
                 sheetState = sheetState,
@@ -67,8 +61,8 @@ internal fun CameraOverlay(
             )
             StatusBarLayer(
                 statusBar = statusBar,
-                visible = statusBarVisible,
-                enabled = controlsEnabled,
+                visible = controls.statusBarVisible,
+                enabled = controls.enabled && sheetState.isHidden,
                 height = insets.previewBounds.top,
                 reserveCancelButtonSpace = uiState.cancelButtonVisible,
                 sheetState = sheetState,
@@ -78,7 +72,7 @@ internal fun CameraOverlay(
                 quickSettings = quickSettings,
                 sheet = sheet,
                 insets = insets,
-                shutterRowTopInset = layout.shutterRowTopInset,
+                layout = layout,
                 recording = uiState.recording,
                 sheetState = sheetState,
                 onSheetOpenChange = onSheetOpenChange,
@@ -97,4 +91,13 @@ internal fun CameraOverlay(
             )
         }
     }
+}
+
+private class OverlayControls(uiState: ViewfinderUiState) {
+    private val isModeSwitching = uiState.modeTabs.isSwitching
+    val settingsVisible = uiState.isSettingsPanelAvailable &&
+        !uiState.captureResult.visible &&
+        !uiState.controlsHidden
+    val statusBarVisible = settingsVisible && !uiState.recording.isActive && !isModeSwitching
+    val enabled = !uiState.preview.lastFrameVisible && !isModeSwitching
 }

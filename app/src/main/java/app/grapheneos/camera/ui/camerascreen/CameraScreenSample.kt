@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -222,24 +221,16 @@ private fun SampleSheet(
     rowHighlight: RowHighlightState,
     insets: QuickSettingsInsets,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = insets.previewTop)
-            .clipToBounds(),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        QuickSettingsContent(
-            uiState = state.quickSettings,
-            sheetState = sheetState,
-            rowHighlight = rowHighlight,
-            insets = insets,
-            recordingMuted = null,
-            onSettle = state::settleSheet,
-            onAction = state::onQuickSettingsAction,
-            onRecordingMutedChange = {},
-        )
-    }
+    QuickSettingsContent(
+        uiState = state.quickSettings,
+        sheetState = sheetState,
+        rowHighlight = rowHighlight,
+        insets = insets,
+        recordingMuted = null,
+        onSettle = state::settleSheet,
+        onAction = state::onQuickSettingsAction,
+        onRecordingMutedChange = {},
+    )
 }
 
 @Composable

@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.viewfinder.components
 
 import android.content.Context
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -18,10 +19,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
 import app.grapheneos.camera.ui.core.theme.CameraTheme
 import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
@@ -72,6 +75,7 @@ class ViewfinderShutterRowTest {
                         endButton = EndButtonUiModel.LensSwitch(),
                     ),
                     lensFacing = LensFacing.BACK,
+                    geometry = geometry(availableWidth = 180.dp),
                     onCaptureButtonClick = {},
                     onAction = {},
                     modifier = Modifier.width(180.dp),
@@ -203,15 +207,18 @@ class ViewfinderShutterRowTest {
         composeRule.setContent {
             CameraTheme {
                 CompositionLocalProvider(LocalDensity provides Density(density = DENSITY)) {
-                    ViewfinderShutterRow(
-                        shutterRow = ShutterRowUiModel(
-                            captureButton = CaptureButtonUiModel(recordsOnHold = true),
-                        ),
-                        lensFacing = LensFacing.BACK,
-                        onCaptureButtonClick = {},
-                        onAction = { actions += it },
-                        onShutterDrag = { drags += it },
-                    )
+                    BoxWithConstraints {
+                        ViewfinderShutterRow(
+                            shutterRow = ShutterRowUiModel(
+                                captureButton = CaptureButtonUiModel(recordsOnHold = true),
+                            ),
+                            lensFacing = LensFacing.BACK,
+                            geometry = geometry(availableWidth = maxWidth),
+                            onCaptureButtonClick = {},
+                            onAction = { actions += it },
+                            onShutterDrag = { drags += it },
+                        )
+                    }
                 }
             }
         }
@@ -241,11 +248,19 @@ class ViewfinderShutterRowTest {
                         ),
                     ),
                     lensFacing = LensFacing.BACK,
+                    geometry = geometry(availableWidth = 411.dp),
                     onCaptureButtonClick = {},
                     onAction = {},
                 )
             }
         }
+    }
+
+    private fun geometry(availableWidth: Dp): ShutterRowGeometry {
+        return ShutterRowGeometry(
+            availableWidth = availableWidth,
+            shutterDiameter = CaptureButtonSize.Regular.diameter,
+        )
     }
 
     private companion object {

@@ -1,7 +1,6 @@
 package app.grapheneos.camera.ui.camerascreen
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.Dp
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.navigation.QuickSettingsNavKey
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsScreen
@@ -17,7 +16,7 @@ internal fun QuickSettingsLayer(
     quickSettings: QuickSettingsScreenModel,
     sheet: QuickSettingsNavKey?,
     insets: CameraOverlayInsets,
-    shutterRowTopInset: Dp,
+    layout: CaptureControlsLayout,
     recording: RecordingUiModel,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
@@ -31,7 +30,8 @@ internal fun QuickSettingsLayer(
         insets = QuickSettingsInsets(
             previewTop = insets.previewBounds.top,
             previewBottom = insets.previewBottomInset,
-            shutterRow = shutterRowTopInset,
+            shutterRow = layout.shutterRowTopInset,
+            alignedControl = layout.shutterRow.sideButtonSpan,
         ),
         highlight = sheet?.highlight,
         recordingMuted = recordingMuted(recording),

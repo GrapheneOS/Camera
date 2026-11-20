@@ -2,6 +2,8 @@ package app.grapheneos.camera.ui.quicksettings.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +27,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickChoiceUiModel
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +52,36 @@ class QuickSettingsRowTest {
     @Test
     fun unavailableExplanation_withLargeText_keepsTheRowHeightAndCanBeOpened() {
         checkExplanation(fontScale = 2f)
+    }
+
+    @Test
+    fun options_widerThanTheRow_scrollTheSelectedFirstOneIntoView() {
+        composeRule.setContent {
+            CameraTheme {
+                Box(modifier = Modifier.width(200.dp)) {
+                    QuickSettingsRow(
+                        label = ROW_LABEL,
+                        setting = QuickChoiceUiModel(
+                            selected = LONG_OPTIONS.first(),
+                            options = LONG_OPTIONS.toImmutableList(),
+                        ),
+                        onSelect = {},
+                        onLimitClick = {},
+                        valueLabel = { it },
+                        icon = { Icons.Outlined.Circle },
+                        modifier = Modifier.testTag(ROW_TAG),
+                    )
+                }
+            }
+        }
+
+        val row = composeRule.onNodeWithTag(ROW_TAG).fetchSemanticsNode().boundsInRoot
+        val selected = composeRule
+            .onNodeWithContentDescription("$ROW_LABEL, ${LONG_OPTIONS.first()}")
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+        assertTrue(selected.left >= row.left && selected.right <= row.right)
     }
 
     private fun checkExplanation(fontScale: Float) {
@@ -92,6 +125,7 @@ class QuickSettingsRowTest {
                             onSelect = {},
                             onLimitClick = { shownLimit = it },
                             valueLabel = { "${it.framesPerSecond} fps" },
+                            icon = { Icons.Outlined.Circle },
                             modifier = Modifier.testTag(ROW_TAG),
                         )
                     }
@@ -104,5 +138,6 @@ class QuickSettingsRowTest {
         const val ROW_TAG = "frameRate"
         const val ROW_LABEL = "Frame rate"
         val LIMIT = OptionLimit.HighFrameRate(limit = HighFrameRateLimit.RESOLUTION)
+        val LONG_OPTIONS = listOf("First", "Second", "Third", "Fourth", "Fifth", "Sixth")
     }
 }

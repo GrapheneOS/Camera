@@ -62,7 +62,7 @@ internal fun BoxScope.CaptureControlsLayer(
             .align(Alignment.BottomCenter)
             .padding(bottom = layout.shutterRowBottomInset),
         buttonColors = buttonColors,
-        shutterDiameter = layout.shutterDiameter,
+        geometry = layout.shutterRow,
     )
     ModeStripSlot(
         uiState = uiState,

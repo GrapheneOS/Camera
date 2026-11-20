@@ -35,6 +35,7 @@ internal class CameraSettingsIntentsImpl @Inject constructor() : CameraSettingsI
             else -> CameraSettingsActivity::class.java
         }
         val intent = Intent(activity, screen)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtras(cameraEntryPointArguments(entryPoint))
             .putExtras(cameraSettingsArguments(capabilities))
 

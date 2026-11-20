@@ -48,9 +48,10 @@ internal fun BackgroundLayer(
                 }
 
                 onDrawBehind {
-                    // The native preview switches its bottom edge as soon as it is laid out.
+                    // The native preview jumps to its new bounds: the backdrop may reveal it slowly
+                    // but never uncovers what it has left.
                     drawPreviewSurround(
-                        frame = animatedBounds.copy(bottom = bounds.bottom),
+                        frame = animatedBounds.intersect(bounds),
                         color = colors.background,
                     )
                     if (scrim != null && scrimBrush != null) {

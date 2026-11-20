@@ -3,12 +3,11 @@ package app.grapheneos.camera.ui.viewfinder.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +16,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
-import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.core.animation.crossfade
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
@@ -29,39 +27,36 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.EndButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
 
-private val SHUTTER_ROW_MAX_WIDTH = 384.dp
+private val PREVIEW_GEOMETRY = ShutterRowGeometry(
+    availableWidth = 411.dp,
+    shutterDiameter = CaptureButtonSize.Regular.diameter,
+)
 
 @Composable
 internal fun ViewfinderShutterRow(
     shutterRow: ShutterRowUiModel,
     lensFacing: LensFacing,
+    geometry: ShutterRowGeometry,
     onCaptureButtonClick: () -> Unit,
     onAction: (ViewfinderAction) -> Unit,
     modifier: Modifier = Modifier,
     buttonColors: SquareButtonColors = SquareButtonColors.fromTheme(),
     onShutterDrag: (ShutterDrag) -> Unit = {},
-    shutterDiameter: Dp = CaptureButtonSize.Regular.diameter,
 ) {
-    BoxWithConstraints(
-        modifier = modifier
-            .widthIn(max = SHUTTER_ROW_MAX_WIDTH)
-            .fillMaxWidth(),
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
     ) {
-        val centerSize = minOf(shutterDiameter, maxWidth / 2)
-        val sideSize = minOf(SQUARE_BUTTON_SIZE, (maxWidth - centerSize) / 2)
-        val spaceBetweenButtons = (maxWidth - sideSize * 2 - centerSize) / 4
-        val lockDistance = centerSize / 2 + spaceBetweenButtons + sideSize / 2
-
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(shutterDiameter),
+                .width(geometry.rowWidth)
+                .height(geometry.shutterDiameter),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ShutterRowSideSlot(
                 button = shutterRow.startButton,
-                size = sideSize,
+                size = geometry.sideSize,
             ) { button ->
                 ShutterRowStartButton(
                     button = button,
@@ -70,12 +65,12 @@ internal fun ViewfinderShutterRow(
                 )
             }
             Box(
-                modifier = Modifier.size(size = centerSize),
+                modifier = Modifier.size(size = geometry.centerSize),
                 contentAlignment = Alignment.Center,
             ) {
                 ShutterRowCenterButton(
                     captureButton = shutterRow.captureButton,
-                    lockDistance = lockDistance,
+                    lockDistance = geometry.lockDistance,
                     colors = captureButtonColors(buttonColors),
                     onCaptureButtonClick = onCaptureButtonClick,
                     onAction = onAction,
@@ -84,7 +79,7 @@ internal fun ViewfinderShutterRow(
             }
             ShutterRowSideSlot(
                 button = shutterRow.endButton,
-                size = sideSize,
+                size = geometry.sideSize,
             ) { button ->
                 ShutterRowEndButton(
                     button = button,
@@ -126,6 +121,7 @@ private fun ViewfinderShutterRowPreview() {
         ViewfinderShutterRow(
             shutterRow = ShutterRowUiModel(),
             lensFacing = LensFacing.BACK,
+            geometry = PREVIEW_GEOMETRY,
             onCaptureButtonClick = {},
             onAction = {},
         )
@@ -148,6 +144,7 @@ private fun ViewfinderShutterRowStartingPreview() {
                 endButton = EndButtonUiModel.LensSwitch(enabled = false),
             ),
             lensFacing = LensFacing.BACK,
+            geometry = PREVIEW_GEOMETRY,
             onCaptureButtonClick = {},
             onAction = {},
         )
@@ -181,6 +178,7 @@ private fun RecordingRowPreview(isPaused: Boolean) {
                 endButton = EndButtonUiModel.Snapshot,
             ),
             lensFacing = LensFacing.BACK,
+            geometry = PREVIEW_GEOMETRY,
             onCaptureButtonClick = {},
             onAction = {},
         )
@@ -198,6 +196,7 @@ private fun ViewfinderShutterRowResultPreview() {
                 endButton = EndButtonUiModel.PlayResult,
             ),
             lensFacing = LensFacing.BACK,
+            geometry = PREVIEW_GEOMETRY,
             onCaptureButtonClick = {},
             onAction = {},
         )
