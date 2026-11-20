@@ -209,7 +209,10 @@ internal class ViewfinderEffectHandlerImpl(
     }
 
     private fun openLocationSettings() {
-        activity.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        activity.startActivity(intent)
     }
 
     private fun cancelCapture() {
@@ -275,6 +278,7 @@ internal class ViewfinderEffectHandlerImpl(
     private fun openAppSettings() {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             .setData(Uri.fromParts("package", activity.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         activity.startActivity(intent)
     }
