@@ -1,9 +1,12 @@
 package app.grapheneos.camera.ui.previewoverlays.screen
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
@@ -26,6 +29,7 @@ import io.mockk.verifyOrder
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,17 +41,36 @@ class PreviewOverlaysScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val previewBounds = DpRect(
-        left = 0.dp,
-        top = 0.dp,
-        right = 240.dp,
-        bottom = 320.dp,
+    private val previewBounds = mutableStateOf(
+        DpRect(left = 0.dp, top = 0.dp, right = 240.dp, bottom = 320.dp),
     )
     private val uiState = MutableStateFlow(PreviewOverlaysUiState())
     private val model = mockk<PreviewOverlaysScreenModel>(relaxUnitFun = true) {
         every { uiState } returns this@PreviewOverlaysScreenTest.uiState
         every { levelUiState } returns MutableStateFlow(LevelUiState())
         every { zoomRatio } returns MutableStateFlow(1f)
+    }
+
+    @Test
+    fun zoomStaysAtTheSameHeightWhenThePreviewResizes() {
+        uiState.value = PreviewOverlaysUiState(
+            control = PreviewControlUiModel.Zoom(
+                range = 0.5f..8f,
+                presets = persistentListOf(0.5f, 1f, 2f),
+            ),
+        )
+        setContent()
+
+        val zoomStop = composeRule.onNodeWithContentDescription("1×")
+        val initialBounds = zoomStop.getUnclippedBoundsInRoot()
+
+        assertTrue(initialBounds.top > previewBounds.value.top)
+        assertTrue(initialBounds.bottom < previewBounds.value.bottom)
+        composeRule.runOnIdle {
+            previewBounds.value = DpRect(left = 0.dp, top = 16.dp, right = 240.dp, bottom = 280.dp)
+        }
+
+        assertEquals(initialBounds, zoomStop.getUnclippedBoundsInRoot())
     }
 
     @Test
@@ -125,8 +148,8 @@ class PreviewOverlaysScreenTest {
                 CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                     if (visible.value) {
                         PreviewOverlaysScreen(
-                            previewBounds = previewBounds,
-                            shutterRowInset = 0.dp,
+                            previewBounds = previewBounds.value,
+                            controlsInset = 0.dp,
                             screenModel = model,
                         )
                     }
@@ -156,8 +179,9 @@ class PreviewOverlaysScreenTest {
         composeRule.setContent {
             CameraTheme {
                 PreviewOverlaysScreen(
-                    previewBounds = previewBounds,
-                    shutterRowInset = 0.dp,
+                    previewBounds = previewBounds.value,
+                    controlsInset = 80.dp,
+                    modifier = Modifier.size(width = 240.dp, height = 400.dp),
                     screenModel = model,
                 )
             }

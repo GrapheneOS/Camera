@@ -1,5 +1,7 @@
 package app.grapheneos.camera.ui.camerascreen
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
@@ -24,33 +28,48 @@ internal fun BoxScope.SettingsButtonLayer(
     uiState: ViewfinderUiState,
     visible: Boolean,
     enabled: Boolean,
-    insets: CameraOverlayInsets,
+    previewBottomInset: Dp,
+    layout: CaptureControlsLayout,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
 ) {
-    if (!visible) return
+    val panelHeight = when {
+        visible -> maxOf(previewBottomInset, layout.settingsRowTopInset)
+        else -> previewBottomInset
+    }
+    val panelInput = when {
+        visible -> Modifier.quickSettingsSheetDrag(
+            state = sheetState,
+            onSettle = onSheetOpenChange,
+        )
+
+        // A tap on the panel can otherwise reach the native preview and change focus.
+        else -> Modifier.pointerInput(Unit) {
+            awaitEachGesture { awaitFirstDown().consume() }
+        }
+    }
 
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .height(insets.previewBottom)
-            .quickSettingsSheetDrag(
-                state = sheetState,
-                onSettle = onSheetOpenChange,
-            ),
+            .height(panelHeight)
+            .then(panelInput),
     ) {
-        ViewfinderBottomRow(
-            isVideoMode = uiState.mode.category == CameraModeCategory.VIDEO,
-            muteToggleVisible = uiState.recording.muteToggleVisible,
-            isMuted = uiState.recording.isMuted,
-            onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
-            onMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted = muted)) },
-            enabled = enabled,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(bottom = insets.bottomRow),
-        )
+        if (visible) {
+            ViewfinderBottomRow(
+                isVideoMode = uiState.mode.category == CameraModeCategory.VIDEO,
+                muteToggleVisible = uiState.recording.muteToggleVisible,
+                isMuted = uiState.recording.isMuted,
+                onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
+                onMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted = muted)) },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(bottom = layout.settingsRowBottomInset),
+                enabled = enabled,
+                onPreview = previewBottomInset < layout.settingsRowTopInset,
+            )
+        }
     }
 }

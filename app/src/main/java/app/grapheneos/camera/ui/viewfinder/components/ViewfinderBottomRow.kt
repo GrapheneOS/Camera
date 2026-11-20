@@ -35,12 +35,16 @@ internal fun ViewfinderBottomRow(
     onMutedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onPreview: Boolean = false,
 ) {
     val cameraColors = MaterialTheme.cameraColors
-    val buttonColors = OverlayIconButtonColors(
-        containerColor = cameraColors.controlContainer,
-        contentColor = cameraColors.onControlContainer,
-    )
+    val buttonColors = when {
+        onPreview -> OverlayIconButtonColors.fromTheme()
+        else -> OverlayIconButtonColors(
+            containerColor = cameraColors.controlContainer,
+            contentColor = cameraColors.onControlContainer,
+        )
+    }
     val description = when {
         isVideoMode -> stringResource(R.string.quick_settings_video_title)
         else -> stringResource(R.string.quick_settings_photo_title)

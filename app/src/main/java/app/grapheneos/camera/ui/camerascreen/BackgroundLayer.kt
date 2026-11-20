@@ -1,13 +1,18 @@
 package app.grapheneos.camera.ui.camerascreen
 
 import androidx.compose.animation.core.animateRectAsState
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpRect
@@ -17,31 +22,60 @@ import app.grapheneos.camera.ui.core.theme.cameraColors
 @Composable
 internal fun BackgroundLayer(
     previewBounds: DpRect,
+    scrimBounds: DpRect?,
     modifier: Modifier = Modifier,
 ) {
-    val color = MaterialTheme.cameraColors.background
-    val bounds = with(LocalDensity.current) {
-        Rect(
-            left = previewBounds.left.toPx(),
-            top = previewBounds.top.toPx(),
-            right = previewBounds.right.toPx(),
-            bottom = previewBounds.bottom.toPx(),
-        )
-    }
-    val shownBounds = animateRectAsState(
+    val colors = MaterialTheme.cameraColors
+    val bounds = with(LocalDensity.current) { previewBounds.toRect() }
+    val animatedBounds by animateRectAsState(
         targetValue = bounds,
         animationSpec = SETTLE_RECT_SPEC,
     )
+    Spacer(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val scrim = scrimBounds?.toRect()
+                val scrimBrush = scrim?.let { rect ->
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            colors.overlayScrim.copy(alpha = 0f),
+                            colors.overlayScrim,
+                        ),
+                        startY = rect.top,
+                        endY = rect.bottom,
+                    )
+                }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        clipRect(
-            left = shownBounds.value.left,
-            top = shownBounds.value.top,
-            right = shownBounds.value.right,
-            bottom = shownBounds.value.bottom,
-            clipOp = ClipOp.Difference,
-        ) {
-            drawRect(color = color)
-        }
+                onDrawBehind {
+                    // The native preview switches its bottom edge as soon as it is laid out.
+                    drawPreviewSurround(
+                        frame = animatedBounds.copy(bottom = bounds.bottom),
+                        color = colors.background,
+                    )
+                    if (scrim != null && scrimBrush != null) {
+                        drawRect(
+                            brush = scrimBrush,
+                            topLeft = scrim.topLeft,
+                            size = scrim.size,
+                        )
+                    }
+                }
+            },
+    )
+}
+
+private fun DrawScope.drawPreviewSurround(
+    frame: Rect,
+    color: Color,
+) {
+    clipRect(
+        left = frame.left,
+        top = frame.top,
+        right = frame.right,
+        bottom = frame.bottom,
+        clipOp = ClipOp.Difference,
+    ) {
+        drawRect(color = color)
     }
 }
