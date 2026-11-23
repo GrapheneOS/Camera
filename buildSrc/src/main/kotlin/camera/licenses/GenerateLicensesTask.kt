@@ -69,8 +69,8 @@ abstract class GenerateLicensesTask : DefaultTask() {
         }
 
         val licenseBlocks = overridden.map(::toNoticeBlock)
-        val extraBlocks = resolveExtraNotices(extraNotices.get(), extractor)
-        val blocks = (licenseBlocks + extraBlocks).sortedWith(BY_HEADING)
+        val extras = resolveExtraNotices(extraNotices.get(), extractor)
+        val blocks = (licenseBlocks + extras.map(::toNoticeBlock)).sortedWith(BY_HEADING)
 
         val htmlFile = output.orNull?.asFile?.also { outputFile ->
             outputFile.parentFile.mkdirs()
@@ -78,16 +78,23 @@ abstract class GenerateLicensesTask : DefaultTask() {
         }
         val jsonFile = jsonOutput.orNull?.asFile?.also { outputFile ->
             outputFile.parentFile.mkdirs()
-            outputFile.writeText(JsonRenderer.render(overridden, extraNotices.get().zip(extraBlocks)))
+            outputFile.writeText(JsonRenderer.render(overridden, extras))
         }
 
-        logSummary(overridden, extraBlocks, listOfNotNull(htmlFile, jsonFile))
+        logSummary(overridden, extras, listOfNotNull(htmlFile, jsonFile))
     }
 
     private fun toNoticeBlock(rendered: RenderedLicense): NoticeBlock {
         return NoticeBlock(
             heading = licenseHeading(rendered.record),
             body = withSource(rendered.record.projectUrl, rendered.text),
+        )
+    }
+
+    private fun toNoticeBlock(extra: ExtraLicense): NoticeBlock {
+        return NoticeBlock(
+            heading = "Notice for ${extra.notice.name}",
+            body = withSource(extra.notice.url, extra.text),
         )
     }
 
@@ -106,7 +113,7 @@ abstract class GenerateLicensesTask : DefaultTask() {
     private fun resolveExtraNotices(
         notices: List<ExtraNotice>,
         extractor: LicenseExtractor,
-    ): List<NoticeBlock> {
+    ): List<ExtraLicense> {
         return notices.map { notice ->
             val spdxBody = notice.spdxId?.let { id ->
                 extractor.bundledSpdxText(id)
@@ -116,14 +123,17 @@ abstract class GenerateLicensesTask : DefaultTask() {
                     )
             }
 
-            val body = buildNoticeBody(notice.text, spdxBody)
-                ?: throw GradleException(
-                    "Extra notice '${notice.name}' must define text and/or spdxId.",
-                )
+            // A bundled text left as it is matches the one libraries share, so the JSON stores it once.
+            val text = when (notice.text) {
+                null -> spdxBody
+                else -> buildNoticeBody(notice.text, spdxBody)
+            } ?: throw GradleException(
+                "Extra notice '${notice.name}' must define text and/or spdxId.",
+            )
 
-            NoticeBlock(
-                heading = "Notice for ${notice.name}",
-                body = withSource(notice.url, body),
+            ExtraLicense(
+                notice = notice,
+                text = text,
             )
         }
     }
@@ -294,7 +304,7 @@ abstract class GenerateLicensesTask : DefaultTask() {
 
     private fun logSummary(
         items: List<RenderedLicense>,
-        extras: List<NoticeBlock>,
+        extras: List<ExtraLicense>,
         outputFiles: List<File>,
     ) {
         val embeddedCount = items.count { it.record.source is LicenseSource.Embedded }

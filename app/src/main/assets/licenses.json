@@ -886,6 +886,11 @@
             "license": "Apache-2.0"
         },
         {
+            "name": "Material Symbols",
+            "url": "https://github.com/google/material-design-icons",
+            "license": "Apache-2.0"
+        },
+        {
             "name": "Media3 common module",
             "coordinates": "androidx.media3:media3-common:1.11.1",
             "url": "https://github.com/androidx/media",

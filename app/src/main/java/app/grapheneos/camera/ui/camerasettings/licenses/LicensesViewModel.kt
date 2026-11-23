@@ -52,11 +52,11 @@ internal class LicensesViewModel @Inject constructor(
     override fun onAction(action: Action) {
         when (action) {
             is Action.LibraryClicked -> stateHolder.update {
-                it.copy(openCoordinates = action.coordinates)
+                it.copy(openLibraryId = action.id)
             }
 
             is Action.LicenseClosed -> stateHolder.update {
-                it.copy(openCoordinates = null)
+                it.copy(openLibraryId = null)
             }
 
             is Action.UrlClicked -> stateHolder.send(Effect.OpenUrl(action.url))
