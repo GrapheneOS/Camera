@@ -78,7 +78,6 @@ class VideoRecordingSessionTest {
     private companion object {
         val BACK_CAMERA = BoundCamera(
             mode = CameraMode.CAMERA,
-            isVideoMode = false,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),

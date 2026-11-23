@@ -12,11 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
-import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
@@ -59,10 +59,12 @@ internal fun BoxScope.SettingsButtonLayer(
     ) {
         if (visible) {
             ViewfinderBottomRow(
-                isVideoMode = uiState.mode.category == CameraModeCategory.VIDEO,
+                modeGroup = uiState.modeTabs.selectedGroup,
+                modeGroupToggleVisible = uiState.modeTabs.visible,
                 muteToggleVisible = uiState.recording.muteToggleVisible,
                 isMuted = uiState.recording.isMuted,
                 onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
+                onModeGroupSelected = { group -> onAction(CameraAction.ModeGroupSelected(group)) },
                 onMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted = muted)) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)

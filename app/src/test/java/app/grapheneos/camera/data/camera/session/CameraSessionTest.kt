@@ -33,6 +33,7 @@ import app.grapheneos.camera.data.camera.repository.CameraProviderSource
 import app.grapheneos.camera.data.camera.session.ZoomControl.Restoration
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.CaptureMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
@@ -360,7 +361,9 @@ class CameraSessionTest {
             verifyOrder {
                 sceneLightControl.attach(
                     control = cameraControl,
-                    boundCamera = match { boundCamera -> boundCamera.isVideoMode },
+                    boundCamera = match { boundCamera ->
+                        boundCamera.mode.category == CameraModeCategory.VIDEO
+                    },
                 )
                 sceneLightControl.setFlashMode(FlashMode.ON)
             }

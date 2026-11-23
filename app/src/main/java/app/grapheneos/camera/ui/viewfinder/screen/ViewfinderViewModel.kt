@@ -203,6 +203,7 @@ class ViewfinderViewModel @AssistedInject constructor(
     private fun onCameraAction(action: CameraAction) {
         when (action) {
             is CameraAction.ModeSelected -> onModeSelected(action.mode)
+            is CameraAction.ModeGroupSelected -> modeSwitchDelegate.selectGroup(action.group)
             is CameraAction.ModeStrip -> onModeStripAction(action)
             is CameraAction.LensSwitchClicked -> switchLens()
             is CameraAction.Preview -> onPreviewAction(action)

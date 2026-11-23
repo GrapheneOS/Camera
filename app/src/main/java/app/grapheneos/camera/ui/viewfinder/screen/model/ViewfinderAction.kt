@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.model
 
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderHost
@@ -16,6 +17,10 @@ sealed interface ViewfinderAction {
 
         data class ModeSelected(
             val mode: CameraMode,
+        ) : CameraAction
+
+        data class ModeGroupSelected(
+            val group: ModeGroup,
         ) : CameraAction
 
         data class DisplayRotationChanged(

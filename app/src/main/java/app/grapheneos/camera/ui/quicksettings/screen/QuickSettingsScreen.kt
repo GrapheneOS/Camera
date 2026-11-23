@@ -144,13 +144,13 @@ private fun QuickSettingsColumn(
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
-    val title = quickSettingsTitle(isVideoMode = uiState.isVideoMode)
+    val title = quickSettingsTitle(modeGroup = uiState.modeGroup)
     val inset = quickSettingsInset(alignedControl = insets.alignedControl)
 
     CompositionLocalProvider(LocalQuickSettingsInset provides inset) {
         Column(modifier = Modifier.semantics { paneTitle = title }) {
             QuickSettingsHeader(
-                isVideoMode = uiState.isVideoMode,
+                modeGroup = uiState.modeGroup,
                 settingsButtonVisible = uiState.settingsButtonVisible,
                 enabled = enabled,
                 onSettingsClick = {

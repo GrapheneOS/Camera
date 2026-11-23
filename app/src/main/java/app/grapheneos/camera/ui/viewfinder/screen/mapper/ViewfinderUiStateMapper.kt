@@ -23,7 +23,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThumbnailUiModel
 import javax.inject.Inject
-import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.collections.immutable.toImmutableList
 
 interface ViewfinderUiStateMapper {
 
@@ -77,7 +77,8 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
     private fun modeTabs(state: ViewfinderState): ModeTabsUiModel {
         return ModeTabsUiModel(
             visible = modeTabsVisible(state),
-            availableModes = state.session.availableModes.toImmutableSet(),
+            modes = state.stripModes().toImmutableList(),
+            selectedGroup = state.stripGroup(),
             selectedMode = state.mode,
             targetMode = state.modeStripTarget(),
             selectionId = state.modeStrip.selectionId,

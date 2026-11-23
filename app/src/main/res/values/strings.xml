@@ -26,6 +26,7 @@
     <string name="night_mode">Night</string>
     <string name="portrait_mode">Portrait</string>
     <string name="qr_scan_mode">QR Scan</string>
+    <string name="photo">Photo</string>
     <string name="video">Video</string>
 
     <string name="cancel_timer">Cancel Timer</string>

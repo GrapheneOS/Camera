@@ -26,7 +26,7 @@ internal class ViewfinderInteractionsMapperImpl @Inject constructor() :
             !state.capture.isShutterHeld &&
             !state.capture.picture.isTaking
         val canStartQuickVideo = isIdle &&
-            state.isPhotoMode() &&
+            state.mode.category == CameraModeCategory.PHOTO &&
             !state.isCaptureSession &&
             state.session.canRecord
 

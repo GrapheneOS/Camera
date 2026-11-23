@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.data.core.model.FlashMode
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.ui.core.theme.CameraTheme
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsContent
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickChoiceUiModel
@@ -51,7 +52,7 @@ class QuickSettingsRowsTest {
         composeRule.setContent {
             CameraTheme {
                 QuickSettingsHeader(
-                    isVideoMode = true,
+                    modeGroup = ModeGroup.VIDEO,
                     settingsButtonVisible = visible,
                     modifier = Modifier.testTag("header"),
                     enabled = true,

@@ -21,7 +21,7 @@ import app.grapheneos.camera.ui.viewfinder.components.cameraModeLabel
 fun <A : MainActivity> awaitModeTabs(scenario: ActivityScenario<A>) {
     waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
     waitUntil(scenario, "mode tabs are built") {
-        it.viewfinder.uiState.value.modeTabs.availableModes.isNotEmpty()
+        it.viewfinder.uiState.value.modeTabs.modes.isNotEmpty()
     }
 }
 

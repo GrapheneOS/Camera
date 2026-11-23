@@ -92,14 +92,12 @@ class CameraFlashMapperTest {
     private companion object {
         val PHOTO_CAMERA = BoundCamera(
             mode = CameraMode.CAMERA,
-            isVideoMode = false,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
         )
         val VIDEO_CAMERA = PHOTO_CAMERA.copy(
             mode = CameraMode.VIDEO,
-            isVideoMode = true,
         )
     }
 }

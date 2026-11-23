@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.quicksettings.screen.model
 
 import app.grapheneos.camera.data.camera.model.BoundCamera
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
 
@@ -14,6 +15,6 @@ internal data class QuickSettingsState(
 ) {
 
     fun isQuickVideo(): Boolean {
-        return isRecording && boundCamera?.isVideoMode == false
+        return isRecording && boundCamera?.mode?.category == CameraModeCategory.PHOTO
     }
 }

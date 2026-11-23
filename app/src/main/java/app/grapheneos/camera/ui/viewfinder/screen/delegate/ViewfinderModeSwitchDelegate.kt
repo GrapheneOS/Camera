@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
@@ -11,6 +12,7 @@ interface ViewfinderModeSwitchDelegate {
     fun bind(stateHolder: ViewfinderStateHolder)
 
     fun selectAdjacentMode(offset: Int)
+    fun selectGroup(group: ModeGroup)
     fun onStripDragged()
     fun onStripTouchCancelled()
     fun onStripReleased(mode: CameraMode)
@@ -37,11 +39,17 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
     }
 
     override fun selectAdjacentMode(offset: Int) {
-        val modes = state.session.availableModes.toList()
+        val modes = state.stripModes()
         val index = modes.indexOf(state.modeStripTarget()).takeIf { it >= 0 } ?: return
         val mode = modes.getOrNull(index + offset) ?: return
 
         onStripReleased(mode)
+    }
+
+    override fun selectGroup(group: ModeGroup) {
+        if (state.stripGroup() == group) return
+
+        onStripReleased(groupMode(group))
     }
 
     override fun onStripDragged() {
@@ -100,6 +108,15 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
                     isLastFrameShown = !streaming,
                 ),
             )
+        }
+    }
+
+    private fun groupMode(group: ModeGroup): CameraMode {
+        val lastPhotoMode = state.lastPhotoMode.takeIf { it in state.session.availableModes }
+
+        return when (group) {
+            ModeGroup.PHOTO -> lastPhotoMode ?: CameraMode.CAMERA
+            ModeGroup.VIDEO -> CameraMode.VIDEO
         }
     }
 
