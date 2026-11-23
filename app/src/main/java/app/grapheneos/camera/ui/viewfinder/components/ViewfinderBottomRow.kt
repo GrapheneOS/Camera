@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,39 +21,26 @@ import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButton
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButtonColors
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconToggleButton
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconToggleButtonColors
-import app.grapheneos.camera.ui.components.pillselector.PillSelectorColors
-import app.grapheneos.camera.ui.components.segmentedicontoggle.SegmentedIconToggle
-import app.grapheneos.camera.ui.components.segmentedicontoggle.model.SegmentedIconToggleOption
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.core.theme.cameraColors
+import app.grapheneos.camera.ui.settingvalues.modeGroupSettingsTitle
 
 private val HORIZONTAL_PADDING = 16.dp
 
 @Composable
 internal fun ViewfinderBottomRow(
     modeGroup: ModeGroup,
-    modeGroupToggleVisible: Boolean,
     muteToggleVisible: Boolean,
     isMuted: Boolean,
     onQuickSettingsClick: () -> Unit,
-    onModeGroupSelected: (ModeGroup) -> Unit,
+    onQuickSettingsLongClick: () -> Unit,
     onMutedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onPreview: Boolean = false,
 ) {
-    val cameraColors = MaterialTheme.cameraColors
-    val buttonColors = when {
-        onPreview -> OverlayIconButtonColors.fromTheme()
-        else -> OverlayIconButtonColors(
-            containerColor = cameraColors.controlContainer,
-            contentColor = cameraColors.onControlContainer,
-        )
-    }
-    val description = when (modeGroup) {
-        ModeGroup.PHOTO -> stringResource(R.string.quick_settings_photo_title)
-        ModeGroup.VIDEO -> stringResource(R.string.quick_settings_video_title)
-    }
+    val buttonColors = bottomRowButtonColors(onPreview = onPreview)
+    val description = modeGroupSettingsTitle(group = modeGroup)
 
     Box(
         modifier = modifier
@@ -63,11 +49,13 @@ internal fun ViewfinderBottomRow(
     ) {
         OverlayIconButton(
             onClick = onQuickSettingsClick,
-            icon = Icons.Rounded.Tune,
-            enabled = enabled,
+            icon = modeGroupSettingsIcon(modeGroup),
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .semantics { contentDescription = description },
+            enabled = enabled,
+            onLongClick = onQuickSettingsLongClick,
+            onLongClickLabel = stringResource(R.string.camera_settings),
             colors = buttonColors,
         )
         if (muteToggleVisible) {
@@ -78,15 +66,19 @@ internal fun ViewfinderBottomRow(
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
-        if (modeGroupToggleVisible) {
-            ModeGroupToggle(
-                selected = modeGroup,
-                onSelected = onModeGroupSelected,
-                enabled = enabled,
-                buttonColors = buttonColors,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
+    }
+}
+
+@Composable
+internal fun bottomRowButtonColors(onPreview: Boolean): OverlayIconButtonColors {
+    val cameraColors = MaterialTheme.cameraColors
+
+    return when {
+        onPreview -> OverlayIconButtonColors.fromTheme()
+        else -> OverlayIconButtonColors(
+            containerColor = cameraColors.controlContainer,
+            contentColor = cameraColors.onControlContainer,
+        )
     }
 }
 
@@ -109,45 +101,16 @@ private fun MuteToggle(
     )
 }
 
-@Composable
-private fun ModeGroupToggle(
-    selected: ModeGroup,
-    onSelected: (ModeGroup) -> Unit,
-    enabled: Boolean,
-    buttonColors: OverlayIconButtonColors,
-    modifier: Modifier = Modifier,
-) {
-    val options = ModeGroup.entries.map { group ->
-        SegmentedIconToggleOption(
-            icon = modeGroupIcon(group),
-            contentDescription = stringResource(modeGroupLabel(group)),
-        )
-    }
-
-    SegmentedIconToggle(
-        options = options,
-        selectedIndex = ModeGroup.entries.indexOf(selected),
-        onOptionSelected = { index -> onSelected(ModeGroup.entries[index]) },
-        modifier = modifier,
-        enabled = enabled,
-        colors = PillSelectorColors.fromTheme().copy(
-            containerColor = buttonColors.containerColor,
-            contentColor = buttonColors.contentColor,
-        ),
-    )
-}
-
 @PreviewLightDark
 @Composable
 private fun ViewfinderBottomRowPreview() {
     CameraPreviewTheme {
         ViewfinderBottomRow(
             modeGroup = ModeGroup.PHOTO,
-            modeGroupToggleVisible = true,
             muteToggleVisible = false,
             isMuted = false,
             onQuickSettingsClick = {},
-            onModeGroupSelected = {},
+            onQuickSettingsLongClick = {},
             onMutedChange = {},
         )
     }

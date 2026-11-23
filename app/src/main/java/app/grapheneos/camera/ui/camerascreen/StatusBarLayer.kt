@@ -19,7 +19,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Setting
 internal fun StatusBarLayer(
     statusBar: StatusBarScreenModel,
     visible: Boolean,
-    enabled: Boolean,
     height: Dp,
     sheetState: QuickSettingsSheetState,
     onAction: (ViewfinderAction) -> Unit,
@@ -31,7 +30,7 @@ internal fun StatusBarLayer(
     ) {
         StatusBarScreen(
             screenModel = statusBar,
-            enabled = enabled && visible,
+            enabled = visible && sheetState.isHidden,
             onItemClick = { setting -> onAction(SettingsAction.StatusBarClicked(setting)) },
             modifier = Modifier
                 .fillMaxWidth()

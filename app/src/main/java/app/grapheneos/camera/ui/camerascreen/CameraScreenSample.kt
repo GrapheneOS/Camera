@@ -77,6 +77,7 @@ import app.grapheneos.camera.ui.statusbar.screen.mapper.StatusBarUiStateMapperIm
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarState
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarUiState
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
+import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeGroupToggle
 import app.grapheneos.camera.ui.viewfinder.components.cameraModeLabel
 
 private const val SCREEN_WIDTH_DP = 376
@@ -188,11 +189,10 @@ private fun SampleLayers(
             }
             ViewfinderBottomRow(
                 modeGroup = SAMPLE_MODES[state.modeIndex].group,
-                modeGroupToggleVisible = true,
                 muteToggleVisible = false,
                 isMuted = false,
                 onQuickSettingsClick = { state.openSheet(highlight = null) },
-                onModeGroupSelected = state::selectModeGroup,
+                onQuickSettingsLongClick = {},
                 onMutedChange = {},
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -212,6 +212,13 @@ private fun SampleLayers(
                 state = state,
                 onShutterRowPlaced = { top -> shutterRow = maxHeight - top },
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+            ViewfinderModeGroupToggle(
+                selected = SAMPLE_MODES[state.modeIndex].group,
+                onSelected = state::selectModeGroup,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = NAVIGATION_BAR_HEIGHT + BOTTOM_ROW_BOTTOM_PADDING),
             )
         }
     }

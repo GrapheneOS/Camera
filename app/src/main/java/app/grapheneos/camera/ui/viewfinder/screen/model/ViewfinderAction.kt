@@ -29,10 +29,6 @@ sealed interface ViewfinderAction {
 
         sealed interface ModeStrip : CameraAction {
 
-            data object Dragged : ModeStrip
-
-            data object TouchCancelled : ModeStrip
-
             data class Released(
                 val mode: CameraMode,
             ) : ModeStrip
@@ -164,6 +160,8 @@ sealed interface ViewfinderAction {
     sealed interface SettingsAction : ViewfinderAction {
 
         data object QuickSettingsButtonClicked : SettingsAction
+
+        data object QuickSettingsButtonLongClicked : SettingsAction
 
         data class ScanAllCodesToggled(
             val enabled: Boolean,

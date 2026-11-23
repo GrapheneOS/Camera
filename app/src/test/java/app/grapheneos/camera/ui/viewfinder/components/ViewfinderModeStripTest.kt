@@ -6,15 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.CameraMode
@@ -120,24 +116,6 @@ class ViewfinderModeStripTest {
         }
     }
 
-    @Test
-    fun aCancelledDrag_reportsItsStartAndEnd() {
-        setContent()
-
-        composeRule.onNodeWithTag(TAG).performTouchInput {
-            down(center)
-            moveBy(delta = Offset(x = -width / 4f, y = 0f))
-            cancel()
-        }
-
-        composeRule.runOnIdle {
-            assertEquals(
-                listOf(CameraAction.ModeStrip.Dragged, CameraAction.ModeStrip.TouchCancelled),
-                actions,
-            )
-        }
-    }
-
     private fun setContent() {
         composeRule.setContent {
             CameraTheme {
@@ -146,9 +124,7 @@ class ViewfinderModeStripTest {
                     contentColor = Color.White,
                     sheetFraction = { 0f },
                     onAction = { action -> actions += action },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(TAG),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -159,8 +135,6 @@ class ViewfinderModeStripTest {
     }
 
     private companion object {
-        private const val TAG = "modeStrip"
-
         val MODE_TABS = ModeTabsUiModel(
             visible = true,
             modes = persistentListOf(CameraMode.NIGHT, CameraMode.CAMERA, CameraMode.VIDEO),
