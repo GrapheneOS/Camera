@@ -15,6 +15,7 @@ import app.grapheneos.camera.di.core.MainImmediateDispatcher
 import app.grapheneos.camera.domain.capture.model.CaptureLocation
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.domain.capture.model.RecordingOutput
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.domain.capture.usecase.CreateRecordingOutput
@@ -153,6 +154,10 @@ internal class VideoRecorderImpl @Inject constructor(
     override fun startPaused(includeAudio: Boolean): Int? {
         val pending = pendingRecording?.takeIf { it.phase == Phase.PREPARED } ?: return null
 
+        if (!includeAudio) {
+            markWithoutAudio()
+        }
+
         val isSessionStarted = recordingSession.start(
             request = RecordingRequest(
                 fileDescriptor = pending.output.fileDescriptor,
@@ -192,7 +197,7 @@ internal class VideoRecorderImpl @Inject constructor(
         if (pending == null || active == null) return
 
         pending.phase = Phase.STARTED
-        recordingSession.setMuted(active.isMuted)
+        recordingSession.setMuted(active.audio == RecordingAudio.MUTED)
 
         if (!active.isPaused) {
             recordingSession.setPaused(false)
@@ -217,8 +222,8 @@ internal class VideoRecorderImpl @Inject constructor(
         _state.update { state ->
             when (state) {
                 is VideoRecordingState.Idle -> state
-                is VideoRecordingState.Starting -> state.copy(isMuted = muted)
-                is VideoRecordingState.Recording -> state.copy(isMuted = muted)
+                is VideoRecordingState.Starting -> state.copy(audio = state.audio.withMuted(muted))
+                is VideoRecordingState.Recording -> state.copy(audio = state.audio.withMuted(muted))
             }
         }
 
@@ -273,12 +278,21 @@ internal class VideoRecorderImpl @Inject constructor(
         }
     }
 
+    private fun markWithoutAudio() {
+        _state.update { state ->
+            when (state) {
+                is VideoRecordingState.Starting -> state.copy(audio = RecordingAudio.NONE)
+                else -> state
+            }
+        }
+    }
+
     private fun markStarted() {
         _state.update { state ->
             when (state) {
                 is VideoRecordingState.Starting -> VideoRecordingState.Recording(
                     isPaused = state.isPaused,
-                    isMuted = state.isMuted,
+                    audio = state.audio,
                 )
 
                 else -> state

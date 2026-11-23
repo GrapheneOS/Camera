@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.grapheneos.camera.R
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.ui.core.animation.crossfadeResizing
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction as Action
@@ -31,7 +32,7 @@ import app.grapheneos.camera.ui.settingvalues.videoQualityTitleId
 @Composable
 internal fun QuickSettingsRows(
     uiState: QuickSettingsUiState,
-    recordingMuted: Boolean?,
+    recordingAudio: RecordingAudio,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
@@ -51,7 +52,7 @@ internal fun QuickSettingsRows(
     )
     VideoRows(
         uiState = uiState,
-        recordingMuted = recordingMuted,
+        recordingAudio = recordingAudio,
         enabled = enabled,
         rowHighlight = rowHighlight,
         onAction = onAction,
@@ -127,7 +128,7 @@ private fun PhotoRows(
 @Composable
 private fun VideoRows(
     uiState: QuickSettingsUiState,
-    recordingMuted: Boolean?,
+    recordingAudio: RecordingAudio,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
@@ -168,7 +169,7 @@ private fun VideoRows(
     }
     AudioRow(
         audio = uiState.audio,
-        recordingMuted = recordingMuted,
+        recordingAudio = recordingAudio,
         enabled = enabled,
         onAction = onAction,
         onRecordingMutedChange = onRecordingMutedChange,
@@ -178,22 +179,28 @@ private fun VideoRows(
 @Composable
 private fun AudioRow(
     audio: Boolean?,
-    recordingMuted: Boolean?,
+    recordingAudio: RecordingAudio,
     enabled: Boolean,
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
+    val audible = when (recordingAudio) {
+        RecordingAudio.NONE -> audio
+        RecordingAudio.ON -> true
+        RecordingAudio.MUTED -> false
+    }
+
     AnimatedSettingRow(
-        setting = recordingMuted?.let { muted -> !muted } ?: audio,
+        setting = audible,
         enabled = enabled,
-    ) { audible, rowEnabled ->
+    ) { shownAudible, rowEnabled ->
         QuickSettingsRow(
             enabled = rowEnabled,
             label = stringResource(R.string.include_audio),
-            checked = audible,
+            checked = shownAudible,
             onToggle = { checked ->
                 when {
-                    recordingMuted != null -> onRecordingMutedChange(!checked)
+                    recordingAudio != RecordingAudio.NONE -> onRecordingMutedChange(!checked)
                     else -> onAction(RequiresIdleRecorder.AudioToggled(enabled = checked))
                 }
             },

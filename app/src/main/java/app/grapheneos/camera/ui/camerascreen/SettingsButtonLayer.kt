@@ -19,6 +19,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SubSettingUiModel
 
 // The lowest layer, so the controls over it keep their own touches and only the space around them
 // drags the sheet.
@@ -57,13 +58,12 @@ internal fun BoxScope.SettingsButtonLayer(
         if (uiState.isSettingsPanelAvailable) {
             ViewfinderBottomRow(
                 modeGroup = uiState.modeTabs.selectedGroup,
-                muteToggleVisible = uiState.recording.muteToggleVisible,
-                isMuted = uiState.recording.isMuted,
+                subSetting = uiState.subSetting,
                 onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
                 onQuickSettingsLongClick = {
                     onAction(SettingsAction.QuickSettingsButtonLongClicked)
                 },
-                onMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted = muted)) },
+                onSubSettingClick = { subSetting -> onAction(subSettingClicked(subSetting)) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(bottom = layout.settingsRowBottomInset),
@@ -71,5 +71,11 @@ internal fun BoxScope.SettingsButtonLayer(
                 onPreview = previewBottomInset < layout.settingsRowTopInset,
             )
         }
+    }
+}
+
+private fun subSettingClicked(subSetting: SubSettingUiModel): ViewfinderAction {
+    return when (subSetting) {
+        is SubSettingUiModel.Audio -> RecordingAction.MuteToggled(muted = !subSetting.isMuted)
     }
 }

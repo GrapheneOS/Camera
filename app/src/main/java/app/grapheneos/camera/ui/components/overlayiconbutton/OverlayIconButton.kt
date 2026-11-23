@@ -37,18 +37,8 @@ internal fun OverlayIconButton(
     interactionSource: MutableInteractionSource? = null,
 ) {
     val rotation = LocalContentRotation.current
-    val buttonColors = IconButtonDefaults.filledIconButtonColors(
-        containerColor = colors.containerColor,
-        contentColor = colors.contentColor,
-    )
-    val containerColor = when {
-        enabled -> buttonColors.containerColor
-        else -> buttonColors.disabledContainerColor
-    }
-    val contentColor = when {
-        enabled -> buttonColors.contentColor
-        else -> buttonColors.disabledContentColor
-    }
+    val containerColor = colors.containerColor(enabled = enabled)
+    val contentColor = colors.contentColor(enabled = enabled)
 
     Box(
         modifier = modifier
