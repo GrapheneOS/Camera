@@ -1,6 +1,7 @@
 package app.grapheneos.camera.data.camera.model
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.ModeSlot
@@ -8,7 +9,6 @@ import app.grapheneos.camera.data.core.model.VideoQuality
 
 data class BoundCamera(
     val mode: CameraMode,
-    val isVideoMode: Boolean,
     val lensFacing: LensFacing,
     val hasFlashUnit: Boolean,
     val videoQualities: List<VideoQuality>,
@@ -34,7 +34,7 @@ data class BoundCamera(
     fun flashModes(): List<FlashMode> {
         return buildList {
             add(FlashMode.OFF)
-            if (hasFlashUnit && !isVideoMode) {
+            if (hasFlashUnit && mode.category != CameraModeCategory.VIDEO) {
                 add(FlashMode.AUTO)
             }
             if (hasFlashUnit) {

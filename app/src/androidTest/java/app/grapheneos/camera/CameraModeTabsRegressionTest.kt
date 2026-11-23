@@ -92,13 +92,13 @@ class CameraModeTabsRegressionTest {
             var nextMode: CameraMode? = null
             scenario.onActivity { activity ->
                 val uiState = activity.viewfinder.uiState.value
-                val modes = uiState.modeTabs.availableModes.toList()
+                val modes = uiState.modeTabs.modes
                 val mode = uiState.mode
-                val next = modes.getOrNull(modes.indexOf(mode) + 1)
-                assertNotNull("no mode to the left of $mode", next)
+                val next = modes.getOrNull(modes.indexOf(mode) - 1)
+                assertNotNull("no mode to the right of $mode", next)
                 nextMode = next
 
-                flingLeft(activity)
+                flingRight(activity)
             }
 
             // The strip slides to the new mode before the camera rebinds, so the switch lands a
@@ -132,8 +132,8 @@ class CameraModeTabsRegressionTest {
         scenario.onActivity {
             assertEquals(
                 "${it.javaClass.simpleName} built mode tabs",
-                emptySet<CameraMode>(),
-                it.viewfinder.uiState.value.modeTabs.availableModes,
+                emptyList<CameraMode>(),
+                it.viewfinder.uiState.value.modeTabs.modes,
             )
         }
     }

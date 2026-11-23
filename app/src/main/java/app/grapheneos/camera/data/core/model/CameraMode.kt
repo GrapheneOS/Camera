@@ -26,4 +26,13 @@ enum class CameraMode(
                 VIDEO -> CameraModeCategory.VIDEO
             }
         }
+
+    val group: ModeGroup
+        get() {
+            return when (category) {
+                CameraModeCategory.QR -> ModeGroup.PHOTO
+                CameraModeCategory.PHOTO -> ModeGroup.PHOTO
+                CameraModeCategory.VIDEO -> ModeGroup.VIDEO
+            }
+        }
 }

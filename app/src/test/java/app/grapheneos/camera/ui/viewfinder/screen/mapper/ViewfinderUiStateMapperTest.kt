@@ -615,17 +615,15 @@ class ViewfinderUiStateMapperTest {
 
     @Test
     fun cameraState_isPublishedForTheViews() {
-        val modes = setOf(CameraMode.CAMERA, CameraMode.VIDEO)
-
         val state = map(
             session = ViewfinderSessionState(
                 sensorOrientationDegrees = 270,
-                availableModes = modes,
+                availableModes = setOf(CameraMode.CAMERA, CameraMode.VIDEO),
             ),
         )
 
         assertEquals(270, state.preview.sensorOrientationDegrees)
-        assertEquals(modes, state.modeTabs.availableModes)
+        assertEquals(listOf(CameraMode.CAMERA), state.modeTabs.modes)
     }
 
     @Test

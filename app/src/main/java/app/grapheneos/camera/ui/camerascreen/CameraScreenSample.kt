@@ -41,6 +41,7 @@ import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
@@ -186,10 +187,12 @@ private fun SampleLayers(
                 )
             }
             ViewfinderBottomRow(
-                isVideoMode = state.quickSettings.isVideoMode,
+                modeGroup = SAMPLE_MODES[state.modeIndex].group,
+                modeGroupToggleVisible = true,
                 muteToggleVisible = false,
                 isMuted = false,
                 onQuickSettingsClick = { state.openSheet(highlight = null) },
+                onModeGroupSelected = state::selectModeGroup,
                 onMutedChange = {},
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -393,6 +396,15 @@ private class CameraScreenSampleState {
         modeIndex = index
     }
 
+    fun selectModeGroup(group: ModeGroup) {
+        val mode = when (group) {
+            ModeGroup.PHOTO -> CameraMode.CAMERA
+            ModeGroup.VIDEO -> CameraMode.VIDEO
+        }
+
+        modeIndex = SAMPLE_MODES.indexOf(mode)
+    }
+
     fun flipLens() {
         isFront = !isFront
     }
@@ -465,11 +477,9 @@ private class CameraScreenSampleState {
 
     private fun boundCamera(): BoundCamera {
         val mode = SAMPLE_MODES[modeIndex]
-        val isVideoMode = mode.category == CameraModeCategory.VIDEO
 
         return BoundCamera(
             mode = mode,
-            isVideoMode = isVideoMode,
             lensFacing = when {
                 isFront -> LensFacing.FRONT
                 else -> LensFacing.BACK
@@ -477,7 +487,9 @@ private class CameraScreenSampleState {
             hasFlashUnit = hasFlashUnit,
             videoQualities = SAMPLE_QUALITIES,
             isLowLightBoostSupported = isLowLightBoostSupported,
-            highFrameRate = SAMPLE_HIGH_FRAME_RATES[highFrameRateIndex].takeIf { isVideoMode },
+            highFrameRate = SAMPLE_HIGH_FRAME_RATES[highFrameRateIndex].takeIf {
+                mode.category == CameraModeCategory.VIDEO
+            },
         )
     }
 

@@ -3,6 +3,7 @@ package app.grapheneos.camera.data.camera.mapper
 import app.grapheneos.camera.data.camera.model.BoundCamera
 import app.grapheneos.camera.data.camera.model.CameraFlash
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import javax.inject.Inject
@@ -45,7 +46,8 @@ internal class CameraFlashMapperImpl @Inject constructor() : CameraFlashMapper {
         camera: BoundCamera,
         frameRate: VideoFrameRate,
     ): Boolean {
-        return camera.isLowLightBoostSupported && camera.isVideoMode &&
+        return camera.isLowLightBoostSupported &&
+            camera.mode.category == CameraModeCategory.VIDEO &&
             frameRate == VideoFrameRate.FPS_60 &&
             camera.highFrameRate == HighFrameRateSupport.Supported
     }

@@ -2,6 +2,7 @@ package app.grapheneos.camera.data.camera.session
 
 import androidx.camera.core.CameraControl
 import app.grapheneos.camera.data.camera.model.BoundCamera
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.di.core.MainImmediateDispatcher
 import java.util.concurrent.Executor
@@ -75,10 +76,12 @@ internal class SceneLightControlImpl @Inject constructor(
         flashMode: FlashMode,
         boundCamera: BoundCamera,
     ): Light {
+        val recordsVideo = boundCamera.mode.category == CameraModeCategory.VIDEO
+
         return when (flashMode) {
             !in boundCamera.flashModes() -> Light.NONE
             FlashMode.LOW_LIGHT_BOOST -> Light.LOW_LIGHT_BOOST
-            FlashMode.ON if boundCamera.isVideoMode -> Light.VIDEO_LIGHT
+            FlashMode.ON if recordsVideo -> Light.VIDEO_LIGHT
             else -> Light.NONE
         }
     }

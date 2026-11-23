@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import javax.inject.Inject
@@ -34,7 +35,15 @@ internal class ViewfinderModeDelegateImpl @Inject constructor(
     override fun select(mode: CameraMode): Boolean {
         if (stateHolder.state.value.mode == mode) return false
 
-        stateHolder.update { it.copy(mode = mode) }
+        stateHolder.update { state ->
+            state.copy(
+                mode = mode,
+                lastPhotoMode = when (mode.group) {
+                    ModeGroup.PHOTO -> mode
+                    ModeGroup.VIDEO -> state.lastPhotoMode
+                },
+            )
+        }
 
         return true
     }

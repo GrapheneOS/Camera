@@ -712,11 +712,8 @@ internal class CameraSessionImpl @Inject constructor(
         highFrameRate: HighFrameRateSupport?,
         appliedExtensionMode: ExtensionMode?,
     ): BoundCamera {
-        val isVideoMode = settings.video != null
-
         return BoundCamera(
             mode = settings.mode,
-            isVideoMode = isVideoMode,
             lensFacing = lensFacing,
             hasFlashUnit = cameraInfo.hasFlashUnit(),
             isLowLightBoostSupported = lowLightBoostSupport.isSupported(
@@ -724,7 +721,7 @@ internal class CameraSessionImpl @Inject constructor(
                 extensionMode = appliedExtensionMode,
             ),
             videoQualities = when {
-                isVideoMode -> videoQualitySupport.supported(cameraInfo)
+                settings.video != null -> videoQualitySupport.supported(cameraInfo)
                 else -> emptyList()
             },
             highFrameRate = highFrameRate,

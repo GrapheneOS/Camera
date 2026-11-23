@@ -44,7 +44,6 @@ class BoundCameraTest {
     private companion object {
         val PHOTO_CAMERA = BoundCamera(
             mode = CameraMode.CAMERA,
-            isVideoMode = false,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
@@ -52,7 +51,6 @@ class BoundCameraTest {
 
         val VIDEO_CAMERA = PHOTO_CAMERA.copy(
             mode = CameraMode.VIDEO,
-            isVideoMode = true,
             videoQualities = listOf(VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD),
         )
     }

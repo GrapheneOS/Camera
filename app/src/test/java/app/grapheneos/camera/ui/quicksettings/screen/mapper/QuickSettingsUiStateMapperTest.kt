@@ -9,6 +9,7 @@ import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -48,7 +49,7 @@ class QuickSettingsUiStateMapperTest {
     fun photoMode_offersTheTimerAndTheAspectRatioButNotTheVideoSettings() {
         val state = map(camera = PHOTO_CAMERA)
 
-        assertFalse(state.isVideoMode)
+        assertEquals(ModeGroup.PHOTO, state.modeGroup)
         assertNotNull(state.selfTimer)
         assertNotNull(state.aspectRatio)
         assertNull(state.videoQuality)
@@ -59,7 +60,7 @@ class QuickSettingsUiStateMapperTest {
     fun videoMode_offersTheVideoSettingsButNotTheTimerOrTheAspectRatio() {
         val state = map(camera = VIDEO_CAMERA)
 
-        assertTrue(state.isVideoMode)
+        assertEquals(ModeGroup.VIDEO, state.modeGroup)
         assertNull(state.selfTimer)
         assertNull(state.aspectRatio)
         assertNotNull(state.videoQuality)
@@ -91,7 +92,7 @@ class QuickSettingsUiStateMapperTest {
         val noFlashUnit = PHOTO_CAMERA.copy(hasFlashUnit = false)
 
         assertNull(map(camera = noFlashUnit).flash)
-        assertNull(map(camera = noFlashUnit.copy(isVideoMode = true)).flash)
+        assertNull(map(camera = noFlashUnit.copy(mode = CameraMode.VIDEO)).flash)
     }
 
     @Test
@@ -234,7 +235,7 @@ class QuickSettingsUiStateMapperTest {
             isRecordingLightEnabled = true,
         )
 
-        assertTrue(state.isVideoMode)
+        assertEquals(ModeGroup.VIDEO, state.modeGroup)
         assertEquals(
             QuickChoiceUiModel(
                 selected = FlashMode.ON,
@@ -311,7 +312,6 @@ class QuickSettingsUiStateMapperTest {
 
         val PHOTO_CAMERA = BoundCamera(
             mode = CameraMode.CAMERA,
-            isVideoMode = false,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
@@ -321,7 +321,6 @@ class QuickSettingsUiStateMapperTest {
 
         val VIDEO_CAMERA = PHOTO_CAMERA.copy(
             mode = CameraMode.VIDEO,
-            isVideoMode = true,
             videoQualities = OFFERED_QUALITIES,
         )
 

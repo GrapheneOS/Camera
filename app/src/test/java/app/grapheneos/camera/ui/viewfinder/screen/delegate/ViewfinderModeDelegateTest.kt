@@ -73,6 +73,16 @@ class ViewfinderModeDelegateTest {
         assertEquals(CameraMode.QR_SCAN, stateHolder.state.value.mode)
     }
 
+    @Test
+    fun select_remembersThePhotoModeAVideoLeaves() {
+        val delegate = createDelegate()
+
+        delegate.select(CameraMode.NIGHT)
+        delegate.select(CameraMode.VIDEO)
+
+        assertEquals(CameraMode.NIGHT, stateHolder.state.value.lastPhotoMode)
+    }
+
     private fun createDelegate(
         entryPoint: CameraEntryPoint = cameraEntryPoint(),
     ): ViewfinderModeDelegate {

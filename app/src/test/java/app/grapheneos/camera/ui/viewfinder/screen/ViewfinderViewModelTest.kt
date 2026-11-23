@@ -5,6 +5,7 @@ import app.grapheneos.camera.data.camera.model.BindOutcome
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
@@ -191,6 +192,17 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
                 cameraDelegate.canBeginBind(forced = true)
                 modeSwitchDelegate.followCamera()
             }
+        }
+    }
+
+    @Test
+    fun modeGroupSelected_isLeftToTheModeSwitch() {
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.onAction(CameraAction.ModeGroupSelected(ModeGroup.VIDEO))
+
+            verify { modeSwitchDelegate.selectGroup(ModeGroup.VIDEO) }
         }
     }
 

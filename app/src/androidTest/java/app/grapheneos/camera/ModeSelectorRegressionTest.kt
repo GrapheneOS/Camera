@@ -332,7 +332,7 @@ class ModeSelectorRegressionTest {
 
         var modes = emptyList<CameraMode>()
         scenario.onActivity {
-            modes = it.viewfinder.uiState.value.modeTabs.availableModes.toList()
+            modes = it.viewfinder.uiState.value.modeTabs.modes
         }
         assertTrue("a strip of ${modes.size} modes cannot be dragged across", modes.size >= 2)
 

@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
@@ -90,12 +91,52 @@ class ViewfinderModeSwitchDelegateTest {
     }
 
     @Test
-    fun adjacentModes_areSelectedAcrossTheModes() {
-        delegate.selectAdjacentMode(offset = 1)
-        assertEquals(CameraMode.VIDEO, state().modeStripTarget())
-
+    fun adjacentModes_areSelectedWithinTheGroup() {
         delegate.selectAdjacentMode(offset = -1)
+        assertEquals(CameraMode.NIGHT, state().modeStripTarget())
+
+        delegate.selectAdjacentMode(offset = 1)
         assertEquals(CameraMode.CAMERA, state().modeStripTarget())
+    }
+
+    @Test
+    fun aSwipePastTheLastPhotoMode_doesNotReachVideo() {
+        delegate.selectAdjacentMode(offset = 1)
+
+        assertEquals(ViewfinderModeStripState(), state().modeStrip)
+    }
+
+    @Test
+    fun theVideoGroup_headsToVideo() {
+        delegate.selectGroup(ModeGroup.VIDEO)
+
+        assertEquals(CameraMode.VIDEO, state().modeStripTarget())
+        assertTrue(state().modeStrip.isSwitchPending)
+    }
+
+    @Test
+    fun thePhotoGroup_headsBackToTheLastPhotoMode() {
+        stateHolder.update { it.copy(mode = CameraMode.VIDEO, lastPhotoMode = CameraMode.NIGHT) }
+
+        delegate.selectGroup(ModeGroup.PHOTO)
+
+        assertEquals(CameraMode.NIGHT, state().modeStripTarget())
+    }
+
+    @Test
+    fun thePhotoGroup_withItsLastModeGone_headsToTheCamera() {
+        stateHolder.update { it.copy(mode = CameraMode.VIDEO, lastPhotoMode = CameraMode.PORTRAIT) }
+
+        delegate.selectGroup(ModeGroup.PHOTO)
+
+        assertEquals(CameraMode.CAMERA, state().modeStripTarget())
+    }
+
+    @Test
+    fun theGroupAlreadyShown_movesNothing() {
+        delegate.selectGroup(ModeGroup.PHOTO)
+
+        assertEquals(ViewfinderModeStripState(), state().modeStrip)
     }
 
     @Test

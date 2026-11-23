@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.media.model.CapturedItemType
 import app.grapheneos.camera.data.media.repository.CaptureOutputRepositoryImpl
 import app.grapheneos.camera.data.media.store.videoCollectionUri
@@ -38,7 +39,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -300,30 +300,17 @@ class VideoCapturerRegressionTest {
                 }
                 waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
 
-                var mode: CameraMode? = null
                 var lensFacingBefore: LensFacing? = null
                 var lensFacing: LensFacing? = null
                 var stillRecording = false
                 scenario.onActivity { activity ->
                     lensFacingBefore = activity.viewfinder.uiState.value.lensFacing
 
-                    // Prove the fling reaches a mode it could switch to, so the assertions below
-                    // cannot pass merely because there was nowhere to go.
-                    val uiState = activity.viewfinder.uiState.value
-                    val modes = uiState.modeTabs.availableModes.toList()
-                    assertNotNull(
-                        "no mode to the right of ${uiState.mode}",
-                        modes.getOrNull(modes.indexOf(uiState.mode) - 1),
-                    )
-
-                    flingRight(activity)
                     flingDown(activity)
-                    mode = activity.viewfinder.uiState.value.mode
                     lensFacing = activity.viewfinder.uiState.value.lensFacing
                     stillRecording = isRecording(activity)
                 }
 
-                assertEquals(CameraMode.VIDEO, mode)
                 assertEquals("the fling switched the camera", lensFacingBefore, lensFacing)
                 assertTrue("the recording was cut short", stillRecording)
             } finally {
@@ -367,11 +354,12 @@ class VideoCapturerRegressionTest {
     }
 
     /**
-     * The strip is only hidden once a recording really starts, so a tap on it while the start sound
-     * still played rebound the camera and left the queued recording to start on a dead recorder.
+     * The strip and the photo/video toggle are only hidden once a recording really starts, so a tap
+     * on them while the start sound still played rebound the camera and left the queued recording
+     * to start on a dead recorder.
      */
     @Test
-    fun tappingAModeTabDuringTheDeferredStart_leavesTheModeAlone() {
+    fun tappingThePhotoGroupDuringTheDeferredStart_leavesTheModeAlone() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitModeTabs(scenario)
 
@@ -394,10 +382,10 @@ class VideoCapturerRegressionTest {
                     assertTrue(isRecording(activity))
 
                     val modeTabs = activity.viewfinder.uiState.value.modeTabs
-                    assertTrue("no CAMERA tab to tap", CameraMode.CAMERA in modeTabs.availableModes)
+                    assertTrue("no photo/video toggle to tap", modeTabs.visible)
 
-                    // What the strip reports for a tap
-                    activity.viewfinder.onAction(CameraAction.ModeStrip.Released(CameraMode.CAMERA))
+                    // What the toggle reports for a tap
+                    activity.viewfinder.onAction(CameraAction.ModeGroupSelected(ModeGroup.PHOTO))
 
                     mode = activity.viewfinder.uiState.value.mode
                     highlighted = activity.viewfinder.uiState.value.modeTabs.targetMode

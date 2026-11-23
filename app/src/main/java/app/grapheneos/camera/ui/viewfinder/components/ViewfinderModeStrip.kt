@@ -3,9 +3,9 @@ package app.grapheneos.camera.ui.viewfinder.components
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -20,7 +20,7 @@ import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ModeTabsUiModel
-import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.drop
 
 @Composable
@@ -31,8 +31,9 @@ internal fun ViewfinderModeStrip(
     onAction: (ViewfinderAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val modes = remember(modeTabs.availableModes) { modeTabs.availableModes.toList() }
-    val selectedIndex = modes.indexOf(modeTabs.selectedMode)
+    val modes = modeTabs.modes
+    val shownMode = modeTabs.selectedMode.takeIf { it in modes } ?: modeTabs.targetMode
+    val selectedIndex = modes.indexOf(shownMode)
 
     if (selectedIndex < 0) return
 
@@ -57,6 +58,13 @@ internal fun ViewfinderModeStrip(
         when {
             // Reported settled for the model to cancel the switch to a mode that is gone.
             target !in modes -> currentOnAction.value(CameraAction.ModeStrip.Settled(target))
+            // Nothing glides into another group, so the camera rebinds once the blurred frame of
+            // the switch is on the screen: the rebind holds the main thread.
+            modeTabs.selectedMode !in modes -> {
+                withFrameNanos {}
+                currentOnAction.value(CameraAction.ModeStrip.Settled(target))
+            }
+
             modes.indexOf(target) != stripIndex -> state.select(index = modes.indexOf(target))
         }
     }
@@ -96,11 +104,10 @@ private fun ViewfinderModeStripPreview() {
         ViewfinderModeStrip(
             modeTabs = ModeTabsUiModel(
                 visible = true,
-                availableModes = persistentSetOf(
+                modes = persistentListOf(
                     CameraMode.QR_SCAN,
                     CameraMode.NIGHT,
                     CameraMode.CAMERA,
-                    CameraMode.VIDEO,
                 ),
             ),
             contentColor = MaterialTheme.cameraColors.onBackground,

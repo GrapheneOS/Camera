@@ -6,6 +6,7 @@ import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -17,6 +18,7 @@ import com.google.zxing.BarcodeFormat
 data class ViewfinderState(
     val mode: CameraMode,
     val requiresVideoModeOnly: Boolean,
+    val lastPhotoMode: CameraMode = CameraMode.CAMERA,
     val isCaptureSession: Boolean = false,
     val showsCameraModeTabs: Boolean = false,
     val settings: CameraSettings = CameraSettings(),
@@ -42,10 +44,6 @@ data class ViewfinderState(
         return mode.category == CameraModeCategory.QR
     }
 
-    fun isPhotoMode(): Boolean {
-        return mode.category == CameraModeCategory.PHOTO
-    }
-
     fun isVideoMode(): Boolean {
         return mode.category == CameraModeCategory.VIDEO
     }
@@ -56,6 +54,16 @@ data class ViewfinderState(
 
     fun modeStripTarget(): CameraMode {
         return modeStrip.pendingMode ?: mode
+    }
+
+    fun stripGroup(): ModeGroup {
+        return modeStripTarget().group
+    }
+
+    fun stripModes(): List<CameraMode> {
+        val group = stripGroup()
+
+        return session.availableModes.filter { it.group == group }
     }
 
     fun aspectRatio(): AspectRatio {
@@ -92,7 +100,11 @@ data class ViewfinderState(
     fun selfIlluminates(): Boolean {
         return when {
             session.lensFacing != LensFacing.FRONT -> false
-            isPhotoMode() && recording.isActive() -> recording.isLightEnabled
+
+            mode.category == CameraModeCategory.PHOTO && recording.isActive() -> {
+                recording.isLightEnabled
+            }
+
             else -> modeSettings.flashMode == FlashMode.SELF_ILLUMINATION
         }
     }
