@@ -111,7 +111,7 @@ class ViewfinderInteractionsMapperTest {
                 canSwitchMode = false,
                 canSwitchLens = false,
                 canOpenGallery = false,
-                canOpenQuickSettings = true,
+                canOpenQuickSettings = false,
                 canOpenCameraSettings = true,
                 canCancelCaptureSession = true,
                 canStartQuickVideo = false,

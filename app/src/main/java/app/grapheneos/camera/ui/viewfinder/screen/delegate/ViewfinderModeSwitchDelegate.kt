@@ -13,8 +13,6 @@ interface ViewfinderModeSwitchDelegate {
 
     fun selectAdjacentMode(offset: Int)
     fun selectGroup(group: ModeGroup)
-    fun onStripDragged()
-    fun onStripTouchCancelled()
     fun onStripReleased(mode: CameraMode)
 
     fun followCamera()
@@ -50,18 +48,6 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
         if (state.stripGroup() == group) return
 
         onStripReleased(groupMode(group))
-    }
-
-    override fun onStripDragged() {
-        stateHolder.update { state ->
-            state.copy(modeStrip = state.modeStrip.copy(isDragged = true))
-        }
-    }
-
-    override fun onStripTouchCancelled() {
-        stateHolder.update { state ->
-            state.copy(modeStrip = state.modeStrip.copy(isDragged = false))
-        }
     }
 
     override fun onStripReleased(mode: CameraMode) {

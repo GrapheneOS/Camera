@@ -82,7 +82,6 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             selectedMode = state.mode,
             targetMode = state.modeStripTarget(),
             selectionId = state.modeStrip.selectionId,
-            isSwitching = state.modeStrip.isDragged || state.modeStrip.isSwitchPending,
         )
     }
 

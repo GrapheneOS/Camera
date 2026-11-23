@@ -7,7 +7,6 @@ import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderPreviewState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -54,24 +53,6 @@ class ViewfinderModeSwitchDelegateTest {
 
         assertEquals(ViewfinderModeStripState(selectionId = 2), state().modeStrip)
         assertFalse(state().preview.isLastFrameShown)
-    }
-
-    @Test
-    fun stripDragged_staysDraggedUntilReleased() {
-        delegate.onStripDragged()
-        assertTrue(state().modeStrip.isDragged)
-
-        delegate.onStripReleased(CameraMode.CAMERA)
-        assertFalse(state().modeStrip.isDragged)
-    }
-
-    @Test
-    fun stripTouchCancelled_endsTheDrag() {
-        delegate.onStripDragged()
-
-        delegate.onStripTouchCancelled()
-
-        assertEquals(ViewfinderModeStripState(), state().modeStrip)
     }
 
     @Test

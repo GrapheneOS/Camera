@@ -4,7 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,7 +20,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ModeTabsUiModel
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.flow.drop
 
 @Composable
 internal fun ViewfinderModeStrip(
@@ -40,17 +38,6 @@ internal fun ViewfinderModeStrip(
     val state = rememberModeSelectorState(initialIndex = selectedIndex)
     val currentOnAction = rememberUpdatedState(onAction)
 
-    LaunchedEffect(state) {
-        snapshotFlow { state.isDragging }
-            .drop(1)
-            .collect { dragging ->
-                val action = when {
-                    dragging -> CameraAction.ModeStrip.Dragged
-                    else -> CameraAction.ModeStrip.TouchCancelled
-                }
-                currentOnAction.value(action)
-            }
-    }
     LaunchedEffect(state, modes, modeTabs.selectionId) {
         val target = modeTabs.targetMode
         val stripIndex = state.targetIndex ?: selectedIndex

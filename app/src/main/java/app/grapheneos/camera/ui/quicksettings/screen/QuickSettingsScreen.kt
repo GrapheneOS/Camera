@@ -26,12 +26,12 @@ import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheet
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.RowHighlightState
 import app.grapheneos.camera.ui.quicksettings.components.quickSettingsInset
-import app.grapheneos.camera.ui.quicksettings.components.quickSettingsTitle
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction as Action
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.RequiresIdleRecorder
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsInsets
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsNavEvent
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
+import app.grapheneos.camera.ui.settingvalues.modeGroupSettingsTitle
 
 private val SHEET_TOP_GAP = 16.dp
 
@@ -144,7 +144,7 @@ private fun QuickSettingsColumn(
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
-    val title = quickSettingsTitle(modeGroup = uiState.modeGroup)
+    val title = modeGroupSettingsTitle(group = uiState.modeGroup)
     val inset = quickSettingsInset(alignedControl = insets.alignedControl)
 
     CompositionLocalProvider(LocalQuickSettingsInset provides inset) {

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.ui.core.animation.crossfade
+import app.grapheneos.camera.ui.settingvalues.modeGroupSettingsTitle
 
 private val BOTTOM_PADDING = 8.dp
 private val TITLE_SPACING = 16.dp
@@ -60,7 +61,7 @@ internal fun QuickSettingsHeader(
             transitionSpec = { crossfade() },
         ) { shownGroup ->
             Text(
-                text = quickSettingsTitle(modeGroup = shownGroup),
+                text = modeGroupSettingsTitle(group = shownGroup),
                 style = MaterialTheme.typography.headlineSmall,
             )
         }

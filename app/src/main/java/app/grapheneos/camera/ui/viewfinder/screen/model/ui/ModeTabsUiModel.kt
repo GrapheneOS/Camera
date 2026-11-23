@@ -14,5 +14,4 @@ data class ModeTabsUiModel(
     val selectedMode: CameraMode = CameraMode.CAMERA,
     val targetMode: CameraMode = CameraMode.CAMERA,
     val selectionId: Int = 0,
-    val isSwitching: Boolean = false,
 )

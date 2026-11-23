@@ -15,7 +15,6 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsNavEvent
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreenModel
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderOverlay
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderScreenModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 
 @Composable
 internal fun CameraOverlay(
@@ -37,7 +36,7 @@ internal fun CameraOverlay(
     val previewBounds = insets.visiblePreviewBounds
 
     ViewfinderOverlay(screenModel = viewfinder) { uiState ->
-        val controls = OverlayControls(uiState = uiState)
+        val statusBarVisible = uiState.isSettingsPanelAvailable && !uiState.recording.isActive
 
         Box(modifier = Modifier.fillMaxSize()) {
             BackgroundLayer(
@@ -46,8 +45,6 @@ internal fun CameraOverlay(
             )
             SettingsButtonLayer(
                 uiState = uiState,
-                visible = controls.settingsVisible,
-                enabled = controls.enabled && sheetState.isHidden,
                 previewBottomInset = insets.previewBottomInset,
                 layout = layout,
                 sheetState = sheetState,
@@ -61,8 +58,7 @@ internal fun CameraOverlay(
             )
             StatusBarLayer(
                 statusBar = statusBar,
-                visible = controls.statusBarVisible,
-                enabled = controls.enabled && sheetState.isHidden,
+                visible = statusBarVisible,
                 height = insets.previewBounds.top,
                 sheetState = sheetState,
                 onAction = viewfinder::onAction,
@@ -90,15 +86,4 @@ internal fun CameraOverlay(
             )
         }
     }
-}
-
-private class OverlayControls(
-    uiState: ViewfinderUiState,
-) {
-    private val isModeSwitching = uiState.modeTabs.isSwitching
-    val settingsVisible = uiState.isSettingsPanelAvailable &&
-        !uiState.captureResult.visible &&
-        !uiState.controlsHidden
-    val statusBarVisible = settingsVisible && !uiState.recording.isActive && !isModeSwitching
-    val enabled = !uiState.preview.lastFrameVisible && !isModeSwitching
 }

@@ -16,7 +16,6 @@ import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
@@ -26,8 +25,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 @Composable
 internal fun BoxScope.SettingsButtonLayer(
     uiState: ViewfinderUiState,
-    visible: Boolean,
-    enabled: Boolean,
     previewBottomInset: Dp,
     layout: CaptureControlsLayout,
     sheetState: QuickSettingsSheetState,
@@ -35,11 +32,11 @@ internal fun BoxScope.SettingsButtonLayer(
     onAction: (ViewfinderAction) -> Unit,
 ) {
     val panelHeight = when {
-        visible -> maxOf(previewBottomInset, layout.settingsRowTopInset)
+        uiState.isSettingsPanelAvailable -> maxOf(previewBottomInset, layout.settingsRowTopInset)
         else -> previewBottomInset
     }
     val panelInput = when {
-        visible -> Modifier.quickSettingsSheetDrag(
+        uiState.isSettingsPanelAvailable -> Modifier.quickSettingsSheetDrag(
             state = sheetState,
             onSettle = onSheetOpenChange,
         )
@@ -57,19 +54,20 @@ internal fun BoxScope.SettingsButtonLayer(
             .height(panelHeight)
             .then(panelInput),
     ) {
-        if (visible) {
+        if (uiState.isSettingsPanelAvailable) {
             ViewfinderBottomRow(
                 modeGroup = uiState.modeTabs.selectedGroup,
-                modeGroupToggleVisible = uiState.modeTabs.visible,
                 muteToggleVisible = uiState.recording.muteToggleVisible,
                 isMuted = uiState.recording.isMuted,
                 onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
-                onModeGroupSelected = { group -> onAction(CameraAction.ModeGroupSelected(group)) },
+                onQuickSettingsLongClick = {
+                    onAction(SettingsAction.QuickSettingsButtonLongClicked)
+                },
                 onMutedChange = { muted -> onAction(RecordingAction.MuteToggled(muted = muted)) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(bottom = layout.settingsRowBottomInset),
-                enabled = enabled,
+                enabled = sheetState.isHidden,
                 onPreview = previewBottomInset < layout.settingsRowTopInset,
             )
         }

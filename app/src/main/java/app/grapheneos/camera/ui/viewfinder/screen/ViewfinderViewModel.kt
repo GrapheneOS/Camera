@@ -273,6 +273,10 @@ class ViewfinderViewModel @AssistedInject constructor(
             is SettingsAction.StatusBarClicked -> settingsDelegate.openSettingsPanel(action.setting)
             is SettingsAction.QuickSettingsButtonClicked -> settingsDelegate.openSettingsPanel()
 
+            is SettingsAction.QuickSettingsButtonLongClicked -> {
+                settingsDelegate.openCameraSettings(cameraDelegate.capabilities())
+            }
+
             is SettingsAction.ScanAllCodesToggled -> {
                 settingsDelegate.setScanAllCodes(action.enabled)
             }
@@ -314,8 +318,6 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun onModeStripAction(action: CameraAction.ModeStrip) {
         when (action) {
-            is CameraAction.ModeStrip.Dragged -> modeSwitchDelegate.onStripDragged()
-            is CameraAction.ModeStrip.TouchCancelled -> modeSwitchDelegate.onStripTouchCancelled()
             is CameraAction.ModeStrip.Released -> modeSwitchDelegate.onStripReleased(action.mode)
             is CameraAction.ModeStrip.Settled -> onModeStripSettled(action.mode)
         }

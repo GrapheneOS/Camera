@@ -22,10 +22,12 @@ import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenMode
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
+import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeGroupToggle
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeStrip
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderRecordingTimer
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderShutterRow
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 
@@ -70,6 +72,16 @@ internal fun BoxScope.CaptureControlsLayer(
         onSheetOpenChange = onSheetOpenChange,
         onAction = onAction,
     )
+    if (uiState.modeTabs.visible) {
+        ViewfinderModeGroupToggle(
+            selected = uiState.modeTabs.selectedGroup,
+            onSelected = { group -> onAction(CameraAction.ModeGroupSelected(group)) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = layout.settingsRowBottomInset),
+            onPreview = insets.previewBottomInset < layout.settingsRowTopInset,
+        )
+    }
     if (uiState.cancelButtonVisible) {
         ViewfinderCancelButton(
             onClick = { onAction(CaptureAction.CancelClicked) },

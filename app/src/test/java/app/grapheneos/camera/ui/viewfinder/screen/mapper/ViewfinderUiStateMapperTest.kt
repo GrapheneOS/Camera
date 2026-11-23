@@ -119,7 +119,7 @@ class ViewfinderUiStateMapperTest {
             held.shutterRow,
         )
         assertTrue(held.controlsHidden)
-        assertTrue(held.isSettingsPanelAvailable)
+        assertFalse(held.isSettingsPanelAvailable)
         assertTrue(held.recording.timerVisible)
         assertTrue(held.recording.isHeldOnShutter)
         assertFalse(held.modeTabs.visible)
