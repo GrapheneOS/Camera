@@ -68,7 +68,7 @@ internal fun CameraOverlay(
                 sheet = sheet,
                 insets = insets,
                 layout = layout,
-                recording = uiState.recording,
+                recordingAudio = uiState.recording.audio,
                 sheetState = sheetState,
                 onSheetOpenChange = onSheetOpenChange,
                 onNavigate = onQuickSettingsNavigate,

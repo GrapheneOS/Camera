@@ -10,6 +10,7 @@ import app.grapheneos.camera.data.sound.model.CameraSound
 import app.grapheneos.camera.domain.capture.model.CaptureLocation
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.domain.capture.usecase.CreateRecordingOutput
 import app.grapheneos.camera.domain.capture.usecase.DiscardRecording
@@ -512,7 +513,10 @@ class VideoRecorderTest {
             recorder.setPaused(paused = true)
             recorder.setMuted(muted = true)
             assertEquals(
-                VideoRecordingState.Starting(isPaused = true, isMuted = true),
+                VideoRecordingState.Starting(
+                    isPaused = true,
+                    audio = RecordingAudio.MUTED,
+                ),
                 recorder.state.value,
             )
 
@@ -522,7 +526,7 @@ class VideoRecorderTest {
             assertEquals(
                 VideoRecordingState.Recording(
                     isPaused = true,
-                    isMuted = true,
+                    audio = RecordingAudio.MUTED,
                     duration = 5.seconds,
                 ),
                 recorder.state.value,
@@ -530,6 +534,23 @@ class VideoRecorderTest {
 
             onEvent.captured(RecordingEvent.Finalized(outcome = RecordingOutcome.Saved))
             assertEquals(VideoRecordingState.Idle, recorder.state.value)
+        }
+    }
+
+    @Test
+    fun aRecordingStartedWithoutAudio_hasNoAudioToMute() {
+        runTest {
+            val recorder = createRecorder()
+            recorder.prepare(REQUEST)
+            recorder.setMuted(muted = true)
+
+            recorder.startPaused(includeAudio = false)
+            recorder.setMuted(muted = false)
+
+            assertEquals(
+                VideoRecordingState.Starting(audio = RecordingAudio.NONE),
+                recorder.state.value,
+            )
         }
     }
 

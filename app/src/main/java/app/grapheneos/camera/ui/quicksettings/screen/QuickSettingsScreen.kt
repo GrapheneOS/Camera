@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.ui.core.effect.CollectEvents
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.quicksettings.components.LocalQuickSettingsInset
@@ -42,7 +43,7 @@ internal fun QuickSettingsScreen(
     visible: Boolean,
     insets: QuickSettingsInsets,
     highlight: QuickSetting?,
-    recordingMuted: Boolean?,
+    recordingAudio: RecordingAudio,
     onVisibleChange: (visible: Boolean) -> Unit,
     onNavigate: (QuickSettingsNavEvent) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
@@ -83,7 +84,7 @@ internal fun QuickSettingsScreen(
         sheetState = sheetState,
         rowHighlight = rowHighlight,
         insets = insets,
-        recordingMuted = recordingMuted,
+        recordingAudio = recordingAudio,
         onSettle = onVisibleChange,
         onAction = screenModel::onAction,
         onRecordingMutedChange = onRecordingMutedChange,
@@ -102,7 +103,7 @@ internal fun QuickSettingsContent(
     sheetState: QuickSettingsSheetState,
     rowHighlight: RowHighlightState,
     insets: QuickSettingsInsets,
-    recordingMuted: Boolean?,
+    recordingAudio: RecordingAudio,
     onSettle: (isShown: Boolean) -> Unit,
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
@@ -125,7 +126,7 @@ internal fun QuickSettingsContent(
                 uiState = uiState,
                 rowHighlight = rowHighlight,
                 insets = insets,
-                recordingMuted = recordingMuted,
+                recordingAudio = recordingAudio,
                 enabled = enabled,
                 onAction = onAction,
                 onRecordingMutedChange = onRecordingMutedChange,
@@ -139,7 +140,7 @@ private fun QuickSettingsColumn(
     uiState: QuickSettingsUiState,
     rowHighlight: RowHighlightState,
     insets: QuickSettingsInsets,
-    recordingMuted: Boolean?,
+    recordingAudio: RecordingAudio,
     enabled: Boolean,
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
@@ -162,7 +163,7 @@ private fun QuickSettingsColumn(
             )
             QuickSettingsRows(
                 uiState = uiState,
-                recordingMuted = recordingMuted,
+                recordingAudio = recordingAudio,
                 rowHighlight = rowHighlight,
                 enabled = enabled,
                 onAction = onAction,

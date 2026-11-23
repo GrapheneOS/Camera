@@ -9,6 +9,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.PreviewUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SubSettingUiModel
 import kotlin.time.Duration
 
 @Immutable
@@ -29,6 +30,7 @@ data class ViewfinderUiState(
     val keepScreenOn: Boolean = false,
     val isSelfIlluminating: Boolean = false,
     val isSettingsPanelAvailable: Boolean = false,
+    val subSetting: SubSettingUiModel? = null,
     val handlesVolumeKeys: Boolean = true,
     val dialog: ViewfinderDialog? = null,
 )

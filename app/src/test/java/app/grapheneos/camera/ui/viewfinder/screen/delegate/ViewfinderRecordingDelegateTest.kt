@@ -12,6 +12,7 @@ import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorder
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.viewfinderStateHolder
@@ -68,7 +69,7 @@ class ViewfinderRecordingDelegateTest {
             createDelegate()
             val recording = VideoRecordingState.Recording(
                 isPaused = true,
-                isMuted = true,
+                audio = RecordingAudio.MUTED,
                 duration = 5.seconds,
             )
 

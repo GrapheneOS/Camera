@@ -10,6 +10,7 @@ import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.domain.capture.model.PictureTakerState
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
@@ -26,6 +27,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.EndButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SubSettingUiModel
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
@@ -507,34 +509,33 @@ class ViewfinderUiStateMapperTest {
     fun recordingWithAudio_offersTheMuteToggle() {
         val state = map(
             mode = CameraMode.VIDEO,
-            settings = CameraSettings(includeAudio = true),
-            operation = VideoRecordingState.Recording(isMuted = true),
+            operation = VideoRecordingState.Recording(audio = RecordingAudio.MUTED),
         )
 
-        assertTrue(state.recording.muteToggleVisible)
-        assertTrue(state.recording.isMuted)
+        assertEquals(RecordingAudio.MUTED, state.recording.audio)
+        assertEquals(SubSettingUiModel.Audio(isMuted = true), state.subSetting)
     }
 
     @Test
     fun recordingWithoutAudio_hidesTheMuteToggle() {
         val state = map(
             mode = CameraMode.VIDEO,
-            settings = CameraSettings(includeAudio = false),
-            operation = VideoRecordingState.Recording(),
+            operation = VideoRecordingState.Recording(audio = RecordingAudio.NONE),
         )
 
-        assertFalse(state.recording.muteToggleVisible)
+        assertEquals(RecordingAudio.NONE, state.recording.audio)
+        assertNull(state.subSetting)
     }
 
     @Test
     fun startingRecording_hidesTheMuteToggleUntilItStarts() {
         val state = map(
             mode = CameraMode.VIDEO,
-            settings = CameraSettings(includeAudio = true),
             operation = VideoRecordingState.Starting(),
         )
 
-        assertFalse(state.recording.muteToggleVisible)
+        assertEquals(RecordingAudio.NONE, state.recording.audio)
+        assertNull(state.subSetting)
     }
 
     @Test

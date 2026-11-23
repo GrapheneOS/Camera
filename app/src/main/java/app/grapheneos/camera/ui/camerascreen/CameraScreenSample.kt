@@ -45,6 +45,7 @@ import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
 import app.grapheneos.camera.ui.components.lensswitchbutton.LensSwitchButton
 import app.grapheneos.camera.ui.components.modeselector.ModeSelector
@@ -189,11 +190,10 @@ private fun SampleLayers(
             }
             ViewfinderBottomRow(
                 modeGroup = SAMPLE_MODES[state.modeIndex].group,
-                muteToggleVisible = false,
-                isMuted = false,
+                subSetting = null,
                 onQuickSettingsClick = { state.openSheet(highlight = null) },
                 onQuickSettingsLongClick = {},
-                onMutedChange = {},
+                onSubSettingClick = {},
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(bottom = NAVIGATION_BAR_HEIGHT + BOTTOM_ROW_BOTTOM_PADDING),
@@ -236,7 +236,7 @@ private fun SampleSheet(
         sheetState = sheetState,
         rowHighlight = rowHighlight,
         insets = insets,
-        recordingMuted = null,
+        recordingAudio = RecordingAudio.NONE,
         onSettle = state::settleSheet,
         onAction = state::onQuickSettingsAction,
         onRecordingMutedChange = {},

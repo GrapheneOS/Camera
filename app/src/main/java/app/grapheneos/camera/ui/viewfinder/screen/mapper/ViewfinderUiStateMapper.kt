@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
 import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
@@ -21,6 +22,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SubSettingUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThumbnailUiModel
 import javax.inject.Inject
 import kotlinx.collections.immutable.toImmutableList
@@ -57,6 +59,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             keepScreenOn = keepScreenOn(state),
             isSelfIlluminating = state.selfIlluminates(),
             isSettingsPanelAvailable = interactions.canOpenQuickSettings,
+            subSetting = subSetting(state),
             selfTimerRemaining = state.capture.selfTimerRemaining(),
             isTakingPicture = state.capture.picture.isTaking,
             handlesVolumeKeys = state.settings.volumeKeyAction != VolumeKeyAction.VOLUME,
@@ -250,7 +253,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
     }
 
     private fun recording(state: ViewfinderState): RecordingUiModel {
-        val isReleased = state.recording.quickVideo == QuickVideoPhase.Released
+        val isQuickVideoReleased = state.recording.quickVideo == QuickVideoPhase.Released
 
         return when (val operation = state.recording.operation) {
             is VideoRecordingState.Idle -> RecordingUiModel()
@@ -258,19 +261,35 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             is VideoRecordingState.Starting -> RecordingUiModel(
                 isActive = true,
                 isPaused = operation.isPaused,
-                isMuted = operation.isMuted,
                 isHeldOnShutter = state.recording.isHeldOnShutter(),
             )
 
             is VideoRecordingState.Recording -> RecordingUiModel(
                 isActive = true,
                 isPaused = operation.isPaused,
-                isMuted = operation.isMuted,
+                audio = recordingAudio(state),
                 isHeldOnShutter = state.recording.isHeldOnShutter(),
-                muteToggleVisible = state.settings.includeAudio && !isReleased,
-                timerVisible = !isReleased,
+                timerVisible = !isQuickVideoReleased,
                 duration = operation.duration,
             )
+        }
+    }
+
+    private fun subSetting(state: ViewfinderState): SubSettingUiModel? {
+        return when (recordingAudio(state)) {
+            RecordingAudio.NONE -> null
+            RecordingAudio.ON -> SubSettingUiModel.Audio(isMuted = false)
+            RecordingAudio.MUTED -> SubSettingUiModel.Audio(isMuted = true)
+        }
+    }
+
+    private fun recordingAudio(state: ViewfinderState): RecordingAudio {
+        val recording = state.recording.operation as? VideoRecordingState.Recording
+        val isQuickVideoReleased = state.recording.quickVideo == QuickVideoPhase.Released
+
+        return when {
+            recording == null || isQuickVideoReleased -> RecordingAudio.NONE
+            else -> recording.audio
         }
     }
 

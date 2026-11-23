@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.ModeGroup
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.ui.core.theme.CameraTheme
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsContent
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickChoiceUiModel
@@ -85,7 +86,7 @@ class QuickSettingsRowsTest {
                                 options = options,
                             ),
                         ),
-                        recordingMuted = null,
+                        recordingAudio = RecordingAudio.NONE,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = {},
@@ -128,7 +129,7 @@ class QuickSettingsRowsTest {
                         sheetState = state,
                         rowHighlight = remember { RowHighlightState() },
                         insets = QuickSettingsInsets(),
-                        recordingMuted = null,
+                        recordingAudio = RecordingAudio.NONE,
                         onSettle = {},
                         onAction = {},
                         onRecordingMutedChange = {},
@@ -207,7 +208,7 @@ class QuickSettingsRowsTest {
                 Column(modifier = Modifier.width(400.dp)) {
                     QuickSettingsRows(
                         uiState = QuickSettingsUiState(audio = true),
-                        recordingMuted = false,
+                        recordingAudio = RecordingAudio.ON,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = { action -> actions += action },
@@ -250,7 +251,7 @@ class QuickSettingsRowsTest {
                         uiState = QuickSettingsUiState(
                             selfTimer = TIMER.takeIf { showsTimer },
                         ),
-                        recordingMuted = null,
+                        recordingAudio = RecordingAudio.NONE,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = {},
