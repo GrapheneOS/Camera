@@ -93,11 +93,13 @@ private fun LicenseHeader(
                 bottom = HEADER_BOTTOM_PADDING,
             ),
     ) {
-        Text(
-            text = license.coordinates,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        license.coordinates?.let { coordinates ->
+            Text(
+                text = coordinates,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         license.url?.let { url ->
             Text(
@@ -134,8 +136,8 @@ private fun LicensePagePreview() {
         LicensePage(
             license = LicenseUiModel(
                 name = "Guava InternalFutureFailureAccess and InternalFutures",
-                coordinates = "com.google.guava:failureaccess:1.0.2",
                 text = "Apache License\nVersion 2.0, January 2004",
+                coordinates = "com.google.guava:failureaccess:1.0.2",
                 url = "https://github.com/google/guava",
             ),
             onUrlClick = {},
