@@ -35,6 +35,7 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
             focus = focus(state),
             control = control(state),
             gridPattern = gridPattern(state),
+            isExposureAvailable = state.adjustments().isExposureAdjustable,
             selfTimerRemaining = state.visibleSelfTimerRemaining(),
         )
     }

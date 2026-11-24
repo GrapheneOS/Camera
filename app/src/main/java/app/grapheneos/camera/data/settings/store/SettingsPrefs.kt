@@ -3,6 +3,7 @@ package app.grapheneos.camera.data.settings.store
 import androidx.datastore.core.Serializer
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.store.JsonPreferenceSerializer
+import app.grapheneos.camera.data.core.store.storedModeName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -16,21 +17,6 @@ internal data class SettingsPrefs(
 
     fun withMode(mode: CameraMode, settings: StoredModeSettings): SettingsPrefs {
         return copy(modes = modes + (storedModeName(mode) to settings))
-    }
-
-    companion object {
-        fun storedModeName(mode: CameraMode): String {
-            return when (mode) {
-                CameraMode.QR_SCAN -> "QR_SCAN"
-                CameraMode.AUTO -> "AUTO"
-                CameraMode.FACE_RETOUCH -> "FACE_RETOUCH"
-                CameraMode.PORTRAIT -> "PORTRAIT"
-                CameraMode.NIGHT -> "NIGHT"
-                CameraMode.HDR -> "HDR"
-                CameraMode.CAMERA -> "CAMERA"
-                CameraMode.VIDEO -> "VIDEO"
-            }
-        }
     }
 }
 

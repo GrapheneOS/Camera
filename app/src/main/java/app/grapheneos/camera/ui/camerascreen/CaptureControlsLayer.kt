@@ -16,9 +16,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.camerascreen.gesture.rememberShutterDragZoom
 import app.grapheneos.camera.ui.components.motion.SETTLE_COLOR_SPEC
-import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.core.theme.cameraColors
-import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenModel
+import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
@@ -36,17 +35,17 @@ private val CANCEL_BUTTON_PADDING = 16.dp
 @Composable
 internal fun BoxScope.CaptureControlsLayer(
     uiState: ViewfinderUiState,
-    previewOverlays: PreviewOverlaysScreenModel,
     insets: CameraOverlayInsets,
     layout: CaptureControlsLayout,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onCaptureButtonClick: () -> Unit,
     onAction: (ViewfinderAction) -> Unit,
+    onPreviewOverlaysAction: (PreviewOverlaysAction) -> Unit,
 ) {
     val onShutterDrag = rememberShutterDragZoom(
-        previewOverlays = previewOverlays,
         insets = insets,
+        onPreviewOverlaysAction = onPreviewOverlaysAction,
     )
     val buttonColors = animatePanelButtonColors(
         onPanel = insets.previewBottomInset >= layout.shutterRowTopInset,
@@ -79,7 +78,9 @@ internal fun BoxScope.CaptureControlsLayer(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = layout.settingsRowBottomInset),
-            onPreview = insets.previewBottomInset < layout.settingsRowTopInset,
+            buttonColors = animatePanelIconButtonColors(
+                onPanel = insets.previewBottomInset >= layout.settingsRowTopInset,
+            ),
         )
     }
     if (uiState.cancelButtonVisible) {
@@ -95,30 +96,6 @@ internal fun BoxScope.CaptureControlsLayer(
             enabled = sheetState.isHidden,
         )
     }
-}
-
-@Composable
-private fun animatePanelButtonColors(onPanel: Boolean): SquareButtonColors {
-    val colors = MaterialTheme.cameraColors
-    val containerColor by animateColorAsState(
-        targetValue = when {
-            onPanel -> colors.controlContainer
-            else -> colors.overlayScrim
-        },
-        animationSpec = SETTLE_COLOR_SPEC,
-    )
-    val contentColor by animateColorAsState(
-        targetValue = when {
-            onPanel -> colors.onControlContainer
-            else -> colors.overlay
-        },
-        animationSpec = SETTLE_COLOR_SPEC,
-    )
-
-    return SquareButtonColors(
-        containerColor = containerColor,
-        contentColor = contentColor,
-    )
 }
 
 @Composable

@@ -13,7 +13,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -63,6 +62,7 @@ internal class ExposureDelegateImpl @Inject constructor(
 
     override fun onAction(action: ExposureAction) {
         when (action) {
+            is ExposureAction.ButtonClicked -> onButtonClicked()
             is ExposureAction.ValueChanged -> onValueChanged(action.value)
             is ExposureAction.ResetClicked -> onResetClicked()
             is ExposureAction.PressChanged -> onPressChanged(action.isPressed)
@@ -76,8 +76,14 @@ internal class ExposureDelegateImpl @Inject constructor(
     override suspend fun trackExposure() {
         coroutineScope {
             launch { trackCameraExposure() }
-            launch { trackFocusRequests() }
             trackPanelTimeout()
+        }
+    }
+
+    private fun onButtonClicked() {
+        when {
+            state.isExposureVisible() -> hidePanel(state.exposure.idle())
+            else -> showPanel()
         }
     }
 
@@ -126,14 +132,6 @@ internal class ExposureDelegateImpl @Inject constructor(
                 }
             }
         }
-    }
-
-    private suspend fun trackFocusRequests() {
-        stateHolder.state
-            .map { state -> state.focus.selection?.requestId }
-            .distinctUntilChanged()
-            .filterNotNull()
-            .collect { showPanel() }
     }
 
     private suspend fun trackPanelTimeout() {

@@ -11,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.motion.LocalContentRotation
+import app.grapheneos.camera.ui.components.motion.animateEnabledAlpha
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.PREVIEW_RESTART_ICON
 
@@ -37,17 +39,17 @@ internal fun OverlayIconButton(
     interactionSource: MutableInteractionSource? = null,
 ) {
     val rotation = LocalContentRotation.current
-    val containerColor = colors.containerColor(enabled = enabled)
-    val contentColor = colors.contentColor(enabled = enabled)
+    val alpha by animateEnabledAlpha(enabled = enabled)
 
     Box(
         modifier = modifier
             .size(size = OVERLAY_ICON_BUTTON_SIZE)
+            .graphicsLayer { this.alpha = alpha }
             .clip(shape = IconButtonDefaults.filledShape)
-            .background(color = containerColor)
+            .background(color = colors.containerColor)
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = contentColor),
+                indication = ripple(color = colors.contentColor),
                 enabled = enabled,
                 role = Role.Button,
                 onLongClickLabel = onLongClickLabel,
@@ -60,7 +62,7 @@ internal fun OverlayIconButton(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.graphicsLayer { rotationZ = rotation() },
-            tint = contentColor,
+            tint = colors.contentColor,
         )
     }
 }

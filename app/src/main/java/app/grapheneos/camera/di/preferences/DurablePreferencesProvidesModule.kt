@@ -2,10 +2,14 @@ package app.grapheneos.camera.di.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
+import app.grapheneos.camera.data.camera.store.CameraAdjustmentPrefs
+import app.grapheneos.camera.data.camera.store.cameraAdjustmentPrefsSerializer
 import app.grapheneos.camera.data.core.store.PreferenceFiles
 import app.grapheneos.camera.data.media.store.MediaPrefs
 import app.grapheneos.camera.data.media.store.MediaPrefsMigration
@@ -53,13 +57,12 @@ internal class DurablePreferencesProvidesModule {
         @ApplicationContext context: Context,
         preferenceFiles: PreferenceFiles,
     ): DataStore<SettingsPrefs> {
-        return DataStoreFactory.create(
+        return jsonDataStore(
+            context = context,
+            fileName = SETTINGS_PREFS_FILE_NAME,
             serializer = settingsPrefsSerializer,
-            corruptionHandler = ReplaceFileCorruptionHandler { SettingsPrefs() },
             migrations = listOf(SettingsPrefsMigration(preferenceFiles)),
-        ) {
-            context.dataStoreFile(SETTINGS_PREFS_FILE_NAME)
-        }
+        )
     }
 
     @Provides
@@ -69,13 +72,12 @@ internal class DurablePreferencesProvidesModule {
         @ApplicationContext context: Context,
         preferenceFiles: PreferenceFiles,
     ): DataStore<StoragePrefs> {
-        return DataStoreFactory.create(
+        return jsonDataStore(
+            context = context,
+            fileName = STORAGE_PREFS_FILE_NAME,
             serializer = storagePrefsSerializer,
-            corruptionHandler = ReplaceFileCorruptionHandler { StoragePrefs() },
             migrations = listOf(StoragePrefsMigration(preferenceFiles)),
-        ) {
-            context.dataStoreFile(STORAGE_PREFS_FILE_NAME)
-        }
+        )
     }
 
     @Provides
@@ -84,12 +86,38 @@ internal class DurablePreferencesProvidesModule {
         @ApplicationContext context: Context,
         preferenceFiles: PreferenceFiles,
     ): DataStore<MediaPrefs> {
-        return DataStoreFactory.create(
+        return jsonDataStore(
+            context = context,
+            fileName = MEDIA_PREFS_FILE_NAME,
             serializer = mediaPrefsSerializer,
-            corruptionHandler = ReplaceFileCorruptionHandler { MediaPrefs() },
             migrations = listOf(MediaPrefsMigration(preferenceFiles)),
+        )
+    }
+
+    @Provides
+    @Singleton
+    fun provideCameraAdjustmentPrefs(
+        @ApplicationContext context: Context,
+    ): DataStore<CameraAdjustmentPrefs> {
+        return jsonDataStore(
+            context = context,
+            fileName = CAMERA_ADJUSTMENT_PREFS_FILE_NAME,
+            serializer = cameraAdjustmentPrefsSerializer,
+        )
+    }
+
+    private fun <T> jsonDataStore(
+        context: Context,
+        fileName: String,
+        serializer: Serializer<T>,
+        migrations: List<DataMigration<T>> = emptyList(),
+    ): DataStore<T> {
+        return DataStoreFactory.create(
+            serializer = serializer,
+            corruptionHandler = ReplaceFileCorruptionHandler { serializer.defaultValue },
+            migrations = migrations,
         ) {
-            context.dataStoreFile(MEDIA_PREFS_FILE_NAME)
+            context.dataStoreFile(fileName)
         }
     }
 
@@ -97,5 +125,6 @@ internal class DurablePreferencesProvidesModule {
         private const val SETTINGS_PREFS_FILE_NAME = "settings_prefs.json"
         private const val STORAGE_PREFS_FILE_NAME = "storage_prefs.json"
         private const val MEDIA_PREFS_FILE_NAME = "media_prefs.json"
+        private const val CAMERA_ADJUSTMENT_PREFS_FILE_NAME = "camera_adjustment_prefs.json"
     }
 }

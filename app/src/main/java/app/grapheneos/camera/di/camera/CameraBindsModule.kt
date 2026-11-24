@@ -1,5 +1,7 @@
 package app.grapheneos.camera.di.camera
 
+import app.grapheneos.camera.data.camera.mapper.CameraAdjustmentsMapper
+import app.grapheneos.camera.data.camera.mapper.CameraAdjustmentsMapperImpl
 import app.grapheneos.camera.data.camera.mapper.CameraFlashMapper
 import app.grapheneos.camera.data.camera.mapper.CameraFlashMapperImpl
 import app.grapheneos.camera.data.camera.mapper.CameraXConstantsMapper
@@ -12,10 +14,16 @@ import app.grapheneos.camera.data.camera.mapper.VideoQualityFeatureMapper
 import app.grapheneos.camera.data.camera.mapper.VideoQualityFeatureMapperImpl
 import app.grapheneos.camera.data.camera.mapper.VideoQualityMapper
 import app.grapheneos.camera.data.camera.mapper.VideoQualityMapperImpl
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepositoryImpl
 import app.grapheneos.camera.data.camera.repository.CameraProviderSource
 import app.grapheneos.camera.data.camera.repository.CameraProviderSourceImpl
 import app.grapheneos.camera.data.camera.repository.ExtensionAvailabilityRepository
 import app.grapheneos.camera.data.camera.repository.ExtensionAvailabilityRepositoryImpl
+import app.grapheneos.camera.data.camera.session.BoundCameraFactory
+import app.grapheneos.camera.data.camera.session.BoundCameraFactoryImpl
+import app.grapheneos.camera.data.camera.session.CameraAdjustmentSupport
+import app.grapheneos.camera.data.camera.session.CameraAdjustmentSupportImpl
 import app.grapheneos.camera.data.camera.session.CameraFeatureSupport
 import app.grapheneos.camera.data.camera.session.CameraFeatureSupportImpl
 import app.grapheneos.camera.data.camera.session.CameraProbeCache
@@ -68,6 +76,12 @@ internal abstract class CameraBindsModule {
     ): ExtensionAvailabilityRepository
 
     @Binds
+    @Singleton
+    abstract fun bindCameraAdjustmentRepository(
+        impl: CameraAdjustmentRepositoryImpl,
+    ): CameraAdjustmentRepository
+
+    @Binds
     @Reusable
     abstract fun bindCameraProviderSource(
         impl: CameraProviderSourceImpl,
@@ -99,9 +113,21 @@ internal abstract class CameraBindsModule {
 
     @Binds
     @Reusable
+    abstract fun bindCameraAdjustmentSupport(
+        impl: CameraAdjustmentSupportImpl,
+    ): CameraAdjustmentSupport
+
+    @Binds
+    @Reusable
     abstract fun bindCameraFeatureSupport(
         impl: CameraFeatureSupportImpl,
     ): CameraFeatureSupport
+
+    @Binds
+    @Reusable
+    abstract fun bindCameraAdjustmentsMapper(
+        impl: CameraAdjustmentsMapperImpl,
+    ): CameraAdjustmentsMapper
 
     @Binds
     @Reusable
@@ -144,6 +170,12 @@ internal abstract class CameraBindsModule {
     abstract fun bindZoomPresetsMapper(
         impl: ZoomPresetsMapperImpl,
     ): ZoomPresetsMapper
+
+    @Binds
+    @Reusable
+    abstract fun bindBoundCameraFactory(
+        impl: BoundCameraFactoryImpl,
+    ): BoundCameraFactory
 
     @Binds
     @Reusable

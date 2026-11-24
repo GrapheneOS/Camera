@@ -9,5 +9,6 @@ internal data class PreviewOverlaysUiState(
     val focus: FocusUiModel? = null,
     val control: PreviewControlUiModel? = null,
     val gridPattern: CompositionGridPattern? = null,
+    val isExposureAvailable: Boolean = false,
     val selfTimerRemaining: Duration? = null,
 )

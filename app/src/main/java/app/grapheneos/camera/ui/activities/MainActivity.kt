@@ -446,13 +446,13 @@ open class MainActivity : AppCompatActivity() {
         binding.composeOverlay.setContent {
             CameraTheme {
                 CameraOverlay(
-                    viewfinder = viewfinder,
-                    previewOverlays = previewOverlays,
-                    statusBar = statusBar,
-                    quickSettings = quickSettings,
-                    sheetState = quickSettingsSheet,
+                    viewfinderScreenModel = viewfinder,
+                    previewOverlaysScreenModel = previewOverlays,
+                    statusBarScreenModel = statusBar,
+                    quickSettingsScreenModel = quickSettings,
                     sheet = quickSettingsNavigator.quickSettingsNavKey(),
                     insets = overlayInsets,
+                    sheetState = quickSettingsSheet,
                     onSheetOpenChange = ::showSettingsPanel,
                     onQuickSettingsNavigate = navigationHandler::handle,
                     onCaptureButtonClick = {

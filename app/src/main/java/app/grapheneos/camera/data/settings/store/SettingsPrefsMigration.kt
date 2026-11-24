@@ -8,6 +8,7 @@ import app.grapheneos.camera.data.core.store.LEGACY_STORAGE_KEYS
 import app.grapheneos.camera.data.core.store.PreferenceFiles
 import app.grapheneos.camera.data.core.store.legacyCommonPreferences
 import app.grapheneos.camera.data.core.store.removeLegacyCommonKeys
+import app.grapheneos.camera.data.core.store.storedModeName
 import app.grapheneos.camera.data.settings.model.SettingsDefaults
 
 // Settings owns every shared-file key not claimed by capture or storage. The constants and
@@ -21,7 +22,7 @@ internal class SettingsPrefsMigration(
         val ownsSomething = legacyCommonPreferences(files).all.keys.any(::owns)
 
         return ownsSomething || CameraMode.entries.any {
-            preferences(SettingsPrefs.storedModeName(it)).all.isNotEmpty()
+            preferences(storedModeName(it)).all.isNotEmpty()
         }
     }
 
@@ -37,7 +38,7 @@ internal class SettingsPrefsMigration(
 
     override suspend fun cleanUp() {
         CameraMode.entries.forEach { mode ->
-            files.delete(SettingsPrefs.storedModeName(mode))
+            files.delete(storedModeName(mode))
         }
 
         removeLegacyCommonKeys(files, ::owns)
@@ -114,7 +115,7 @@ internal class SettingsPrefsMigration(
     // Geotagging used to be stored per mode; a photo or video mode that had it off keeps it off.
     private fun readGeoTagging(): Boolean? {
         val stored = GEO_TAGGING_MODES.mapNotNull { mode ->
-            booleanOrNull(preferences(SettingsPrefs.storedModeName(mode)), GEO_TAGGING)
+            booleanOrNull(preferences(storedModeName(mode)), GEO_TAGGING)
         }
 
         return when {
@@ -139,7 +140,7 @@ internal class SettingsPrefsMigration(
         var migrated = current
 
         CameraMode.entries.forEach { mode ->
-            val modePreferences = preferences(SettingsPrefs.storedModeName(mode))
+            val modePreferences = preferences(storedModeName(mode))
 
             if (modePreferences.all.isNotEmpty()) {
                 migrated = migrated.withMode(

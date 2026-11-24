@@ -8,8 +8,6 @@ import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction as Action
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ExposureState
-import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPhase
-import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPress
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusSelection
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
@@ -25,7 +23,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -70,45 +67,41 @@ class ExposureDelegateTest {
         get() = stateHolder.state.value
 
     @Test
-    fun onlyANewFocusSelection_opensExposure() {
+    fun theButton_opensAndClosesExposure() {
         runTest {
             trackExposure()
-            val press = FocusPress.NewPoint(
-                requestId = 1,
-                x = 10f,
-                y = 20f,
-            )
-            stateHolder.update { it.copy(focus = FocusState(press = press)) }
-            assertFalse(state.isExposureVisible())
 
-            selectFocus(requestId = 1)
+            openPanel()
             assertTrue(state.isExposureVisible())
             assertEquals(supportedExposure, state.exposure.value)
 
-            stateHolder.update { it.copy(activeControl = PreviewControl.Zoom) }
-            val selection = requireNotNull(state.focus.selection)
-            val focused = selection.copy(phase = FocusPhase.Focused)
-            stateHolder.update { it.copy(focus = FocusState(selection = focused)) }
+            openPanel()
             assertFalse(state.isExposureVisible())
-
-            selectFocus(requestId = 2)
-            assertTrue(state.isExposureVisible())
         }
     }
 
     @Test
-    fun refocusingBeforeTimeout_givesTheNewSelectionTwoFullSeconds() {
+    fun aFocusSelection_doesNotOpenExposure() {
         runTest {
-            backgroundScope.launch(StandardTestDispatcher(testScheduler)) {
-                delegate.trackExposure()
-            }
-            selectFocus(requestId = 1)
-            runCurrent()
-            advanceTimeBy(1.seconds)
+            trackExposure()
+            val selection = FocusSelection(
+                requestId = 1,
+                x = 10f,
+                y = 20f,
+            )
 
-            stateHolder.update { it.copy(activeControl = PreviewControl.Zoom) }
-            selectFocus(requestId = 2)
-            runCurrent()
+            stateHolder.update { it.copy(focus = FocusState(selection = selection)) }
+
+            assertFalse(state.isExposureVisible())
+        }
+    }
+
+    @Test
+    fun anUntouchedPanel_closesAfterTwoSeconds() {
+        runTest {
+            trackExposure()
+
+            openPanel()
             advanceTimeBy(2.seconds)
 
             assertTrue(state.isExposureVisible())
@@ -121,7 +114,7 @@ class ExposureDelegateTest {
     fun holdingExposure_defersTheTimeoutUntilRelease() {
         runTest {
             trackExposure()
-            selectFocus()
+            openPanel()
             delegate.onAction(Action.PressChanged(isPressed = true))
             advanceTimeBy(5.seconds)
             assertTrue(state.isExposureVisible())
@@ -139,7 +132,7 @@ class ExposureDelegateTest {
     fun reportingTheSameValue_restartsTheTimeout() {
         runTest {
             trackExposure()
-            selectFocus()
+            openPanel()
             advanceTimeBy(1.seconds)
             delegate.onAction(Action.ValueChanged(value = 0f))
             advanceTimeBy(2.seconds)
@@ -154,7 +147,7 @@ class ExposureDelegateTest {
     fun exposureValues_areRoundedToCameraStepsAndClampedToTheRange() {
         runTest {
             trackExposure()
-            selectFocus()
+            openPanel()
 
             delegate.onAction(Action.ValueChanged(value = 0.45f))
             delegate.onAction(Action.ValueChanged(value = 100f))
@@ -175,7 +168,7 @@ class ExposureDelegateTest {
     fun cameraCorrection_updatesTheVisiblePanelAndDetachClearsIt() {
         runTest {
             trackExposure()
-            selectFocus()
+            openPanel()
             delegate.onAction(Action.ValueChanged(value = 0.5f))
 
             cameraExposure.value = supportedExposure
@@ -194,11 +187,11 @@ class ExposureDelegateTest {
     fun returningToZero_keepsResetAvailableUntilAnExplicitResetSucceeds() {
         runTest {
             trackExposure()
-            selectFocus()
+            openPanel()
             delegate.onAction(Action.ValueChanged(value = 0.5f))
             delegate.onAction(Action.ValueChanged(value = 0f))
             advanceTimeBy(3.seconds)
-            selectFocus(requestId = 2)
+            openPanel()
             assertTrue(state.exposure.isAdjusted)
 
             delegate.onAction(Action.ValueChanged(value = 1f))
@@ -215,7 +208,7 @@ class ExposureDelegateTest {
             cameraExposure.value = supportedExposure.copy(compensationIndex = 3)
             every { control.setCompensationIndex(0) } just runs
             trackExposure()
-            selectFocus()
+            openPanel()
 
             delegate.onAction(Action.ResetClicked)
 
@@ -240,7 +233,7 @@ class ExposureDelegateTest {
             )
             unavailable.forEachIndexed { index, exposure ->
                 cameraExposure.value = exposure
-                selectFocus(requestId = index.toLong())
+                openPanel()
 
                 assertEquals(exposure.toString(), PreviewControl.Zoom, state.activeControl)
                 delegate.onAction(Action.ValueChanged(value = 1f))
@@ -252,14 +245,14 @@ class ExposureDelegateTest {
     }
 
     @Test
-    fun qrPreview_keepsThePanelClosedForANewFocus() {
+    fun qrPreview_keepsThePanelClosed() {
         runTest {
             trackExposure()
             stateHolder.update { state ->
                 state.copy(previewContent = state.previewContent?.copy(mode = CameraMode.QR_SCAN))
             }
 
-            selectFocus()
+            openPanel()
 
             assertEquals(PreviewControl.Zoom, state.activeControl)
         }
@@ -269,7 +262,7 @@ class ExposureDelegateTest {
     fun changingCameraOrInterruptingTheStream_forgetsTheAdjustment() {
         runTest {
             trackExposure()
-            selectFocus()
+            openPanel()
             delegate.onAction(Action.ValueChanged(value = 0.5f))
             delegate.onAction(Action.PressChanged(isPressed = true))
             val previous = state
@@ -298,7 +291,7 @@ class ExposureDelegateTest {
     fun screenPaused_forgetsTheAdjustmentAndIgnoresLateInput() {
         runTest {
             trackExposure()
-            selectFocus()
+            openPanel()
             delegate.onAction(Action.ValueChanged(value = 0.5f))
             delegate.onAction(Action.PressChanged(isPressed = true))
 
@@ -316,12 +309,7 @@ class ExposureDelegateTest {
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { delegate.trackExposure() }
     }
 
-    private fun selectFocus(requestId: Long = 1) {
-        val selection = FocusSelection(
-            requestId = requestId,
-            x = 10f,
-            y = 20f,
-        )
-        stateHolder.update { it.copy(focus = FocusState(selection = selection)) }
+    private fun openPanel() {
+        delegate.onAction(Action.ButtonClicked)
     }
 }

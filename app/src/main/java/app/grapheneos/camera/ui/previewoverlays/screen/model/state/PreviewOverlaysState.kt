@@ -1,5 +1,7 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.model.state
 
+import app.grapheneos.camera.data.camera.model.CameraAdjustments
+import app.grapheneos.camera.data.camera.model.LensAdjustments
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.DeviceOrientation
@@ -18,6 +20,7 @@ internal data class PreviewOverlaysState(
     val activeControl: PreviewControl = PreviewControl.Zoom,
     val zoom: ZoomState = ZoomState(),
     val exposure: ExposureState = ExposureState(),
+    val cameraAdjustments: CameraAdjustments = CameraAdjustments(),
 ) {
 
     fun isPreviewInteractive(): Boolean {
@@ -66,6 +69,11 @@ internal data class PreviewOverlaysState(
         return content.mode != CameraMode.QR_SCAN &&
             !content.isCaptureResultVisible &&
             zoom.isAdjustable()
+    }
+
+    fun adjustments(): LensAdjustments {
+        val content = previewContent ?: return LensAdjustments()
+        return cameraAdjustments.of(content.modeSlot())
     }
 
     fun isZoomVisible(): Boolean {

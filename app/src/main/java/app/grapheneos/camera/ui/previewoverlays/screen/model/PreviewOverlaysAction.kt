@@ -48,6 +48,8 @@ internal sealed interface PreviewOverlaysAction {
 
     sealed interface ExposureAction : PreviewOverlaysAction {
 
+        data object ButtonClicked : ExposureAction
+
         data object ResetClicked : ExposureAction
 
         data class ValueChanged(

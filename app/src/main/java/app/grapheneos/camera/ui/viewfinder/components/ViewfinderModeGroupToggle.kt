@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import app.grapheneos.camera.data.core.model.ModeGroup
+import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButtonColors
 import app.grapheneos.camera.ui.components.pillselector.PillSelectorColors
 import app.grapheneos.camera.ui.components.segmentedicontoggle.SegmentedIconToggle
 import app.grapheneos.camera.ui.components.segmentedicontoggle.model.SegmentedIconToggleOption
@@ -15,9 +16,8 @@ internal fun ViewfinderModeGroupToggle(
     selected: ModeGroup,
     onSelected: (ModeGroup) -> Unit,
     modifier: Modifier = Modifier,
-    onPreview: Boolean = false,
+    buttonColors: OverlayIconButtonColors = OverlayIconButtonColors.fromTheme(),
 ) {
-    val buttonColors = bottomRowButtonColors(onPreview = onPreview)
     val options = ModeGroup.entries.map { group ->
         SegmentedIconToggleOption(
             icon = modeGroupIcon(group),

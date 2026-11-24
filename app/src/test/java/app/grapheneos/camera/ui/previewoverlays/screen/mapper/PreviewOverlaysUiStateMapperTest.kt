@@ -1,10 +1,13 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.mapper
 
+import app.grapheneos.camera.data.camera.model.CameraAdjustments
 import app.grapheneos.camera.data.camera.model.CameraExposure
 import app.grapheneos.camera.data.camera.model.CameraZoom
+import app.grapheneos.camera.data.camera.model.LensAdjustments
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
@@ -71,6 +74,26 @@ class PreviewOverlaysUiStateMapperTest {
         val zoomSelected = mapper.map(state.copy(activeControl = PreviewControl.Zoom))
         assertNotNull(zoomSelected.zoom)
         assertNull(zoomSelected.exposure)
+    }
+
+    @Test
+    fun exposure_isAvailableWhereTheCameraShownOffersIt() {
+        val adjustments = CameraAdjustments(
+            byLens = mapOf(LensFacing.BACK to LensAdjustments(isExposureAdjustable = true)),
+            byExtensionMode = mapOf(
+                ModeSlot(
+                    mode = CameraMode.NIGHT,
+                    lensFacing = LensFacing.BACK,
+                ) to LensAdjustments(),
+            ),
+        )
+        val state = zoomState().copy(cameraAdjustments = adjustments)
+        val night = state.copy(
+            previewContent = state.previewContent?.copy(mode = CameraMode.NIGHT),
+        )
+
+        assertTrue(mapper.map(state).isExposureAvailable)
+        assertFalse(mapper.map(night).isExposureAvailable)
     }
 
     @Test

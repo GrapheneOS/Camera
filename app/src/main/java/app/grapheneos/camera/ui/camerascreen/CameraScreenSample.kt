@@ -188,12 +188,8 @@ private fun SampleLayers(
                     modifier = Modifier.clickable { state.closeSheet() },
                 )
             }
-            ViewfinderBottomRow(
-                modeGroup = SAMPLE_MODES[state.modeIndex].group,
-                subSetting = null,
-                onQuickSettingsClick = { state.openSheet(highlight = null) },
-                onQuickSettingsLongClick = {},
-                onSubSettingClick = {},
+            SampleBottomRow(
+                state = state,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(bottom = NAVIGATION_BAR_HEIGHT + BOTTOM_ROW_BOTTOM_PADDING),
@@ -219,9 +215,28 @@ private fun SampleLayers(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = NAVIGATION_BAR_HEIGHT + BOTTOM_ROW_BOTTOM_PADDING),
+                buttonColors = animatePanelIconButtonColors(onPanel = true),
             )
         }
     }
+}
+
+@Composable
+private fun SampleBottomRow(
+    state: CameraScreenSampleState,
+    modifier: Modifier = Modifier,
+) {
+    ViewfinderBottomRow(
+        modeGroup = SAMPLE_MODES[state.modeIndex].group,
+        subSetting = null,
+        exposureButtonVisible = true,
+        onQuickSettingsClick = { state.openSheet(highlight = null) },
+        onQuickSettingsLongClick = {},
+        onSubSettingClick = {},
+        onExposureClick = {},
+        modifier = modifier,
+        buttonColors = animatePanelIconButtonColors(onPanel = true),
+    )
 }
 
 @Composable

@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction
+import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
@@ -28,9 +30,11 @@ internal fun BoxScope.SettingsButtonLayer(
     uiState: ViewfinderUiState,
     previewBottomInset: Dp,
     layout: CaptureControlsLayout,
+    exposureButtonVisible: Boolean,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
+    onPreviewOverlaysAction: (PreviewOverlaysAction) -> Unit,
 ) {
     val panelHeight = when {
         uiState.isSettingsPanelAvailable -> maxOf(previewBottomInset, layout.settingsRowTopInset)
@@ -59,16 +63,20 @@ internal fun BoxScope.SettingsButtonLayer(
             ViewfinderBottomRow(
                 modeGroup = uiState.modeTabs.selectedGroup,
                 subSetting = uiState.subSetting,
+                exposureButtonVisible = exposureButtonVisible,
                 onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
                 onQuickSettingsLongClick = {
                     onAction(SettingsAction.QuickSettingsButtonLongClicked)
                 },
                 onSubSettingClick = { subSetting -> onAction(subSettingClicked(subSetting)) },
+                onExposureClick = { onPreviewOverlaysAction(ExposureAction.ButtonClicked) },
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
+                    .align(Alignment.BottomCenter)
                     .padding(bottom = layout.settingsRowBottomInset),
                 enabled = sheetState.isHidden,
-                onPreview = previewBottomInset < layout.settingsRowTopInset,
+                buttonColors = animatePanelIconButtonColors(
+                    onPanel = previewBottomInset >= layout.settingsRowTopInset,
+                ),
             )
         }
     }
