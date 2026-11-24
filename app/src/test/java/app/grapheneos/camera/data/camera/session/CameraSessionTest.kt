@@ -460,8 +460,11 @@ class CameraSessionTest {
             cameraSessionPlanFactory = cameraSessionPlanFactory,
             photoResolutionSupport = mockk(relaxed = true),
             videoBitrateSupport = mockk(relaxed = true),
-            lowLightBoostSupport = lowLightBoostSupport,
-            videoQualitySupport = mockk(relaxed = true),
+            boundCameraFactory = BoundCameraFactoryImpl(
+                lowLightBoostSupport = lowLightBoostSupport,
+                videoQualitySupport = mockk(relaxed = true),
+            ),
+            cameraAdjustmentRepository = mockk(relaxed = true),
             cameraXConstantsMapper = CameraXConstantsMapperImpl(),
             flashMapper = CameraFlashMapperImpl(),
             zoomControl = zoomControl,

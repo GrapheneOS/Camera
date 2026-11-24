@@ -37,6 +37,7 @@ import app.grapheneos.camera.data.camera.model.PreviewTarget
 import app.grapheneos.camera.data.camera.model.QR_SCAN_AREA_RATIO
 import app.grapheneos.camera.data.camera.model.QrBindSettings
 import app.grapheneos.camera.data.camera.model.QuickVideoBinding
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
 import app.grapheneos.camera.data.camera.repository.CameraProviderSource
 import app.grapheneos.camera.data.camera.session.ZoomControl.Restoration
 import app.grapheneos.camera.data.core.model.DeviceOrientation
@@ -108,6 +109,7 @@ interface CameraSession {
 @SuppressLint("UnsafeOptInUsageError")
 internal class CameraSessionImpl @Inject constructor(
     private val cameraProviderSource: CameraProviderSource,
+    private val cameraAdjustmentRepository: CameraAdjustmentRepository,
     private val cameraExtensions: CameraExtensions,
     private val cameraFeatureSupport: CameraFeatureSupport,
     private val featureGroupRequestResolver: FeatureGroupRequestResolver,
@@ -115,10 +117,9 @@ internal class CameraSessionImpl @Inject constructor(
     private val quickVideoSupportProbe: QuickVideoSupportProbe,
     private val cameraProbeCache: CameraProbeCache,
     private val cameraSessionPlanFactory: CameraSessionPlanFactory,
+    private val boundCameraFactory: BoundCameraFactory,
     private val photoResolutionSupport: PhotoResolutionSupport,
     private val videoBitrateSupport: VideoBitrateSupport,
-    private val lowLightBoostSupport: LowLightBoostSupport,
-    private val videoQualitySupport: VideoQualitySupport,
     private val cameraXConstantsMapper: CameraXConstantsMapper,
     private val flashMapper: CameraFlashMapper,
     private val zoomControl: ZoomControl,
@@ -336,11 +337,18 @@ internal class CameraSessionImpl @Inject constructor(
         highFrameRate: HighFrameRateSupport?,
         appliedExtension: ExtensionKey?,
     ): BindOutcome {
-        _boundCamera.value = boundCameraOf(
-            cameraInfo = requireNotNull(camera) { "A bound session has a camera" }.cameraInfo,
+        val cameraInfo = requireNotNull(camera) { "A bound session has a camera" }.cameraInfo
+        val boundCamera = boundCameraFactory.create(
+            cameraInfo = cameraInfo,
             settings = settings,
+            lensFacing = lensFacing,
             highFrameRate = highFrameRate,
             appliedExtensionMode = appliedExtension?.extensionMode,
+        )
+        _boundCamera.value = boundCamera
+        cameraAdjustmentRepository.record(
+            slot = boundCamera.modeSlot(),
+            cameraInfo = cameraInfo,
         )
         val zoomRestoration = when {
             settings.qr != null -> Restoration.DISABLED
@@ -426,6 +434,7 @@ internal class CameraSessionImpl @Inject constructor(
             // blacklists, see bind) describe vendor state that no longer exists.
             cameraExtensions.forgetVerdicts()
             cameraProbeCache.adopt(provider)
+            cameraAdjustmentRepository.probe(provider)
         }
         cameraProvider = provider
 
@@ -704,28 +713,6 @@ internal class CameraSessionImpl @Inject constructor(
         }
 
         return BindOutcome.FAILED
-    }
-
-    private fun boundCameraOf(
-        cameraInfo: CameraInfo,
-        settings: CameraBindSettings,
-        highFrameRate: HighFrameRateSupport?,
-        appliedExtensionMode: ExtensionMode?,
-    ): BoundCamera {
-        return BoundCamera(
-            mode = settings.mode,
-            lensFacing = lensFacing,
-            hasFlashUnit = cameraInfo.hasFlashUnit(),
-            isLowLightBoostSupported = lowLightBoostSupport.isSupported(
-                cameraInfo = cameraInfo,
-                extensionMode = appliedExtensionMode,
-            ),
-            videoQualities = when {
-                settings.video != null -> videoQualitySupport.supported(cameraInfo)
-                else -> emptyList()
-            },
-            highFrameRate = highFrameRate,
-        )
     }
 
     private fun currentCameraInfoOrNull(): CameraInfo? {

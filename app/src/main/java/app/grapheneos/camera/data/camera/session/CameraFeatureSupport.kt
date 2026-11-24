@@ -51,13 +51,9 @@ internal class CameraFeatureSupportImpl @Inject constructor(
     }
 
     override fun featuresByLens(provider: ProcessCameraProvider): Map<LensFacing, LensFeatures> {
-        return LensFacing.entries
-            .filter { lensFacing ->
-                provider.hasCamera(cameraSelectorFor(lensFacing))
-            }
-            .associateWith { lensFacing ->
-                features(provider.getCameraInfo(cameraSelectorFor(lensFacing)))
-            }
+        return camerasByLens(provider) { cameraInfo ->
+            features(cameraInfo)
+        }
     }
 
     // The toggle asks for both kinds of stabilization (see the preferred feature group in

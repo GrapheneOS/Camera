@@ -17,7 +17,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Setting
 
 @Composable
 internal fun StatusBarLayer(
-    statusBar: StatusBarScreenModel,
+    screenModel: StatusBarScreenModel,
     visible: Boolean,
     height: Dp,
     sheetState: QuickSettingsSheetState,
@@ -29,7 +29,7 @@ internal fun StatusBarLayer(
         exit = FADE_OUT,
     ) {
         StatusBarScreen(
-            screenModel = statusBar,
+            screenModel = screenModel,
             enabled = visible && sheetState.isHidden,
             onItemClick = { setting -> onAction(SettingsAction.StatusBarClicked(setting)) },
             modifier = Modifier

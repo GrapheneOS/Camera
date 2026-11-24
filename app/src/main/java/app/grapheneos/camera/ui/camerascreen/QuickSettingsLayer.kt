@@ -13,7 +13,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Recordi
 
 @Composable
 internal fun QuickSettingsLayer(
-    quickSettings: QuickSettingsScreenModel,
+    screenModel: QuickSettingsScreenModel,
     sheet: QuickSettingsNavKey?,
     insets: CameraOverlayInsets,
     layout: CaptureControlsLayout,
@@ -24,7 +24,7 @@ internal fun QuickSettingsLayer(
     onAction: (ViewfinderAction) -> Unit,
 ) {
     QuickSettingsScreen(
-        screenModel = quickSettings,
+        screenModel = screenModel,
         sheetState = sheetState,
         visible = sheet != null,
         insets = QuickSettingsInsets(

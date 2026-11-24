@@ -3,6 +3,7 @@ package app.grapheneos.camera.data.settings.store
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.CaptureMode
+import app.grapheneos.camera.data.core.store.storedModeName
 import app.grapheneos.camera.data.settings.mapper.CameraSettingsMapper
 import app.grapheneos.camera.data.settings.mapper.CameraSettingsMapperImpl
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -333,7 +334,7 @@ class SettingsWireFormatTest {
                     CameraMode.CAMERA to "CAMERA",
                     CameraMode.VIDEO to "VIDEO",
                 ),
-                CameraMode.entries.associateWith(SettingsPrefs::storedModeName),
+                CameraMode.entries.associateWith(::storedModeName),
             )
         }
     }

@@ -3,7 +3,9 @@ package app.grapheneos.camera.ui.camerascreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.grapheneos.camera.ui.components.modeselector.modeSelectorItemHeight
 import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreen
@@ -18,13 +20,13 @@ import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderScreenModel
 
 @Composable
 internal fun CameraOverlay(
-    viewfinder: ViewfinderScreenModel,
-    previewOverlays: PreviewOverlaysScreenModel,
-    statusBar: StatusBarScreenModel,
-    quickSettings: QuickSettingsScreenModel,
-    sheetState: QuickSettingsSheetState,
+    viewfinderScreenModel: ViewfinderScreenModel,
+    previewOverlaysScreenModel: PreviewOverlaysScreenModel,
+    statusBarScreenModel: StatusBarScreenModel,
+    quickSettingsScreenModel: QuickSettingsScreenModel,
     sheet: QuickSettingsNavKey?,
     insets: CameraOverlayInsets,
+    sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onQuickSettingsNavigate: (QuickSettingsNavEvent) -> Unit,
     onCaptureButtonClick: () -> Unit,
@@ -34,8 +36,9 @@ internal fun CameraOverlay(
     val modeStripHeight = maxOf(OVERLAY_ICON_BUTTON_SIZE, modeSelectorItemHeight())
     val layout = insets.captureControlsLayout(modeStripHeight)
     val previewBounds = insets.visiblePreviewBounds
+    val previewOverlaysUiState by previewOverlaysScreenModel.uiState.collectAsStateWithLifecycle()
 
-    ViewfinderOverlay(screenModel = viewfinder) { uiState ->
+    ViewfinderOverlay(screenModel = viewfinderScreenModel) { uiState ->
         val statusBarVisible = uiState.isSettingsPanelAvailable && !uiState.recording.isActive
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -47,24 +50,26 @@ internal fun CameraOverlay(
                 uiState = uiState,
                 previewBottomInset = insets.previewBottomInset,
                 layout = layout,
+                exposureButtonVisible = previewOverlaysUiState.isExposureAvailable,
                 sheetState = sheetState,
                 onSheetOpenChange = onSheetOpenChange,
-                onAction = viewfinder::onAction,
+                onAction = viewfinderScreenModel::onAction,
+                onPreviewOverlaysAction = previewOverlaysScreenModel::onAction,
             )
             PreviewOverlaysScreen(
                 previewBounds = previewBounds,
                 controlsInset = layout.zoomControlsBottomInset,
-                screenModel = previewOverlays,
+                screenModel = previewOverlaysScreenModel,
             )
             StatusBarLayer(
-                statusBar = statusBar,
+                screenModel = statusBarScreenModel,
                 visible = statusBarVisible,
                 height = insets.previewBounds.top,
                 sheetState = sheetState,
-                onAction = viewfinder::onAction,
+                onAction = viewfinderScreenModel::onAction,
             )
             QuickSettingsLayer(
-                quickSettings = quickSettings,
+                screenModel = quickSettingsScreenModel,
                 sheet = sheet,
                 insets = insets,
                 layout = layout,
@@ -72,17 +77,17 @@ internal fun CameraOverlay(
                 sheetState = sheetState,
                 onSheetOpenChange = onSheetOpenChange,
                 onNavigate = onQuickSettingsNavigate,
-                onAction = viewfinder::onAction,
+                onAction = viewfinderScreenModel::onAction,
             )
             CaptureControlsLayer(
                 uiState = uiState,
-                previewOverlays = previewOverlays,
                 insets = insets,
                 layout = layout,
                 sheetState = sheetState,
                 onSheetOpenChange = onSheetOpenChange,
                 onCaptureButtonClick = onCaptureButtonClick,
-                onAction = viewfinder::onAction,
+                onAction = viewfinderScreenModel::onAction,
+                onPreviewOverlaysAction = previewOverlaysScreenModel::onAction,
             )
         }
     }

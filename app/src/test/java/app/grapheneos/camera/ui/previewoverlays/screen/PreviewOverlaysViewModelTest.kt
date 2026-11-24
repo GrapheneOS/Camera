@@ -1,7 +1,9 @@
 package app.grapheneos.camera.ui.previewoverlays.screen
 
 import androidx.lifecycle.viewModelScope
+import app.grapheneos.camera.data.camera.model.CameraAdjustments
 import app.grapheneos.camera.data.camera.model.CameraZoom
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -66,6 +68,9 @@ class PreviewOverlaysViewModelTest {
         ),
     )
     private val settingsRepository = mockk<SettingsRepository>()
+    private val cameraAdjustmentRepository = mockk<CameraAdjustmentRepository>(relaxed = true) {
+        every { adjustments } returns MutableStateFlow(CameraAdjustments())
+    }
     private val mapper = mockk<PreviewOverlaysUiStateMapper>()
     private val mappedState = slot<PreviewOverlaysState>()
     private val boundStateHolder = slot<StateHolder<PreviewOverlaysState>>()
@@ -396,6 +401,7 @@ class PreviewOverlaysViewModelTest {
         every { mapper.mapZoomRatio(any()) } returns 1f
         val viewModel = PreviewOverlaysViewModel(
             settingsRepository = settingsRepository,
+            cameraAdjustmentRepository = cameraAdjustmentRepository,
             uiStateMapper = mapper,
             levelDelegate = levelDelegate,
             zoomDelegate = zoomDelegate,

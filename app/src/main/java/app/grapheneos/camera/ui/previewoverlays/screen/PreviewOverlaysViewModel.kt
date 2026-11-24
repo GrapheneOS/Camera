@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.previewoverlays.screen
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ExposureDelegate
@@ -38,6 +39,7 @@ internal interface PreviewOverlaysScreenModel {
 @HiltViewModel
 internal class PreviewOverlaysViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
+    cameraAdjustmentRepository: CameraAdjustmentRepository,
     uiStateMapper: PreviewOverlaysUiStateMapper,
     private val focusDelegate: FocusDelegate,
     private val levelDelegate: LevelDelegate,
@@ -49,6 +51,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
     private val stateHolder = StateHolder(
         initial = PreviewOverlaysState(
             settings = settingsRepository.settings.value,
+            cameraAdjustments = cameraAdjustmentRepository.adjustments.value,
         ),
     )
 
@@ -79,6 +82,11 @@ internal class PreviewOverlaysViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.settings.collect { settings ->
                 updatePreview { state -> state.copy(settings = settings) }
+            }
+        }
+        viewModelScope.launch {
+            cameraAdjustmentRepository.adjustments.collect { adjustments ->
+                stateHolder.update { state -> state.copy(cameraAdjustments = adjustments) }
             }
         }
     }

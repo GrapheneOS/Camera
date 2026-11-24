@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.grapheneos.camera.ui.components.motion.SETTLE_SPEC
+import app.grapheneos.camera.ui.components.motion.animateEnabledAlpha
 import app.grapheneos.camera.ui.components.overlayiconbutton.model.AttachedToggle
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.PREVIEW_MIC_ICON
@@ -104,11 +106,13 @@ private fun ToggleSlot(
     enabled: Boolean,
     colors: OverlayIconButtonColors,
 ) {
-    val containerColor = colors.containerColor(enabled = enabled)
-    val contentColor = colors.contentColor(enabled = enabled)
+    val alpha by animateEnabledAlpha(enabled = enabled)
+    val containerColor = colors.containerColor
+    val contentColor = colors.contentColor
 
     Box(
         modifier = Modifier
+            .graphicsLayer { this.alpha = alpha }
             .cutByTheButton(
                 containerColor = containerColor.copy(
                     alpha = containerColor.alpha * TOGGLE_CONTAINER_ALPHA,
