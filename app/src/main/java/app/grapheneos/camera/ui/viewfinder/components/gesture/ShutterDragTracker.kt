@@ -9,26 +9,33 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toSize
 import app.grapheneos.camera.ui.components.capturebutton.gesture.CaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarget
-import kotlin.math.abs
 
 internal class ShutterDragTracker(
     private val holdState: CaptureButtonHoldState,
-    private val lockDirection: State<Offset>,
+    private val lockTarget: State<CaptureButtonTarget>,
+    private val layoutDirection: State<LayoutDirection>,
     private val density: State<Density>,
     private val viewConfiguration: State<ViewConfiguration>,
 ) {
 
     private var coordinates: LayoutCoordinates? = null
     private var pressPosition: Offset? = null
+    private var gesture = Gesture.Undecided
     private var zoomOffsetY = 0f
+
+    private val touchSlop: Float
+        get() = viewConfiguration.value.touchSlop
 
     fun onPositioned(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
@@ -38,6 +45,7 @@ internal class ShutterDragTracker(
         when (interaction) {
             is PressInteraction.Press -> {
                 pressPosition = interaction.pressPosition
+                gesture = Gesture.Undecided
                 zoomOffsetY = 0f
             }
 
@@ -46,24 +54,67 @@ internal class ShutterDragTracker(
         }
     }
 
-    // Travel made while heading for the lock does not count, so turning back resumes the zoom where
-    // it stopped.
+    // A hold that set off toward the lock only zooms once the finger is back on the button, and the
+    // way back is not counted.
     fun drag(delta: Offset): ShutterDrag? {
-        val pressY = pressYInRoot()
-        val isLocking = leadsToLock(holdState.offset)
+        val offset = holdState.offset
+        val wasLocking = gesture == Gesture.Lock
+        gesture = gestureAfter(offset)
+        val zooms = gesture == Gesture.Zoom && !wasLocking
 
-        if (!isLocking) {
+        if (zooms) {
             zoomOffsetY += delta.y
         }
 
         return when {
-            isLocking || delta.y == 0f || pressY == null -> null
-            else -> with(density.value) {
-                ShutterDrag(
-                    offsetY = zoomOffsetY.toDp(),
-                    pressY = pressY.toDp(),
-                )
+            !zooms || delta.y == 0f -> null
+            else -> pressYInRoot()?.let { pressY ->
+                with(density.value) {
+                    ShutterDrag(
+                        offsetY = zoomOffsetY.toDp(),
+                        pressY = pressY.toDp(),
+                    )
+                }
             }
+        }
+    }
+
+    private fun gestureAfter(offset: Offset): Gesture {
+        return when (gesture) {
+            Gesture.Undecided -> when {
+                offset.getDistance() <= touchSlop -> Gesture.Undecided
+                isHeadedForTheLock(offset) -> Gesture.Lock
+                else -> Gesture.Zoom
+            }
+
+            Gesture.Lock -> when {
+                isBackOnTheButton(offset) -> Gesture.Zoom
+                else -> Gesture.Lock
+            }
+
+            Gesture.Zoom -> Gesture.Zoom
+        }
+    }
+
+    private fun isHeadedForTheLock(offset: Offset): Boolean {
+        return lockTarget.value.isHeadedFor(
+            offset = offset,
+            touchSlop = touchSlop,
+            layoutDirection = layoutDirection.value,
+        )
+    }
+
+    private fun isBackOnTheButton(offset: Offset): Boolean {
+        val position = pressPosition?.plus(offset)
+        val size = coordinates?.size?.toSize()
+        val isBackFromTheLock = lockTarget.value.travelled(
+            offset = offset,
+            layoutDirection = layoutDirection.value,
+        ) <= touchSlop
+
+        return when {
+            position == null || size == null -> false
+            else -> isBackFromTheLock && size.toRect().contains(position)
         }
     }
 
@@ -77,12 +128,10 @@ internal class ShutterDragTracker(
         }
     }
 
-    private fun leadsToLock(offset: Offset): Boolean {
-        val direction = lockDirection.value
-        val travelled = offset.x * direction.x + offset.y * direction.y
-        val across = abs(offset.x * direction.y - offset.y * direction.x)
-
-        return travelled > viewConfiguration.value.touchSlop && travelled > across
+    private enum class Gesture {
+        Undecided,
+        Lock,
+        Zoom,
     }
 }
 
@@ -94,13 +143,13 @@ internal fun rememberShutterDragTracker(
 ): ShutterDragTracker {
     val density = rememberUpdatedState(LocalDensity.current)
     val viewConfiguration = rememberUpdatedState(LocalViewConfiguration.current)
-    val lockDirection = rememberUpdatedState(
-        lockTarget.direction.unitVector(layoutDirection = LocalLayoutDirection.current),
-    )
+    val layoutDirection = rememberUpdatedState(LocalLayoutDirection.current)
+    val currentLockTarget = rememberUpdatedState(lockTarget)
     val tracker = remember(holdState) {
         ShutterDragTracker(
             holdState = holdState,
-            lockDirection = lockDirection,
+            lockTarget = currentLockTarget,
+            layoutDirection = layoutDirection,
             density = density,
             viewConfiguration = viewConfiguration,
         )

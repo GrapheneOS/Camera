@@ -6,7 +6,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarget
-import kotlin.math.abs
 
 internal class CaptureButtonTargetTracker(
     private val targets: List<CaptureButtonTarget>,
@@ -33,11 +32,11 @@ internal class CaptureButtonTargetTracker(
         touchSlop: Float,
     ): Boolean {
         return targets.fastAny { target ->
-            val unitVector = target.direction.unitVector(layoutDirection = layoutDirection)
-            val travelled = offset.x * unitVector.x + offset.y * unitVector.y
-            val across = abs(offset.x * unitVector.y - offset.y * unitVector.x)
-
-            travelled > touchSlop && travelled > across
+            target.isHeadedFor(
+                offset = offset,
+                touchSlop = touchSlop,
+                layoutDirection = layoutDirection,
+            )
         }
     }
 
