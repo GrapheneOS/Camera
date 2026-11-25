@@ -100,7 +100,7 @@ class ViewfinderShutterRowTest {
     }
 
     @Test
-    fun aVerticalStart_zoomsInDpAndStillLocks() {
+    fun aVerticalStart_keepsZoomingTowardTheLockAndStillLocks() {
         setHoldingShutterRow()
 
         val pressInRoot = holdShutter(belowCenter = 10f)
@@ -110,7 +110,7 @@ class ViewfinderShutterRowTest {
             up()
         }
 
-        assertEquals(listOf(-20.dp), drags.map { drag -> drag.offsetY })
+        assertEquals(listOf(-20.dp, -80.dp), drags.map { drag -> drag.offsetY })
         assertEquals(pressInRoot.y / DENSITY, drags.last().pressY.value, 0.001f)
         assertEquals(
             listOf(CaptureAction.ShutterHold.Started, CaptureAction.ShutterHold.Locked),
@@ -149,6 +149,52 @@ class ViewfinderShutterRowTest {
 
         assertTrue(dragsTowardsTheLock.isEmpty())
         assertEquals(listOf(-20.dp), drags.map { drag -> drag.offsetY })
+    }
+
+    @Test
+    fun aStartTowardTheLock_doesNotZoomOnTheWayUp() {
+        setHoldingShutterRow()
+
+        holdShutter()
+        shutter.performTouchInput {
+            moveBy(Offset(x = -60f, y = 0f))
+            moveBy(Offset(x = 0f, y = -400f))
+            up()
+        }
+
+        assertTrue(drags.isEmpty())
+    }
+
+    @Test
+    fun aStartTowardTheLock_zoomsFromWhereItIsBackOnTheButton() {
+        setHoldingShutterRow()
+
+        holdShutter()
+        shutter.performTouchInput {
+            moveBy(Offset(x = -60f, y = 0f))
+            moveBy(Offset(x = 0f, y = -400f))
+            moveBy(Offset(x = 60f, y = 400f))
+            moveBy(Offset(x = 0f, y = -40f))
+            up()
+        }
+
+        assertEquals(listOf(-20.dp), drags.map { drag -> drag.offsetY })
+    }
+
+    @Test
+    fun aHoldBackOnTheButton_keepsZoomingTowardTheLock() {
+        setHoldingShutterRow()
+
+        holdShutter()
+        shutter.performTouchInput {
+            moveBy(Offset(x = -60f, y = 0f))
+            moveBy(Offset(x = 60f, y = 0f))
+            moveBy(Offset(x = 0f, y = -40f))
+            moveBy(Offset(x = -100f, y = -60f))
+            up()
+        }
+
+        assertEquals(listOf(-20.dp, -50.dp), drags.map { drag -> drag.offsetY })
     }
 
     @Test
