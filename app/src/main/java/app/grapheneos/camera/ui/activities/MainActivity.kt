@@ -121,10 +121,6 @@ open class MainActivity : AppCompatActivity() {
     lateinit var barcodeFormats: BarcodeFormats
 
     @Inject
-    @set:VisibleForTesting
-    lateinit var playRecordingStartSound: PlayRecordingStartSound
-
-    @Inject
     internal lateinit var capturedItemIntents: CapturedItemIntents
 
     @Inject
@@ -196,6 +192,10 @@ open class MainActivity : AppCompatActivity() {
 
     val gestureDetector: GestureDetector
         get() = gestureHandler.gestureDetector
+
+    @Inject
+    @set:VisibleForTesting
+    lateinit var playRecordingStartSound: PlayRecordingStartSound
 
     val previewView: PreviewView
         get() = binding.preview

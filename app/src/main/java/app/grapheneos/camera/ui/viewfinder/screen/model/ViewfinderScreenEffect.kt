@@ -11,6 +11,8 @@ sealed interface ViewfinderScreenEffect {
 
     data object ShowQrFormats : ViewfinderScreenEffect
 
+    data object TextCopied : ViewfinderScreenEffect
+
     data class ShowMessage(
         @StringRes val message: Int,
     ) : ViewfinderScreenEffect

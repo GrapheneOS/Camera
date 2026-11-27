@@ -9,6 +9,7 @@ import android.view.View
 import android.view.animation.AlphaAnimation
 import android.view.animation.Animation
 import android.view.animation.LinearInterpolator
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -51,6 +52,7 @@ internal class ViewfinderEffectHandlerImpl(
     override fun handle(effect: Effect) {
         when (effect) {
             is Effect.ShowMessage -> activity.showMessage(effect.message)
+            is Effect.TextCopied -> showTextCopied()
             is Effect.ShowVideoQualityUnsupported -> showVideoQualityUnsupported(effect.quality)
             is Effect.ShowQrResult -> showQrResult(effect.text)
             is Effect.FlashPreview -> flashPreview(effect.selfIlluminate)
@@ -112,6 +114,10 @@ internal class ViewfinderEffectHandlerImpl(
                     .launch(permission.manifestNames.toTypedArray())
             }
         }
+    }
+
+    private fun showTextCopied() {
+        Toast.makeText(activity, R.string.copied_text_to_clipboard, Toast.LENGTH_SHORT).show()
     }
 
     private fun showVideoQualityUnsupported(quality: VideoQuality) {
