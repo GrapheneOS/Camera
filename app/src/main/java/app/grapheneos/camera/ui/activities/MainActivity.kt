@@ -19,7 +19,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
-import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
 import androidx.camera.view.PreviewView.StreamState
@@ -50,7 +49,6 @@ import app.grapheneos.camera.di.core.cameraEntryPointArguments
 import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.domain.qr.BarcodeFormats
-import app.grapheneos.camera.domain.sound.usecase.PlayRecordingStartSound
 import app.grapheneos.camera.ui.camerascreen.CameraOverlay
 import app.grapheneos.camera.ui.camerascreen.CameraOverlayInsets
 import app.grapheneos.camera.ui.camerascreen.CameraScreenKeyHandler
@@ -192,10 +190,6 @@ open class MainActivity : AppCompatActivity() {
 
     val gestureDetector: GestureDetector
         get() = gestureHandler.gestureDetector
-
-    @Inject
-    @set:VisibleForTesting
-    lateinit var playRecordingStartSound: PlayRecordingStartSound
 
     val previewView: PreviewView
         get() = binding.preview

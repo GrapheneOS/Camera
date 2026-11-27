@@ -183,67 +183,17 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
-    fun startPreparedRecording_requestsTheStartSoundForTheRecording() {
-        runTest {
-            val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
-            stateHolder.update { it.copy(settings = it.settings.copy(includeAudio = false)) }
-            every { videoRecorder.startPaused(includeAudio = false) } returns 12
-
-            delegate.startPreparedRecording()
-
-            verify(exactly = 1) { videoRecorder.startPaused(includeAudio = false) }
-            assertEquals(
-                listOf(Effect.Recording.PlayStartSound(recordingId = 12, soundEnabled = true)),
-                effects,
-            )
-        }
-    }
-
-    @Test
-    fun startPreparedRecording_withCameraSoundsOff_startsSilently() {
-        runTest {
-            val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
-            stateHolder.update { it.copy(settings = CameraSettings(enableCameraSounds = false)) }
-            every { videoRecorder.startPaused(includeAudio = any()) } returns 12
-
-            delegate.startPreparedRecording()
-
-            assertEquals(
-                listOf(Effect.Recording.PlayStartSound(recordingId = 12, soundEnabled = false)),
-                effects,
-            )
-        }
-    }
-
-    @Test
-    fun startPreparedRecording_thatDoesNotStart_playsNoSound() {
-        runTest {
-            val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
-            every { videoRecorder.startPaused(includeAudio = any()) } returns null
-
-            delegate.startPreparedRecording()
-
-            assertTrue(effects.isEmpty())
-        }
-    }
-
-    @Test
-    fun pauseMuteAndTheStartSound_reachTheRecorderQuietly() {
+    fun pauseAndMute_reachTheRecorderQuietly() {
         runTest {
             val delegate = createDelegate()
             val effects = collectEffects(stateHolder)
 
             delegate.setPaused(paused = true)
             delegate.setMuted(muted = true)
-            delegate.onStartSoundPlayed(recordingId = 12)
 
             verifyOrder {
                 videoRecorder.setPaused(true)
                 videoRecorder.setMuted(true)
-                videoRecorder.onStartSoundPlayed(12)
             }
             assertTrue(effects.isEmpty())
         }
@@ -574,6 +524,18 @@ class ViewfinderRecordingDelegateTest {
     }
 
     @Test
+    fun startPreparedRecording_withAudioOff_recordsWithoutAudio() {
+        runTest {
+            val delegate = createDelegate()
+            stateHolder.update { it.copy(settings = it.settings.copy(includeAudio = false)) }
+
+            delegate.startPreparedRecording()
+
+            verify(exactly = 1) { videoRecorder.start(includeAudio = false) }
+        }
+    }
+
+    @Test
     fun startPreparedRecording_withoutTheMicrophone_recordsWithoutAudio() {
         runTest {
             val delegate = createDelegate()
@@ -581,7 +543,7 @@ class ViewfinderRecordingDelegateTest {
 
             delegate.startPreparedRecording()
 
-            verify(exactly = 1) { videoRecorder.startPaused(includeAudio = false) }
+            verify(exactly = 1) { videoRecorder.start(includeAudio = false) }
         }
     }
 

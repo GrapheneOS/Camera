@@ -28,6 +28,7 @@ import app.grapheneos.camera.domain.capture.usecase.DiscardRecordingImpl
 import app.grapheneos.camera.domain.capture.usecase.PublishRecordingImpl
 import app.grapheneos.camera.domain.capture.usecase.ResolveCaptureLocationImpl
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
+import app.grapheneos.camera.domain.sound.usecase.PlayRecordingStartSound
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderCameraDelegateImpl
@@ -44,8 +45,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraA
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect.Recording.PlayStartSound
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -57,6 +56,7 @@ import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -81,6 +81,10 @@ class ViewfinderRecordingFlowTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val onRecordingEvent = slot<(RecordingEvent) -> Unit>()
+    private val startSoundEnds = Channel<Unit>(capacity = Channel.UNLIMITED)
+    private val playRecordingStartSound = mockk<PlayRecordingStartSound> {
+        coEvery { this@mockk.invoke() } coAnswers { startSoundEnds.receive() }
+    }
     private val recordingSession = mockk<VideoRecordingSession>(relaxUnitFun = true) {
         every { start(request = any(), onEvent = capture(onRecordingEvent)) } returns true
         every { isLightEnabled } returns MutableStateFlow(false)
@@ -182,7 +186,6 @@ class ViewfinderRecordingFlowTest {
         runTest {
             outputCreated = CompletableDeferred()
             val viewModel = createViewModel()
-            val effects = collectEffects(viewModel)
 
             viewModel.onAction(RecordingAction.RecordingRequested)
             viewModel.onAction(RecordingAction.RecordingStopRequested)
@@ -190,7 +193,7 @@ class ViewfinderRecordingFlowTest {
 
             verify(exactly = 0) { recordingSession.start(request = any(), onEvent = any()) }
             assertFalse(state().recording.isActive())
-            assertTrue(effects.none { it is PlayStartSound })
+            coVerify(exactly = 0) { playRecordingStartSound() }
             coVerify(exactly = 1) { captureOutputRepository.delete(OUTPUT_URI) }
         }
     }
@@ -199,7 +202,6 @@ class ViewfinderRecordingFlowTest {
     fun theStartSound_isHeldOutOfTheRecording() {
         runTest {
             val viewModel = createViewModel()
-            val effects = collectEffects(viewModel)
             viewModel.onAction(RecordingAction.RecordingRequested)
             verifyOrder {
                 recordingSession.start(request = any(), onEvent = any())
@@ -207,7 +209,7 @@ class ViewfinderRecordingFlowTest {
             }
             verify(exactly = 0) { recordingSession.setPaused(false) }
 
-            finishStartSound(viewModel = viewModel, effects = effects)
+            finishStartSound()
 
             verify(exactly = 1) { recordingSession.setPaused(false) }
         }
@@ -217,7 +219,6 @@ class ViewfinderRecordingFlowTest {
     fun aStopWhileTheStartSoundPlays_abandonsTheRecordingAndThrowsTheOutputAway() {
         runTest {
             val viewModel = createViewModel()
-            val effects = collectEffects(viewModel)
 
             viewModel.onAction(RecordingAction.RecordingRequested)
             viewModel.onAction(RecordingAction.RecordingStopRequested)
@@ -225,7 +226,7 @@ class ViewfinderRecordingFlowTest {
             onRecordingEvent.captured(
                 RecordingEvent.Finalized(outcome = RecordingOutcome.NothingPlayableWritten),
             )
-            finishStartSound(viewModel = viewModel, effects = effects)
+            finishStartSound()
 
             verify(exactly = 1) { recordingSession.stop() }
             assertFalse(state().recording.isActive())
@@ -237,14 +238,13 @@ class ViewfinderRecordingFlowTest {
     fun aPauseAndMuteDuringTheStartSound_reachTheRecordingOnceItIsReleased() {
         runTest {
             val viewModel = createViewModel()
-            val effects = collectEffects(viewModel)
 
             viewModel.onAction(RecordingAction.RecordingRequested)
             viewModel.onAction(RecordingAction.RecordingPauseToggled(paused = true))
             viewModel.onAction(RecordingAction.MuteToggled(muted = true))
             verify(exactly = 0) { recordingSession.setMuted(any()) }
 
-            finishStartSound(viewModel = viewModel, effects = effects)
+            finishStartSound()
 
             verify(exactly = 1) { recordingSession.start(request = any(), onEvent = any()) }
             verify(exactly = 0) { recordingSession.setPaused(false) }
@@ -297,12 +297,8 @@ class ViewfinderRecordingFlowTest {
         }
     }
 
-    private fun finishStartSound(
-        viewModel: ViewfinderViewModel,
-        effects: List<ViewfinderScreenEffect>,
-    ) {
-        val sound = effects.filterIsInstance<PlayStartSound>().single()
-        viewModel.onAction(RecordingAction.StartSoundPlayed(recordingId = sound.recordingId))
+    private fun finishStartSound() {
+        startSoundEnds.trySend(Unit)
     }
 
     private fun TestScope.assertVideoOnlyModeAndSettings(isCaptureSession: Boolean) {
@@ -367,13 +363,12 @@ class ViewfinderRecordingFlowTest {
                 showsCameraModeTabs = false,
             ),
         )
-        val effects = collectEffects(viewModel)
         viewModel.onAction(LifecycleAction.ScreenCreated(host))
         advanceTimeBy(1.seconds)
         runCurrent()
 
         viewModel.onAction(RecordingAction.RecordingRequested)
-        finishStartSound(viewModel = viewModel, effects = effects)
+        finishStartSound()
         onRecordingEvent.captured(RecordingEvent.Started)
         viewModel.onAction(RecordingAction.RecordingStopRequested)
         onRecordingEvent.captured(RecordingEvent.Finalized(outcome = RecordingOutcome.Saved))
@@ -443,22 +438,11 @@ class ViewfinderRecordingFlowTest {
             discardRecording = DiscardRecordingImpl(captureOutputRepository),
             resolveCaptureLocation = ResolveCaptureLocationImpl(mockk(relaxed = true)),
             playCameraSound = mockk(relaxed = true),
+            playRecordingStartSound = playRecordingStartSound,
             capturedItemRepository = capturedItemRepository,
             applicationScope = backgroundScope,
             mainDispatcher = mainDispatcherRule.testDispatcher,
         )
-    }
-
-    private fun TestScope.collectEffects(
-        viewModel: ViewfinderViewModel,
-    ): List<ViewfinderScreenEffect> {
-        val effects = mutableListOf<ViewfinderScreenEffect>()
-
-        backgroundScope.launch(mainDispatcherRule.testDispatcher) {
-            viewModel.effects.collect { effects += it }
-        }
-
-        return effects
     }
 
     private companion object {

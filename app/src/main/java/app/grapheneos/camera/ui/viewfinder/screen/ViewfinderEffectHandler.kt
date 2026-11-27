@@ -12,7 +12,6 @@ import android.view.animation.LinearInterpolator
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.media.model.CapturedItem
@@ -26,9 +25,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.DialogAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LocationAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.PermissionAction
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
-import kotlinx.coroutines.launch
 
 internal interface ViewfinderEffectHandler {
     fun handle(effect: Effect)
@@ -85,7 +82,6 @@ internal class ViewfinderEffectHandlerImpl(
 
     private fun handleRecording(effect: Effect.Recording) {
         when (effect) {
-            is Effect.Recording.PlayStartSound -> playStartSound(effect)
             is Effect.Recording.SaveFailed -> showRecordingSaveFailed(effect.errorCode)
             is Effect.Recording.Interrupted -> showRecordingInterrupted(effect.errorCode)
         }
@@ -272,13 +268,6 @@ internal class ViewfinderEffectHandlerImpl(
         activity.showMessage(
             activity.getString(R.string.error_during_recording, errorCode),
         )
-    }
-
-    private fun playStartSound(effect: Effect.Recording.PlayStartSound) {
-        activity.lifecycleScope.launch {
-            activity.playRecordingStartSound(soundEnabled = effect.soundEnabled)
-            onAction(RecordingAction.StartSoundPlayed(recordingId = effect.recordingId))
-        }
     }
 
     private fun openAppSettings() {

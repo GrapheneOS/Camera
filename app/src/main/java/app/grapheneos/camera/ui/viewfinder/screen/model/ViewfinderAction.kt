@@ -109,10 +109,6 @@ sealed interface ViewfinderAction {
 
         data object RecordingRequested : RecordingAction
 
-        data class StartSoundPlayed(
-            val recordingId: Int,
-        ) : RecordingAction
-
         data class MuteToggled(
             val muted: Boolean,
         ) : RecordingAction

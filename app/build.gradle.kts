@@ -131,7 +131,7 @@ android {
         versionCode = 94
         versionName = versionCode.toString()
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "app.grapheneos.camera.HiltTestRunner"
     }
 
     experimentalProperties["android.experimental.enableScreenshotTest"] = true
@@ -225,6 +225,7 @@ dependencies {
     // region Dependency injection
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    kspAndroidTest(libs.hilt.compiler)
     // endregion
 
     // region Camera & QR
@@ -253,6 +254,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit.ktx)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.hilt.android.testing)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.mockk.agent)
     androidTestImplementation(libs.mockk.android)

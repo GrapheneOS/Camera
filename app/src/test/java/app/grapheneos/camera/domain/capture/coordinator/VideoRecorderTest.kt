@@ -17,6 +17,7 @@ import app.grapheneos.camera.domain.capture.usecase.DiscardRecording
 import app.grapheneos.camera.domain.capture.usecase.PublishRecording
 import app.grapheneos.camera.domain.capture.usecase.ResolveCaptureLocation
 import app.grapheneos.camera.domain.sound.usecase.PlayCameraSound
+import app.grapheneos.camera.domain.sound.usecase.PlayRecordingStartSound
 import app.grapheneos.camera.testutil.recordingOutput
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -29,6 +30,7 @@ import io.mockk.verifySequence
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -53,6 +55,10 @@ class VideoRecorderTest {
     private val discardRecording = mockk<DiscardRecording>(relaxed = true)
     private val resolveCaptureLocation = mockk<ResolveCaptureLocation>()
     private val playCameraSound = mockk<PlayCameraSound>(relaxed = true)
+    private val startSoundEnds = Channel<Unit>(capacity = Channel.UNLIMITED)
+    private val playRecordingStartSound = mockk<PlayRecordingStartSound> {
+        coEvery { this@mockk.invoke() } coAnswers { startSoundEnds.receive() }
+    }
     private val capturedItemRepository = mockk<CapturedItemRepository>(relaxed = true) {
         every { storageLocation } returns flowOf(CapturedItemRepository.MEDIA_STORE_LOCATION)
     }
@@ -205,13 +211,14 @@ class VideoRecorderTest {
     }
 
     @Test
-    fun startPaused_startsWithRequestedAudioThenPauses() {
+    fun start_startsWithRequestedAudioPausedForTheStartSound() {
         runTest {
             val recorder = createRecorder()
             recorder.prepare(REQUEST)
 
-            recorder.startPaused(includeAudio = true)
+            recorder.start(includeAudio = true)
 
+            coVerify(exactly = 1) { playRecordingStartSound() }
             verifySequence {
                 recordingSession.start(match { it.includeAudio }, any())
                 recordingSession.setPaused(true)
@@ -220,14 +227,14 @@ class VideoRecorderTest {
     }
 
     @Test
-    fun startSoundPlayed_resumesOnlyTheFirstTimeTheSoundReportsBack() {
+    fun startSoundEnding_resumesTheRecording() {
         runTest {
             val recorder = createRecorder()
             recorder.prepare(REQUEST)
-            val recordingId = requireNotNull(recorder.startPaused(includeAudio = false))
+            recorder.start(includeAudio = false)
+            verify(exactly = 0) { recordingSession.setPaused(false) }
 
-            recorder.onStartSoundPlayed(recordingId)
-            recorder.onStartSoundPlayed(recordingId)
+            endStartSound()
 
             verify(exactly = 1) { recordingSession.setPaused(false) }
         }
@@ -238,17 +245,17 @@ class VideoRecorderTest {
         runTest {
             val recorder = createRecorder()
             recorder.prepare(REQUEST)
-            val cancelledRecordingId = requireNotNull(recorder.startPaused(includeAudio = true))
+            recorder.start(includeAudio = true)
             recorder.stop()
 
             recorder.prepare(REQUEST)
-            val currentRecordingId = requireNotNull(recorder.startPaused(includeAudio = true))
-            recorder.onStartSoundPlayed(cancelledRecordingId)
+            recorder.start(includeAudio = true)
+            endStartSound()
 
             verify(exactly = 0) { recordingSession.setPaused(false) }
             verify(exactly = 0) { recordingSession.setMuted(false) }
 
-            recorder.onStartSoundPlayed(currentRecordingId)
+            endStartSound()
 
             verify(exactly = 1) { recordingSession.setPaused(false) }
         }
@@ -259,13 +266,13 @@ class VideoRecorderTest {
         runTest {
             val recorder = createRecorder()
             recorder.prepare(REQUEST)
-            val recordingId = requireNotNull(recorder.startPaused(includeAudio = true))
+            recorder.start(includeAudio = true)
 
             recorder.setPaused(paused = true)
             recorder.setMuted(muted = true)
             verify(exactly = 0) { recordingSession.setMuted(any()) }
 
-            recorder.onStartSoundPlayed(recordingId)
+            endStartSound()
 
             verify(exactly = 1) { recordingSession.setMuted(true) }
             verify(exactly = 0) { recordingSession.setPaused(false) }
@@ -273,15 +280,16 @@ class VideoRecorderTest {
     }
 
     @Test
-    fun startPaused_withNoCameraToRecordWith_throwsTheOutputAway() {
+    fun start_withNoCameraToRecordWith_throwsTheOutputAway() {
         runTest {
             every { recordingSession.start(any(), any()) } returns false
 
             val recorder = createRecorder()
             recorder.prepare(REQUEST)
 
-            recorder.startPaused(includeAudio = false)
+            recorder.start(includeAudio = false)
 
+            coVerify(exactly = 0) { playRecordingStartSound() }
             coVerify(exactly = 1) { discardRecording(output) }
             verify(exactly = 0) { recordingSession.setMuted(any()) }
             assertEquals(VideoRecordingState.Idle, recorder.state.value)
@@ -311,7 +319,7 @@ class VideoRecorderTest {
             val recorder = createRecorder()
             val events = collectEvents(recorder)
             recorder.prepare(REQUEST)
-            recorder.startPaused(includeAudio = false)
+            recorder.start(includeAudio = false)
 
             recorder.stop()
             verify(exactly = 1) { recordingSession.stop() }
@@ -541,7 +549,7 @@ class VideoRecorderTest {
                 recorder.state.value,
             )
 
-            recorder.startPaused(includeAudio = true)
+            recorder.start(includeAudio = true)
             onEvent.captured(RecordingEvent.Started)
             onEvent.captured(RecordingEvent.Progressed(recordedDurationNanos = FIVE_SECONDS_NANOS))
             assertEquals(
@@ -565,7 +573,7 @@ class VideoRecorderTest {
             recorder.prepare(REQUEST)
             recorder.setMuted(muted = true)
 
-            recorder.startPaused(includeAudio = false)
+            recorder.start(includeAudio = false)
             recorder.setMuted(muted = false)
 
             assertEquals(
@@ -609,10 +617,14 @@ class VideoRecorderTest {
         every { recordingSession.start(any(), capture(onEvent)) } returns true
 
         recorder.prepare(REQUEST)
-        val recordingId = requireNotNull(recorder.startPaused(includeAudio = false))
-        recorder.onStartSoundPlayed(recordingId)
+        recorder.start(includeAudio = false)
+        endStartSound()
 
         return onEvent.captured
+    }
+
+    private fun endStartSound() {
+        startSoundEnds.trySend(Unit)
     }
 
     private fun TestScope.collectEvents(recorder: VideoRecorder): MutableList<RecordedVideoEvent> {
@@ -635,6 +647,7 @@ class VideoRecorderTest {
             discardRecording = discardRecording,
             resolveCaptureLocation = resolveCaptureLocation,
             playCameraSound = playCameraSound,
+            playRecordingStartSound = playRecordingStartSound,
             capturedItemRepository = capturedItemRepository,
             applicationScope = backgroundScope,
             mainDispatcher = UnconfinedTestDispatcher(testScheduler),
