@@ -45,12 +45,12 @@ import app.grapheneos.camera.data.camera.model.PreviewTarget
 import app.grapheneos.camera.data.camera.session.ZoomControl
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
-import app.grapheneos.camera.data.sound.player.CameraSoundPlayer
 import app.grapheneos.camera.databinding.ActivityMainBinding
 import app.grapheneos.camera.di.core.cameraEntryPointArguments
 import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.domain.qr.BarcodeFormats
+import app.grapheneos.camera.domain.sound.usecase.PlayRecordingStartSound
 import app.grapheneos.camera.ui.camerascreen.CameraOverlay
 import app.grapheneos.camera.ui.camerascreen.CameraOverlayInsets
 import app.grapheneos.camera.ui.camerascreen.CameraScreenKeyHandler
@@ -60,7 +60,6 @@ import app.grapheneos.camera.ui.camerascreen.CameraScreenNavigationHandlerImpl
 import app.grapheneos.camera.ui.camerascreen.CaptureControlsLayout
 import app.grapheneos.camera.ui.camerascreen.HiddenStatusBar
 import app.grapheneos.camera.ui.camerasettings.navigation.CameraSettingsIntents
-import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.components.focusindicator.FOCUS_INDICATOR_SIZE
 import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
 import app.grapheneos.camera.ui.core.gesture.MIN_FLING_DISTANCE
@@ -122,7 +121,8 @@ open class MainActivity : AppCompatActivity() {
     lateinit var barcodeFormats: BarcodeFormats
 
     @Inject
-    lateinit var cameraSoundPlayer: CameraSoundPlayer
+    @set:VisibleForTesting
+    lateinit var playRecordingStartSound: PlayRecordingStartSound
 
     @Inject
     internal lateinit var capturedItemIntents: CapturedItemIntents
@@ -196,9 +196,6 @@ open class MainActivity : AppCompatActivity() {
 
     val gestureDetector: GestureDetector
         get() = gestureHandler.gestureDetector
-
-    @set:VisibleForTesting
-    lateinit var tunePlayer: TunePlayer
 
     val previewView: PreviewView
         get() = binding.preview
@@ -392,8 +389,6 @@ open class MainActivity : AppCompatActivity() {
         )
 
         updateDisplayRotation()
-
-        tunePlayer = TunePlayer(cameraSoundPlayer = cameraSoundPlayer)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

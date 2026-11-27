@@ -1,4 +1,4 @@
-package app.grapheneos.camera.ui.common.components
+package app.grapheneos.camera.ui.mediaviewer.components
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets

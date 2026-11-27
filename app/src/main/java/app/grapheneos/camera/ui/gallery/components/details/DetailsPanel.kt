@@ -34,10 +34,10 @@ import androidx.compose.ui.unit.round
 import app.grapheneos.camera.data.media.model.CapturedItemDetails
 import app.grapheneos.camera.data.media.model.MediaTimestamp
 import app.grapheneos.camera.data.media.model.StorageFolder
-import app.grapheneos.camera.ui.common.components.systemBarsAndCutout
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.core.preview.PreviewScreenLightDark
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryDetails
+import app.grapheneos.camera.ui.mediaviewer.components.systemBarsAndCutout
 import java.time.LocalDateTime
 
 @Composable

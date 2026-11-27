@@ -19,10 +19,10 @@ import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.media.model.CapturedItemType
 import app.grapheneos.camera.data.media.repository.CaptureOutputRepositoryImpl
 import app.grapheneos.camera.data.media.store.videoCollectionUri
+import app.grapheneos.camera.domain.sound.usecase.PlayRecordingStartSound
 import app.grapheneos.camera.ui.activities.MainActivity
 import app.grapheneos.camera.ui.activities.VideoCaptureActivity
 import app.grapheneos.camera.ui.activities.VideoOnlyActivity
-import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
@@ -61,9 +61,9 @@ class VideoCapturerRegressionTest {
     val composeRule = createEmptyComposeRule()
 
     /** Reports the sound played twice, like a MediaPlayer error followed by normal completion. */
-    private fun doubleFiringTunePlayer(activity: MainActivity): TunePlayer {
+    private fun doubleFiringStartSound(activity: MainActivity): PlayRecordingStartSound {
         return mockk(relaxed = true) {
-            coEvery { playRecordingStartSound(soundEnabled = any()) } coAnswers {
+            coEvery { this@mockk(soundEnabled = any()) } coAnswers {
                 activity.viewfinder.onAction(
                     RecordingAction.StartSoundPlayed(recordingId = FIRST_RECORDING_ID),
                 )
@@ -72,16 +72,16 @@ class VideoCapturerRegressionTest {
     }
 
     /** Returns at once, skipping the sound. */
-    private fun immediateTunePlayer(): TunePlayer {
+    private fun immediateStartSound(): PlayRecordingStartSound {
         return mockk(relaxed = true) {
-            coEvery { playRecordingStartSound(soundEnabled = any()) } just Runs
+            coEvery { this@mockk(soundEnabled = any()) } just Runs
         }
     }
 
     /** Holds the sound until the test releases it. */
-    private fun manualTunePlayer(startSound: HeldStartSound): TunePlayer {
+    private fun manualStartSound(startSound: HeldStartSound): PlayRecordingStartSound {
         return mockk(relaxed = true) {
-            coEvery { playRecordingStartSound(soundEnabled = any()) } coAnswers {
+            coEvery { this@mockk(soundEnabled = any()) } coAnswers {
                 startSound.await()
             }
         }
@@ -102,7 +102,7 @@ class VideoCapturerRegressionTest {
     fun startRecording_toleratesDuplicateStartSoundCallback() {
         recordingTest { scenario ->
             scenario.onActivity { activity ->
-                activity.tunePlayer = doubleFiringTunePlayer(activity)
+                activity.playRecordingStartSound = doubleFiringStartSound(activity)
                 activity.viewfinder.onAction(RecordingAction.RecordingRequested)
             }
 
@@ -124,7 +124,7 @@ class VideoCapturerRegressionTest {
 
             val startSound = HeldStartSound()
             scenario.onActivity { activity ->
-                activity.tunePlayer = manualTunePlayer(startSound)
+                activity.playRecordingStartSound = manualStartSound(startSound)
                 activity.viewfinder.onAction(RecordingAction.RecordingRequested)
                 assertTrue(isRecording(activity))
             }
@@ -142,7 +142,7 @@ class VideoCapturerRegressionTest {
 
             // A fresh recording must still work after the abandoned one.
             scenario.onActivity { activity ->
-                activity.tunePlayer = immediateTunePlayer()
+                activity.playRecordingStartSound = immediateStartSound()
                 activity.viewfinder.onAction(RecordingAction.RecordingRequested)
             }
             waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
@@ -157,7 +157,7 @@ class VideoCapturerRegressionTest {
         recordingTest { scenario ->
             val startSound = HeldStartSound()
             scenario.onActivity { activity ->
-                activity.tunePlayer = manualTunePlayer(startSound)
+                activity.playRecordingStartSound = manualStartSound(startSound)
                 activity.viewfinder.onAction(RecordingAction.RecordingRequested)
             }
             waitForStartSound(scenario, startSound)
@@ -192,7 +192,7 @@ class VideoCapturerRegressionTest {
 
             val startSound = HeldStartSound()
             scenario.onActivity { activity ->
-                activity.tunePlayer = manualTunePlayer(startSound)
+                activity.playRecordingStartSound = manualStartSound(startSound)
                 activity.viewfinder.onAction(RecordingAction.RecordingRequested)
             }
             waitForStartSound(scenario, startSound)
@@ -221,7 +221,7 @@ class VideoCapturerRegressionTest {
         recordingTest { scenario ->
             var includesAudio = true
             scenario.onActivity { activity ->
-                activity.tunePlayer = immediateTunePlayer()
+                activity.playRecordingStartSound = immediateStartSound()
                 val kind = activity.viewfinder.uiState.value.shutterRow.captureButton.kind
                 includesAudio = (kind as CaptureButtonKind.Video).includesAudio
             }
@@ -295,7 +295,7 @@ class VideoCapturerRegressionTest {
 
             try {
                 scenario.onActivity { activity ->
-                    activity.tunePlayer = immediateTunePlayer()
+                    activity.playRecordingStartSound = immediateStartSound()
                     activity.viewfinder.onAction(RecordingAction.RecordingRequested)
                 }
                 waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
@@ -330,7 +330,7 @@ class VideoCapturerRegressionTest {
 
         recordingTest({ ActivityScenario.launch<VideoCaptureActivity>(intent) }) { scenario ->
             scenario.onActivity { activity ->
-                activity.tunePlayer = immediateTunePlayer()
+                activity.playRecordingStartSound = immediateStartSound()
                 activity.viewfinder.onAction(RecordingAction.RecordingRequested)
             }
             waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
@@ -377,7 +377,7 @@ class VideoCapturerRegressionTest {
 
             try {
                 scenario.onActivity { activity ->
-                    activity.tunePlayer = manualTunePlayer(startSound)
+                    activity.playRecordingStartSound = manualStartSound(startSound)
                     activity.viewfinder.onAction(RecordingAction.RecordingRequested)
                     assertTrue(isRecording(activity))
 

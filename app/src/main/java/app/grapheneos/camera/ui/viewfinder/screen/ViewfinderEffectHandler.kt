@@ -270,7 +270,7 @@ internal class ViewfinderEffectHandlerImpl(
 
     private fun playStartSound(effect: Effect.Recording.PlayStartSound) {
         activity.lifecycleScope.launch {
-            activity.tunePlayer.playRecordingStartSound(effect.soundEnabled)
+            activity.playRecordingStartSound(soundEnabled = effect.soundEnabled)
             onAction(RecordingAction.StartSoundPlayed(recordingId = effect.recordingId))
         }
     }

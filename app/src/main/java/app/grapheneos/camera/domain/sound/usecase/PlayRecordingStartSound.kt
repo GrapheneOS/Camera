@@ -1,17 +1,22 @@
-package app.grapheneos.camera.ui.common
+package app.grapheneos.camera.domain.sound.usecase
 
 import app.grapheneos.camera.data.sound.model.CameraSound
 import app.grapheneos.camera.data.sound.player.CameraSoundPlayer
+import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-open class TunePlayer(
-    private val cameraSoundPlayer: CameraSoundPlayer,
-) {
+interface PlayRecordingStartSound {
+    suspend operator fun invoke(soundEnabled: Boolean)
+}
 
-    open suspend fun playRecordingStartSound(soundEnabled: Boolean) {
+internal class PlayRecordingStartSoundImpl @Inject constructor(
+    private val cameraSoundPlayer: CameraSoundPlayer,
+) : PlayRecordingStartSound {
+
+    override suspend fun invoke(soundEnabled: Boolean) {
         if (!soundEnabled) return
 
         suspendCancellableCoroutine { continuation ->

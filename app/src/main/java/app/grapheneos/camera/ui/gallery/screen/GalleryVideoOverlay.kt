@@ -19,11 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import app.grapheneos.camera.ui.common.components.topBar
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryAction as Action
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryAction.PlaybackOptionsAction
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryAction.VideoControlsAction
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryVideoUiModel
+import app.grapheneos.camera.ui.mediaviewer.components.topBar
 import app.grapheneos.camera.ui.mediaviewer.components.video.FastForwardBadge
 import app.grapheneos.camera.ui.mediaviewer.components.video.VideoControls
 import app.grapheneos.camera.ui.mediaviewer.components.video.VideoSkipIndicator

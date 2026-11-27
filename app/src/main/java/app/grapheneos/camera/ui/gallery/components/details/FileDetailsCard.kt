@@ -32,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.media.model.CapturedItemDetails
-import app.grapheneos.camera.ui.common.components.copyOnLongClick
 import app.grapheneos.camera.ui.settingvalues.storageFolderTitle
 
 private const val FILE_NAME_MAX_LINES = 2

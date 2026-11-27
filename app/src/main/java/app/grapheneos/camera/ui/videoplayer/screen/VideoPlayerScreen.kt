@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.grapheneos.camera.R
-import app.grapheneos.camera.ui.common.components.keepScreenOnWhen
 import app.grapheneos.camera.ui.core.effect.CollectEvents
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.core.preview.PreviewScreenLightDark
@@ -31,6 +30,7 @@ import app.grapheneos.camera.ui.mediaviewer.components.ViewerTopBar
 import app.grapheneos.camera.ui.mediaviewer.components.animateViewerBackgroundAsState
 import app.grapheneos.camera.ui.mediaviewer.components.video.VideoControls
 import app.grapheneos.camera.ui.mediaviewer.components.video.VideoSurface
+import app.grapheneos.camera.ui.mediaviewer.components.video.keepScreenOnWhen
 import app.grapheneos.camera.ui.mediaviewer.playback.VideoPlaybackUiModel
 import app.grapheneos.camera.ui.videoplayer.screen.model.VideoPlayerAction as Action
 import app.grapheneos.camera.ui.videoplayer.screen.model.VideoPlayerUiState as UiState

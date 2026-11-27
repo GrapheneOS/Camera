@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import app.grapheneos.camera.ui.common.components.bottomBar
 import app.grapheneos.camera.ui.core.animation.CONTROLS_SPEC
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.gallery.components.bars.GALLERY_ACTION_BAR_HEIGHT
@@ -47,6 +46,7 @@ import app.grapheneos.camera.ui.gallery.screen.model.GalleryAction.DeletionActio
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryAction.DetailsAction
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryAction.OtherAppAction
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryUiState as UiState
+import app.grapheneos.camera.ui.mediaviewer.components.bottomBar
 
 private const val SCRIM_STEPS = 8
 
