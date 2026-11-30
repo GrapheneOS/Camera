@@ -79,12 +79,15 @@ class ViewfinderCaptureDelegateTest {
     }
 
     private val timerState = MutableStateFlow<SelfTimerState>(SelfTimerState.Inactive)
+    private val timerDuration = slot<Duration>()
     private val onTimerFinished = slot<() -> Unit>()
     private val selfTimer = mockk<SelfTimer>(relaxed = true) {
         every { state } returns timerState
-        every { start(any(), any(), any(), capture(onTimerFinished)) } answers {
-            val duration = secondArg<Duration>()
-            timerState.value = SelfTimerState.Running(remaining = duration, total = duration)
+        every { start(any(), capture(timerDuration), any(), capture(onTimerFinished)) } answers {
+            timerState.value = SelfTimerState.Running(
+                remaining = timerDuration.captured,
+                total = timerDuration.captured,
+            )
         }
         every { cancel() } answers { timerState.value = SelfTimerState.Inactive }
     }

@@ -1,6 +1,7 @@
 package app.grapheneos.camera.data.camera.session
 
 import android.os.ParcelFileDescriptor
+import androidx.camera.video.Recorder
 import app.grapheneos.camera.data.camera.model.BoundCamera
 import app.grapheneos.camera.data.camera.model.RecordingRequest
 import app.grapheneos.camera.data.core.model.CameraMode
@@ -18,7 +19,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class VideoRecordingSessionTest {
 
@@ -59,7 +59,9 @@ class VideoRecordingSessionTest {
     }
 
     private fun startRecording() {
-        every { cameraSession.videoCapture } returns mockk(relaxed = true)
+        every { cameraSession.videoCapture } returns mockk(relaxed = true) {
+            every { output } returns mockk<Recorder>(relaxed = true)
+        }
         every { cameraSession.boundCamera } returns camera
 
         session.start(

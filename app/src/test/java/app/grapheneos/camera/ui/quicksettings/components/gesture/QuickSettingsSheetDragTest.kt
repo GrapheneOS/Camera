@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.quicksettings.components.gesture
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -66,6 +67,7 @@ class QuickSettingsSheetDragTest {
 
     private fun setContent(enabled: Boolean) {
         composeRule.setContent {
+            LaunchedEffect(state) { state.animate() }
             Box(
                 modifier = Modifier
                     .size(200.dp)

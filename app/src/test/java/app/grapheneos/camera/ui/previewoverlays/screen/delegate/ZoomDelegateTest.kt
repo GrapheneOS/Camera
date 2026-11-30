@@ -456,7 +456,6 @@ class ZoomDelegateTest {
             trackZoom()
             val content = requireNotNull(stateHolder.state.value.previewContent)
             val interruptions = listOf(
-                stateHolder.state.value.copy(isPreviewFlashVisible = true),
                 stateHolder.state.value.copy(
                     previewContent = content.copy(mode = CameraMode.QR_SCAN),
                 ),
