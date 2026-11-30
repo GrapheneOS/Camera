@@ -105,6 +105,7 @@ class CameraSessionTest {
     }
 
     private val provider = mockk<ProcessCameraProvider>(relaxed = true) {
+        every { hasCamera(any()) } returns true
         every {
             bindToLifecycle(any<LifecycleOwner>(), any<CameraSelector>(), any<SessionConfig>())
         } returns camera
@@ -229,7 +230,6 @@ class CameraSessionTest {
     @Test
     fun bind_attachesTheControlsToTheBoundCamera() {
         runTest {
-            every { provider.hasCamera(any()) } returns true
             boundSession(PHOTO_SETTINGS)
 
             verify(exactly = 1) {

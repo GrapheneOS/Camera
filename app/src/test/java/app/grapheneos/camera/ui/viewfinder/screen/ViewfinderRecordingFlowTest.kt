@@ -82,6 +82,7 @@ class ViewfinderRecordingFlowTest {
     private val onRecordingEvent = slot<(RecordingEvent) -> Unit>()
     private val recordingSession = mockk<VideoRecordingSession>(relaxUnitFun = true) {
         every { start(request = any(), onEvent = capture(onRecordingEvent)) } returns true
+        every { isLightEnabled } returns MutableStateFlow(false)
     }
 
     private val mappedState = slot<ViewfinderState>()

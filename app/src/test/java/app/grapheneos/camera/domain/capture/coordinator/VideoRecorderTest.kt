@@ -21,6 +21,7 @@ import app.grapheneos.camera.testutil.recordingOutput
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.excludeRecords
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -605,6 +606,8 @@ class VideoRecorderTest {
     }
 
     private fun TestScope.createRecorder(): VideoRecorder {
+        excludeRecords { recordingSession.isLightEnabled }
+
         return VideoRecorderImpl(
             recordingSession = recordingSession,
             createRecordingOutput = createRecordingOutput,
