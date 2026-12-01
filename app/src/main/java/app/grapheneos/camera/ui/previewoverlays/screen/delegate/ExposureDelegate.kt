@@ -82,14 +82,14 @@ internal class ExposureDelegateImpl @Inject constructor(
 
     private fun onButtonClicked() {
         when {
-            state.isExposureVisible() -> hidePanel(state.exposure.idle())
+            state.isExposureActive() -> hidePanel(state.exposure.idle())
             else -> showPanel()
         }
     }
 
     private fun onValueChanged(value: Float) {
+        if (!state.isExposureActive() || !value.isFinite()) return
         val exposure = state.exposure.value ?: return
-        if (!state.isExposureVisible() || !value.isFinite()) return
 
         val index = (value / exposure.compensationStep).roundToInt()
             .coerceIn(exposure.compensationRange)
@@ -100,7 +100,7 @@ internal class ExposureDelegateImpl @Inject constructor(
     }
 
     private fun onResetClicked() {
-        if (!state.isExposureVisible()) return
+        if (!state.isExposureActive()) return
 
         setCompensationIndex(
             index = 0,
@@ -110,7 +110,7 @@ internal class ExposureDelegateImpl @Inject constructor(
 
     private fun onPressChanged(isPressed: Boolean) {
         if (isPressed == state.exposure.isPressed) return
-        if (isPressed && !state.isExposureVisible()) return
+        if (isPressed && !state.isExposureActive()) return
 
         updateExposure { exposure ->
             exposure.copy(
@@ -138,7 +138,7 @@ internal class ExposureDelegateImpl @Inject constructor(
         stateHolder.state
             .map { state ->
                 state.exposure.takeIf { exposure ->
-                    state.isExposureVisible() && !exposure.isPressed
+                    state.isExposureActive() && !exposure.isPressed
                 }
             }
             .distinctUntilChanged()
@@ -156,7 +156,7 @@ internal class ExposureDelegateImpl @Inject constructor(
 
         stateHolder.update { state ->
             state.copy(
-                activeControl = PreviewControl.Exposure,
+                requestedControl = PreviewControl.Exposure,
                 exposure = state.exposure.copy(
                     value = value,
                     isPressed = false,
@@ -170,9 +170,9 @@ internal class ExposureDelegateImpl @Inject constructor(
     private fun hidePanel(exposure: ExposureState) {
         stateHolder.update { state ->
             state.copy(
-                activeControl = when (state.activeControl) {
+                requestedControl = when (state.requestedControl) {
                     PreviewControl.Exposure -> PreviewControl.Zoom
-                    else -> state.activeControl
+                    else -> state.requestedControl
                 },
                 exposure = exposure,
             )

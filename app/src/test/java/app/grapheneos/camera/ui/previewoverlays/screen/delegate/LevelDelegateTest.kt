@@ -87,6 +87,7 @@ class LevelDelegateTest {
         val updates = listOf(
             shown,
             shown.copy(isPreviewFlashVisible = true),
+            shown.copy(isPreviewCovered = true),
             shown.copy(displayRotation = DeviceOrientation.DEGREES_90),
             shown.copy(settings = shown.settings.copy(gridType = GridType.GOLDEN_RATIO)),
         )

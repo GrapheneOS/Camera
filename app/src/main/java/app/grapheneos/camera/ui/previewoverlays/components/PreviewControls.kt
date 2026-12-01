@@ -39,6 +39,7 @@ internal fun PreviewControls(
     zoomRatio: () -> Float,
     onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
 ) {
     val zoom = control as? PreviewControlUiModel.Zoom
     val exposure = control as? PreviewControlUiModel.Exposure
@@ -48,7 +49,7 @@ internal fun PreviewControls(
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer { this.alpha = alpha() },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(space = VALUE_SPACING),
     ) {

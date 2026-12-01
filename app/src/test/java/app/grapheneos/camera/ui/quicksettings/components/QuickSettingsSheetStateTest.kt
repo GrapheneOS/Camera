@@ -14,9 +14,13 @@ class QuickSettingsSheetStateTest {
     fun initialState_followsWhetherTheSheetIsShown() {
         assertFalse(closedSheet.isShown)
         assertTrue(closedSheet.isHidden)
+        assertFalse(closedSheet.isExpanded)
+        assertEquals(1f, closedSheet.hiddenFraction())
         assertEquals(HEIGHT, closedSheet.offset())
         assertTrue(openSheet.isShown)
         assertFalse(openSheet.isHidden)
+        assertTrue(openSheet.isExpanded)
+        assertEquals(0f, openSheet.hiddenFraction())
         assertEquals(0f, openSheet.offset())
     }
 
@@ -30,6 +34,8 @@ class QuickSettingsSheetStateTest {
 
         assertTrue(closedSheet.isDragging)
         assertTrue(openSheet.isDragging)
+        assertFalse(closedSheet.isHidden)
+        assertFalse(openSheet.isExpanded)
     }
 
     @Test

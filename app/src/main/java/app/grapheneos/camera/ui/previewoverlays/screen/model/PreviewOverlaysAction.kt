@@ -44,6 +44,10 @@ internal sealed interface PreviewOverlaysAction {
         data class PreviewFlashVisibilityChanged(
             val visible: Boolean,
         ) : PreviewAction
+
+        data class PreviewCoveredChanged(
+            val isCovered: Boolean,
+        ) : PreviewAction
     }
 
     sealed interface ExposureAction : PreviewOverlaysAction {

@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.grapheneos.camera.ui.components.modeselector.modeSelectorItemHeight
 import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
-import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreen
 import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenModel
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.navigation.QuickSettingsNavKey
@@ -56,10 +55,11 @@ internal fun CameraOverlay(
                 onAction = viewfinderScreenModel::onAction,
                 onPreviewOverlaysAction = previewOverlaysScreenModel::onAction,
             )
-            PreviewOverlaysScreen(
+            PreviewOverlaysLayer(
+                screenModel = previewOverlaysScreenModel,
                 previewBounds = previewBounds,
                 controlsInset = layout.zoomControlsBottomInset,
-                screenModel = previewOverlaysScreenModel,
+                sheetState = sheetState,
             )
             StatusBarLayer(
                 screenModel = statusBarScreenModel,

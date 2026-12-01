@@ -79,6 +79,46 @@ internal class FocusDelegateImpl @Inject constructor(
         }
     }
 
+    override fun onScreenPaused() {
+        cancelMetering()
+        updateFocus { FocusState() }
+    }
+
+    override suspend fun trackFocus() {
+        coroutineScope {
+            launch { trackHiddenSelection() }
+            focusControl.events.collect { event ->
+                when (event) {
+                    is CameraFocusEvent.Started -> {
+                        if (state.previewContent?.mode != CameraMode.VIDEO) {
+                            this@coroutineScope.launch { playCameraSound(CameraSound.FOCUS_START) }
+                        }
+                    }
+
+                    is CameraFocusEvent.Focused -> updateSelection(event.requestId) { selection ->
+                        when (selection.phase) {
+                            FocusPhase.Locked -> selection
+                            else -> selection.copy(phase = FocusPhase.Focused)
+                        }
+                    }
+
+                    is CameraFocusEvent.Locked -> updateSelection(event.requestId) { selection ->
+                        selection.copy(phase = FocusPhase.Locked)
+                    }
+
+                    is CameraFocusEvent.Cancelled -> {
+                        if (activeRequestId == event.requestId) {
+                            activeRequestId = null
+                        }
+                        updateSelection(event.requestId) { selection ->
+                            selection.copy(visible = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun onPreviewPressed(
         x: Float,
         y: Float,
@@ -135,46 +175,6 @@ internal class FocusDelegateImpl @Inject constructor(
     private fun cancelFocus() {
         cancelMetering()
         updateFocus { focus -> focus.hidden() }
-    }
-
-    override fun onScreenPaused() {
-        cancelMetering()
-        updateFocus { FocusState() }
-    }
-
-    override suspend fun trackFocus() {
-        coroutineScope {
-            launch { trackHiddenSelection() }
-            focusControl.events.collect { event ->
-                when (event) {
-                    is CameraFocusEvent.Started -> {
-                        if (state.previewContent?.mode != CameraMode.VIDEO) {
-                            this@coroutineScope.launch { playCameraSound(CameraSound.FOCUS_START) }
-                        }
-                    }
-
-                    is CameraFocusEvent.Focused -> updateSelection(event.requestId) { selection ->
-                        when (selection.phase) {
-                            FocusPhase.Locked -> selection
-                            else -> selection.copy(phase = FocusPhase.Focused)
-                        }
-                    }
-
-                    is CameraFocusEvent.Locked -> updateSelection(event.requestId) { selection ->
-                        selection.copy(phase = FocusPhase.Locked)
-                    }
-
-                    is CameraFocusEvent.Cancelled -> {
-                        if (activeRequestId == event.requestId) {
-                            activeRequestId = null
-                        }
-                        updateSelection(event.requestId) { selection ->
-                            selection.copy(visible = false)
-                        }
-                    }
-                }
-            }
-        }
     }
 
     private suspend fun trackHiddenSelection() {

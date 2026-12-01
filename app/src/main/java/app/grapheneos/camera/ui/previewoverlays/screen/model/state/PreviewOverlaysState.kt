@@ -12,15 +12,16 @@ import kotlin.time.Duration
 
 internal data class PreviewOverlaysState(
     val settings: CameraSettings = CameraSettings(),
+    val cameraAdjustments: CameraAdjustments = CameraAdjustments(),
+    val displayRotation: DeviceOrientation = DeviceOrientation.DEGREES_0,
     val previewContent: PreviewContentState? = null,
     val isPreviewFlashVisible: Boolean = false,
-    val displayRotation: DeviceOrientation = DeviceOrientation.DEGREES_0,
+    val isPreviewCovered: Boolean = false,
     val focus: FocusState = FocusState(),
     val level: LevelState = LevelState(),
-    val activeControl: PreviewControl = PreviewControl.Zoom,
+    val requestedControl: PreviewControl = PreviewControl.Zoom,
     val zoom: ZoomState = ZoomState(),
     val exposure: ExposureState = ExposureState(),
-    val cameraAdjustments: CameraAdjustments = CameraAdjustments(),
 ) {
 
     fun isPreviewInteractive(): Boolean {
@@ -31,7 +32,7 @@ internal data class PreviewOverlaysState(
     }
 
     fun isPreviewInputAvailable(): Boolean {
-        return isPreviewInteractive() && !isPreviewFlashVisible
+        return isPreviewInteractive() && !isPreviewFlashVisible && !isPreviewCovered
     }
 
     fun isGridVisible(): Boolean {
@@ -49,6 +50,10 @@ internal data class PreviewOverlaysState(
         }
     }
 
+    fun isFocusVisible(): Boolean {
+        return focus.selection?.visible == true && isPreviewInteractive() && !isPreviewFlashVisible
+    }
+
     fun isLevelVisible(): Boolean {
         return isLevelAvailable() && level.visible
     }
@@ -64,6 +69,11 @@ internal data class PreviewOverlaysState(
             !isPreviewReplaced(content)
     }
 
+    fun adjustments(): LensAdjustments {
+        val content = previewContent ?: return LensAdjustments()
+        return cameraAdjustments.of(content.modeSlot())
+    }
+
     fun isZoomAvailable(): Boolean {
         val content = previewContent ?: return false
         return content.mode != CameraMode.QR_SCAN &&
@@ -71,24 +81,11 @@ internal data class PreviewOverlaysState(
             zoom.isAdjustable()
     }
 
-    fun adjustments(): LensAdjustments {
-        val content = previewContent ?: return LensAdjustments()
-        return cameraAdjustments.of(content.modeSlot())
-    }
-
-    fun isZoomVisible(): Boolean {
-        return visibleControl() == PreviewControl.Zoom
-    }
-
-    fun isExposureVisible(): Boolean {
-        return visibleControl() == PreviewControl.Exposure
-    }
-
-    fun visibleControl(): PreviewControl? {
+    fun activeControl(): PreviewControl? {
         if (previewContent?.controlsHidden == true) return null
 
         val defaultControl = PreviewControl.Zoom.takeIf { isZoomAvailable() }
-        return when (activeControl) {
+        return when (requestedControl) {
             PreviewControl.Zoom -> defaultControl
             PreviewControl.Exposure -> PreviewControl.Exposure.takeIf {
                 isPreviewInteractive() && exposure.value?.isAdjustable() == true
@@ -96,15 +93,23 @@ internal data class PreviewOverlaysState(
         }
     }
 
+    fun isZoomActive(): Boolean {
+        return activeControl() == PreviewControl.Zoom
+    }
+
+    fun isExposureActive(): Boolean {
+        return activeControl() == PreviewControl.Exposure
+    }
+
+    fun withResolvedControlRequest(): PreviewOverlaysState {
+        return copy(requestedControl = activeControl() ?: PreviewControl.Zoom)
+    }
+
     fun withPerFrameValuesOf(other: PreviewOverlaysState): PreviewOverlaysState {
         return copy(
             level = other.level,
             zoom = zoom.withPerFrameValuesOf(other.zoom),
         )
-    }
-
-    fun withVisibleControlActive(): PreviewOverlaysState {
-        return copy(activeControl = visibleControl() ?: PreviewControl.Zoom)
     }
 
     private fun isPreviewHidden(content: PreviewContentState): Boolean {

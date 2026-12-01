@@ -42,6 +42,7 @@ internal fun PreviewOverlaysScreen(
     previewBounds: DpRect,
     controlsInset: Dp,
     modifier: Modifier = Modifier,
+    uncoveredFraction: () -> Float = { 1f },
     screenModel: PreviewOverlaysScreenModel = viewModel<PreviewOverlaysViewModel>(),
 ) {
     val uiState by screenModel.uiState.collectAsStateWithLifecycle()
@@ -60,6 +61,7 @@ internal fun PreviewOverlaysScreen(
         previewBounds = previewBounds,
         controlsInset = controlsInset,
         modifier = modifier,
+        uncoveredFraction = uncoveredFraction,
         onAction = screenModel::onAction,
     )
 }
@@ -72,6 +74,7 @@ private fun PreviewOverlaysContent(
     previewBounds: DpRect,
     controlsInset: Dp,
     modifier: Modifier = Modifier,
+    uncoveredFraction: () -> Float = { 1f },
     onAction: (Action) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -81,6 +84,7 @@ private fun PreviewOverlaysContent(
             selfTimerRemaining = uiState.selfTimerRemaining,
             level = level,
             previewBounds = previewBounds,
+            uncoveredFraction = uncoveredFraction,
         )
         PreviewControls(
             control = uiState.control,
@@ -89,6 +93,7 @@ private fun PreviewOverlaysContent(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = controlsInset + CONTROLS_GAP),
+            alpha = uncoveredFraction,
         )
     }
 }
@@ -100,6 +105,7 @@ private fun BoxScope.PreviewIndicators(
     selfTimerRemaining: Duration?,
     level: State<LevelUiState>,
     previewBounds: DpRect,
+    uncoveredFraction: () -> Float,
 ) {
     PreviewLayer(bounds = previewBounds) {
         gridPattern?.let { pattern ->
@@ -110,10 +116,14 @@ private fun BoxScope.PreviewIndicators(
         }
         PreviewLevel(
             level = level,
+            alpha = uncoveredFraction,
             modifier = Modifier.align(Alignment.Center),
         )
         focus?.let { visibleFocus ->
-            PreviewFocus(focus = visibleFocus)
+            PreviewFocus(
+                focus = visibleFocus,
+                alpha = uncoveredFraction,
+            )
         }
         selfTimerRemaining?.let { remaining ->
             SelfTimerCountdown(

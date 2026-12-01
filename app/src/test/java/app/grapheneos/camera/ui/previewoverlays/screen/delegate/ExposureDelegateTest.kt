@@ -72,11 +72,11 @@ class ExposureDelegateTest {
             trackExposure()
 
             openPanel()
-            assertTrue(state.isExposureVisible())
+            assertTrue(state.isExposureActive())
             assertEquals(supportedExposure, state.exposure.value)
 
             openPanel()
-            assertFalse(state.isExposureVisible())
+            assertFalse(state.isExposureActive())
         }
     }
 
@@ -92,7 +92,7 @@ class ExposureDelegateTest {
 
             stateHolder.update { it.copy(focus = FocusState(selection = selection)) }
 
-            assertFalse(state.isExposureVisible())
+            assertFalse(state.isExposureActive())
         }
     }
 
@@ -104,9 +104,9 @@ class ExposureDelegateTest {
             openPanel()
             advanceTimeBy(2.seconds)
 
-            assertTrue(state.isExposureVisible())
+            assertTrue(state.isExposureActive())
             runCurrent()
-            assertFalse(state.isExposureVisible())
+            assertFalse(state.isExposureActive())
         }
     }
 
@@ -117,14 +117,14 @@ class ExposureDelegateTest {
             openPanel()
             delegate.onAction(Action.PressChanged(isPressed = true))
             advanceTimeBy(5.seconds)
-            assertTrue(state.isExposureVisible())
+            assertTrue(state.isExposureActive())
 
             delegate.onAction(Action.PressChanged(isPressed = false))
             advanceTimeBy(2.seconds)
 
-            assertTrue(state.isExposureVisible())
+            assertTrue(state.isExposureActive())
             runCurrent()
-            assertFalse(state.isExposureVisible())
+            assertFalse(state.isExposureActive())
         }
     }
 
@@ -137,9 +137,9 @@ class ExposureDelegateTest {
             delegate.onAction(Action.ValueChanged(value = 0f))
             advanceTimeBy(2.seconds)
 
-            assertTrue(state.isExposureVisible())
+            assertTrue(state.isExposureActive())
             runCurrent()
-            assertFalse(state.isExposureVisible())
+            assertFalse(state.isExposureActive())
         }
     }
 
@@ -173,11 +173,11 @@ class ExposureDelegateTest {
 
             cameraExposure.value = supportedExposure
             assertEquals(0, state.exposure.value?.compensationIndex)
-            assertTrue(state.isExposureVisible())
+            assertTrue(state.isExposureActive())
 
             cameraExposure.value = null
 
-            assertEquals(PreviewControl.Zoom, state.activeControl)
+            assertEquals(PreviewControl.Zoom, state.requestedControl)
             assertNull(state.exposure.value)
             assertFalse(state.exposure.isAdjusted)
         }
@@ -231,11 +231,11 @@ class ExposureDelegateTest {
                 supportedExposure.copy(compensationStep = Float.NaN),
                 supportedExposure.copy(compensationStep = Float.POSITIVE_INFINITY),
             )
-            unavailable.forEachIndexed { index, exposure ->
+            unavailable.forEachIndexed { _, exposure ->
                 cameraExposure.value = exposure
                 openPanel()
 
-                assertEquals(exposure.toString(), PreviewControl.Zoom, state.activeControl)
+                assertEquals(exposure.toString(), PreviewControl.Zoom, state.requestedControl)
                 delegate.onAction(Action.ValueChanged(value = 1f))
                 delegate.onAction(Action.ResetClicked)
             }
@@ -254,7 +254,7 @@ class ExposureDelegateTest {
 
             openPanel()
 
-            assertEquals(PreviewControl.Zoom, state.activeControl)
+            assertEquals(PreviewControl.Zoom, state.requestedControl)
         }
     }
 
@@ -288,6 +288,34 @@ class ExposureDelegateTest {
     }
 
     @Test
+    fun coveredPreview_releasesThePressWithoutResettingExposure() {
+        runTest {
+            trackExposure()
+            openPanel()
+            delegate.onAction(Action.ValueChanged(value = 0.5f))
+            delegate.onAction(Action.PressChanged(isPressed = true))
+
+            stateHolder.update { previous ->
+                val current = previous.copy(isPreviewCovered = true)
+                current.copy(
+                    exposure = delegate.exposureAfterChange(previous = previous, current = current),
+                ).withResolvedControlRequest()
+            }
+
+            assertTrue(state.isExposureActive())
+            assertFalse(state.exposure.isPressed)
+            assertEquals(3, state.exposure.value?.compensationIndex)
+            verify(exactly = 1) { control.setCompensationIndex(any()) }
+
+            advanceTimeBy(2.seconds)
+            runCurrent()
+
+            assertFalse(state.isExposureActive())
+            assertEquals(3, state.exposure.value?.compensationIndex)
+        }
+    }
+
+    @Test
     fun screenPaused_forgetsTheAdjustmentAndIgnoresLateInput() {
         runTest {
             trackExposure()
@@ -300,7 +328,7 @@ class ExposureDelegateTest {
             delegate.onAction(Action.ValueChanged(value = 1f))
 
             assertEquals(ExposureState(), state.exposure)
-            assertEquals(PreviewControl.Zoom, state.activeControl)
+            assertEquals(PreviewControl.Zoom, state.requestedControl)
             verify(exactly = 1) { control.setCompensationIndex(any()) }
         }
     }
