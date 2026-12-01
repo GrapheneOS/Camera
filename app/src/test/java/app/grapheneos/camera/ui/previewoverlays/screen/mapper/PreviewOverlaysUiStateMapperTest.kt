@@ -50,7 +50,7 @@ class PreviewOverlaysUiStateMapperTest {
     @Test
     fun exposure_mapsCameraIndicesToEvAndTakesTheZoomSlot() {
         val state = zoomState().copy(
-            activeControl = PreviewControl.Exposure,
+            requestedControl = PreviewControl.Exposure,
             exposure = ExposureState(
                 value = CameraExposure(
                     compensationIndex = 3,
@@ -71,7 +71,7 @@ class PreviewOverlaysUiStateMapperTest {
         assertEquals(6, exposure.majorTickInterval)
         assertTrue(exposure.isResetVisible)
         assertNull(mapped.zoom)
-        val zoomSelected = mapper.map(state.copy(activeControl = PreviewControl.Zoom))
+        val zoomSelected = mapper.map(state.copy(requestedControl = PreviewControl.Zoom))
         assertNotNull(zoomSelected.zoom)
         assertNull(zoomSelected.exposure)
     }
@@ -105,7 +105,7 @@ class PreviewOverlaysUiStateMapperTest {
             isCompensationSupported = false,
         )
         val state = zoomState().copy(
-            activeControl = PreviewControl.Exposure,
+            requestedControl = PreviewControl.Exposure,
             exposure = ExposureState(value = value),
         )
 
@@ -118,7 +118,7 @@ class PreviewOverlaysUiStateMapperTest {
     @Test
     fun exposure_twoSupportedIndices_haveNoIntermediateSteps() {
         val state = zoomState().copy(
-            activeControl = PreviewControl.Exposure,
+            requestedControl = PreviewControl.Exposure,
             exposure = ExposureState(
                 value = CameraExposure(
                     compensationIndex = 0,

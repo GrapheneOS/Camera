@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -181,7 +182,8 @@ private fun SampleLayers(
                     onItemClick = state::openSheet,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(TOP_BAR_HEIGHT),
+                        .height(TOP_BAR_HEIGHT)
+                        .graphicsLayer { alpha = sheetState.hiddenFraction() },
                 )
                 SampleViewfinder(
                     state = state,

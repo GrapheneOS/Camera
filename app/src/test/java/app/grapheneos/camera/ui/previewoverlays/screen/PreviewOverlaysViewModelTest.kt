@@ -128,12 +128,13 @@ class PreviewOverlaysViewModelTest {
     }
 
     @Test
-    fun settingsChange_reachesTheDelegatesWithThePreviewAndFlashKept() {
+    fun settingsChange_reachesTheDelegatesWithThePreviewFlashAndCoverKept() {
         runTest {
             val viewModel = createViewModel()
             val content = PreviewContentState(mode = CameraMode.QR_SCAN)
             viewModel.onAction(PreviewAction.PreviewContentChanged(content = content))
             viewModel.onAction(PreviewAction.PreviewFlashVisibilityChanged(visible = true))
+            viewModel.onAction(PreviewAction.PreviewCoveredChanged(isCovered = true))
             val changed = settings.value.copy(gridType = GridType.GOLDEN_RATIO)
 
             settings.value = changed
@@ -142,6 +143,7 @@ class PreviewOverlaysViewModelTest {
                 settings = changed,
                 previewContent = content,
                 isPreviewFlashVisible = true,
+                isPreviewCovered = true,
             )
             assertEquals(expected, mappedState.captured)
             verify { levelDelegate.levelAfterChange(previous = any(), current = expected) }
@@ -313,6 +315,7 @@ class PreviewOverlaysViewModelTest {
             val changes = listOf(
                 PreviewAction.PreviewContentChanged(PreviewContentState(mode = CameraMode.NIGHT)),
                 PreviewAction.PreviewFlashVisibilityChanged(visible = true),
+                PreviewAction.PreviewCoveredChanged(isCovered = true),
             )
 
             changes.forEach { action ->

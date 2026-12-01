@@ -389,6 +389,32 @@ class FocusDelegateTest {
     }
 
     @Test
+    fun coveredPreview_keepsTheFocusLockAndIgnoresTaps() {
+        runTest {
+            trackFocus()
+            startFocus()
+            events.emit(CameraFocusEvent.Locked(requestId = 1))
+            press(x = 30f, y = 40f)
+
+            changePreview(isPreviewCovered = true)
+            delegate.onAction(FocusAction.PreviewTapped)
+            press(x = 50f, y = 60f)
+            delegate.onAction(FocusAction.PreviewLongPressed)
+
+            assertTrue(requireNotNull(ring()).visible)
+            assertNull(stateHolder.state.value.focus.press)
+
+            changePreview(isPreviewCovered = false)
+            delegate.onAction(FocusAction.PreviewTapped)
+
+            assertTrue(requireNotNull(ring()).visible)
+            assertEquals(FocusPhase.Locked, selection().phase)
+            verify(exactly = 1) { focusControl.focus(any()) }
+            verify(exactly = 0) { focusControl.cancel() }
+        }
+    }
+
+    @Test
     fun cancellationDuringFlashIsNotUndoneWhenTheFlashEnds() {
         runTest {
             trackFocus()
@@ -404,12 +430,14 @@ class FocusDelegateTest {
 
     private fun changePreview(
         isPreviewFlashVisible: Boolean = stateHolder.state.value.isPreviewFlashVisible,
+        isPreviewCovered: Boolean = stateHolder.state.value.isPreviewCovered,
         transform: (PreviewContentState) -> PreviewContentState = { it },
     ) {
         stateHolder.update { previous ->
             val current = previous.copy(
                 previewContent = previous.previewContent?.let(transform),
                 isPreviewFlashVisible = isPreviewFlashVisible,
+                isPreviewCovered = isPreviewCovered,
             )
             current.copy(
                 focus = delegate.focusAfterChange(previous = previous, current = current),

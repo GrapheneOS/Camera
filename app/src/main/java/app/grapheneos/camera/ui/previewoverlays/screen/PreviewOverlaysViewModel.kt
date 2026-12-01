@@ -113,6 +113,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
             is PreviewAction.DisplayRotationChanged -> onRotationChanged(action)
             is PreviewAction.PreviewContentChanged -> onContentChanged(action)
             is PreviewAction.PreviewFlashVisibilityChanged -> onFlashChanged(action)
+            is PreviewAction.PreviewCoveredChanged -> onCoveredChanged(action)
         }
     }
 
@@ -126,6 +127,10 @@ internal class PreviewOverlaysViewModel @Inject constructor(
 
     private fun onFlashChanged(action: PreviewAction.PreviewFlashVisibilityChanged) {
         updatePreview { state -> state.copy(isPreviewFlashVisible = action.visible) }
+    }
+
+    private fun onCoveredChanged(action: PreviewAction.PreviewCoveredChanged) {
+        updatePreview { state -> state.copy(isPreviewCovered = action.isCovered) }
     }
 
     private fun updatePreview(transform: (PreviewOverlaysState) -> PreviewOverlaysState) {
@@ -148,7 +153,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
                     previous = previous,
                     current = current,
                 ),
-            ).withVisibleControlActive()
+            ).withResolvedControlRequest()
         }
     }
 

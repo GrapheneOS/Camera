@@ -92,7 +92,7 @@ internal fun BoxScope.CaptureControlsLayer(
                     end = CANCEL_BUTTON_PADDING,
                     top = insets.previewBounds.top + CANCEL_BUTTON_PADDING,
                 )
-                .graphicsLayer { alpha = 1f - sheetState.visibleFraction() },
+                .graphicsLayer { alpha = sheetState.hiddenFraction() },
             enabled = sheetState.isHidden,
         )
     }

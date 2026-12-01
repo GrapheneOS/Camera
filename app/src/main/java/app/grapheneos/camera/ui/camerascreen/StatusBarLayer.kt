@@ -35,7 +35,7 @@ internal fun StatusBarLayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .graphicsLayer { alpha = 1f - sheetState.visibleFraction() },
+                .graphicsLayer { alpha = sheetState.hiddenFraction() },
         )
     }
 }

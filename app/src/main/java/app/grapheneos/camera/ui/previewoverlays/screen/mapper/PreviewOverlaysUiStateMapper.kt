@@ -98,12 +98,12 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
                 FocusPhase.Focused -> FocusIndicatorAppearance.Focused
                 FocusPhase.Locked -> FocusIndicatorAppearance.Locked
             },
-            visible = selection.visible && state.isPreviewInputAvailable(),
+            visible = state.isFocusVisible(),
         )
     }
 
     private fun control(state: PreviewOverlaysState): PreviewControlUiModel? {
-        return when (state.visibleControl()) {
+        return when (state.activeControl()) {
             PreviewControl.Zoom -> zoom(state)
             PreviewControl.Exposure -> exposure(state)
             null -> null

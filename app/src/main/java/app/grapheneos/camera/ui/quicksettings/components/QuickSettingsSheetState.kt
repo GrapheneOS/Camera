@@ -29,6 +29,7 @@ internal class QuickSettingsSheetState(
         private set
 
     val isHidden by derivedStateOf { !isDragging && position.value == HIDDEN_POSITION }
+    val isExpanded by derivedStateOf { !isDragging && position.value == OPEN_POSITION }
 
     var isShown by mutableStateOf(isShown)
         private set
@@ -105,11 +106,15 @@ internal class QuickSettingsSheetState(
     }
 
     fun offset(): Float {
-        return (OPEN_POSITION - visibleFraction()) * height
+        return hiddenFraction() * height
     }
 
     fun visibleFraction(): Float {
         return position.value
+    }
+
+    fun hiddenFraction(): Float {
+        return OPEN_POSITION - visibleFraction()
     }
 
     suspend fun awaitShown() {

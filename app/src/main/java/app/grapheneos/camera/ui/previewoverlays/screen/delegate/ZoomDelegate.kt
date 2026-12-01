@@ -119,7 +119,7 @@ internal class ZoomDelegateImpl @Inject constructor(
     private fun onExpanded() {
         if (!state.isZoomAvailable()) return
 
-        updateZoom(selectsControl = true) { zoom ->
+        updateZoom(requestsControl = true) { zoom ->
             zoom.copy(
                 isExpanded = true,
                 interactionId = zoom.interactionId + 1,
@@ -149,7 +149,7 @@ internal class ZoomDelegateImpl @Inject constructor(
             zoomControl.stopZoomAnimation()
         }
 
-        updateZoom(selectsControl = isPressed) { zoom ->
+        updateZoom(requestsControl = isPressed) { zoom ->
             zoom.copy(
                 isControlPressed = isPressed,
                 pendingPreset = when {
@@ -162,11 +162,11 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun onPreviewPinchStarted() {
-        if (!state.isZoomAvailable()) return
+        if (!state.isZoomAvailable() || state.isPreviewCovered) return
 
         zoomControl.stopZoomAnimation()
 
-        updateZoom(selectsControl = true) { zoom ->
+        updateZoom(requestsControl = true) { zoom ->
             zoom.copy(
                 isExpanded = true,
                 isPreviewPinching = true,
@@ -177,8 +177,8 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun onPreviewPinchScaleChanged(scaleFactor: Float) {
+        if (!state.zoom.isPreviewPinching || !scaleFactor.isFinite() || scaleFactor <= 0f) return
         val ratio = state.zoom.value?.zoomRatio ?: return
-        if (!scaleFactor.isFinite() || scaleFactor <= 0f) return
 
         setRatio(
             ratio = ratio * scaleFactor.pow(PINCH_ZOOM_EXPONENT),
@@ -203,7 +203,7 @@ internal class ZoomDelegateImpl @Inject constructor(
         )
         val ratio = moved.zoomRatio(zoom)
 
-        updateZoom(selectsControl = true) { current ->
+        updateZoom(requestsControl = true) { current ->
             current.copy(
                 value = current.value?.copy(zoomRatio = ratio),
                 shutterZoom = moved,
@@ -235,7 +235,7 @@ internal class ZoomDelegateImpl @Inject constructor(
         }
 
         if (state.zoom.keyStepDirection != direction) {
-            updateZoom(selectsControl = true) { zoom -> zoom.copy(keyStepDirection = direction) }
+            updateZoom(requestsControl = true) { zoom -> zoom.copy(keyStepDirection = direction) }
         }
     }
 
@@ -245,7 +245,7 @@ internal class ZoomDelegateImpl @Inject constructor(
 
     private suspend fun trackControlSelection() {
         stateHolder.state
-            .map { state -> state.activeControl }
+            .map { state -> state.requestedControl }
             .distinctUntilChanged()
             .collect { control ->
                 if (control != PreviewControl.Zoom) {
@@ -282,7 +282,7 @@ internal class ZoomDelegateImpl @Inject constructor(
         stateHolder.state
             .map { state ->
                 state.zoom.pendingPreset?.takeIf {
-                    state.isZoomVisible() && isSelectedCameraAttached()
+                    state.isZoomActive() && isSelectedCameraAttached()
                 }
             }
             .distinctUntilChanged()
@@ -322,7 +322,7 @@ internal class ZoomDelegateImpl @Inject constructor(
         stateHolder.state
             .map { state ->
                 state.zoom.takeIf { zoom ->
-                    state.isZoomVisible() && zoom.isExpanded && zoom.pendingPreset == null &&
+                    state.isZoomActive() && zoom.isExpanded && zoom.pendingPreset == null &&
                         !zoom.isControlPressed && !zoom.isPreviewPinching &&
                         zoom.keyStepDirection == null
                 }
@@ -366,7 +366,7 @@ internal class ZoomDelegateImpl @Inject constructor(
     ) {
         val requested = acceptRatio(ratio) ?: return
 
-        updateZoom(selectsControl = true) { zoom ->
+        updateZoom(requestsControl = true) { zoom ->
             zoom.copy(
                 value = zoom.value?.copy(zoomRatio = requested),
                 isExpanded = zoom.isExpanded || expands,
@@ -403,7 +403,7 @@ internal class ZoomDelegateImpl @Inject constructor(
         rememberForSelectedLens(requested)
 
         lastPresetId += 1
-        updateZoom(selectsControl = true) { zoom ->
+        updateZoom(requestsControl = true) { zoom ->
             zoom.copy(
                 isExpanded = zoom.isExpanded || expands,
                 pendingPreset = ZoomState.Preset(
@@ -492,14 +492,14 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun updateZoom(
-        selectsControl: Boolean = false,
+        requestsControl: Boolean = false,
         transform: (ZoomState) -> ZoomState,
     ) {
         stateHolder.update { state ->
             state.copy(
-                activeControl = when {
-                    selectsControl -> PreviewControl.Zoom
-                    else -> state.activeControl
+                requestedControl = when {
+                    requestsControl -> PreviewControl.Zoom
+                    else -> state.requestedControl
                 },
                 zoom = transform(state.zoom),
             )

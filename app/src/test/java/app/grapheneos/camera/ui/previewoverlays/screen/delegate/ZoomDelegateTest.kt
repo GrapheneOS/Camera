@@ -85,11 +85,11 @@ class ZoomDelegateTest {
 
             delegate.onAction(ZoomAction.ControlPressChanged(isPressed = false))
             delegate.onAction(ZoomAction.PreviewPinchFinished)
-            assertTrue(stateHolder.state.value.isExposureVisible())
+            assertTrue(stateHolder.state.value.isExposureActive())
 
             delegate.onAction(ZoomAction.PreviewPinchStarted)
 
-            assertTrue(stateHolder.state.value.isZoomVisible())
+            assertTrue(stateHolder.state.value.isZoomActive())
         }
     }
 
@@ -242,12 +242,7 @@ class ZoomDelegateTest {
             advanceTimeBy(2.seconds)
             runCurrent()
 
-            verify(exactly = 0) {
-                control.setZoomRatio(
-                    zoomRatio = any(),
-                    lensFacing = any(),
-                )
-            }
+            verifyNoZoomRatioSet()
         }
     }
 
@@ -414,6 +409,21 @@ class ZoomDelegateTest {
     }
 
     @Test
+    fun coveredPreview_ignoresAPinchThatStartsOnIt() {
+        runTest {
+            trackZoom()
+            changePreview { state -> state.copy(isPreviewCovered = true) }
+
+            delegate.onAction(ZoomAction.PreviewPinchStarted)
+            delegate.onAction(ZoomAction.PreviewPinchScaleChanged(scaleFactor = 2f))
+
+            assertFalse(stateHolder.state.value.zoom.isPreviewPinching)
+            assertFalse(stateHolder.state.value.zoom.isExpanded)
+            verifyNoZoomRatioSet()
+        }
+    }
+
+    @Test
     fun anotherInteractionAtTheSameRatio_restartsTheCollapseDelay() {
         runTest {
             trackZoom()
@@ -479,12 +489,7 @@ class ZoomDelegateTest {
                 delegate.onAction(ZoomAction.RatioChanged(ratio = 2f))
             }
 
-            verify(exactly = 0) {
-                control.setZoomRatio(
-                    zoomRatio = any(),
-                    lensFacing = any(),
-                )
-            }
+            verifyNoZoomRatioSet()
         }
     }
 
@@ -616,6 +621,7 @@ class ZoomDelegateTest {
             trackZoom()
             delegate.onAction(ZoomAction.RatioChanged(ratio = Float.NaN))
             delegate.onAction(ZoomAction.RatioChanged(ratio = Float.POSITIVE_INFINITY))
+            delegate.onAction(ZoomAction.PreviewPinchStarted)
             listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY).forEach { factor ->
                 delegate.onAction(ZoomAction.PreviewPinchScaleChanged(scaleFactor = factor))
             }
@@ -629,12 +635,7 @@ class ZoomDelegateTest {
             delegate.onAction(ZoomAction.RatioChanged(ratio = 1f))
 
             assertFalse(stateHolder.state.value.zoom.isExpanded)
-            verify(exactly = 0) {
-                control.setZoomRatio(
-                    zoomRatio = any(),
-                    lensFacing = any(),
-                )
-            }
+            verifyNoZoomRatioSet()
         }
     }
 
@@ -673,8 +674,17 @@ class ZoomDelegateTest {
         )
         stateHolder.update { state ->
             state.copy(
-                activeControl = PreviewControl.Exposure,
+                requestedControl = PreviewControl.Exposure,
                 exposure = ExposureState(value = exposure),
+            )
+        }
+    }
+
+    private fun verifyNoZoomRatioSet() {
+        verify(exactly = 0) {
+            control.setZoomRatio(
+                zoomRatio = any(),
+                lensFacing = any(),
             )
         }
     }

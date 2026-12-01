@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,13 +59,22 @@ internal fun FocusIndicator(
     appearance: FocusIndicatorAppearance,
     lockIcon: ImageVector,
     modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
     colors: FocusIndicatorColors = FocusIndicatorColors.fromTheme(),
 ) {
     val isInspecting = LocalInspectionMode.current
     val visibility = remember { MutableTransitionState(initialState = isInspecting && visible) }
     visibility.targetState = visible
 
-    Box(modifier = modifier.size(size = FOCUS_INDICATOR_SIZE)) {
+    Box(
+        modifier = modifier
+            .size(size = FOCUS_INDICATOR_SIZE)
+            .graphicsLayer {
+                this.alpha = alpha()
+                // The lock icon extends outside the ring's bounds.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            },
+    ) {
         AnimatedVisibility(
             visibleState = visibility,
             enter = scaleIn(
