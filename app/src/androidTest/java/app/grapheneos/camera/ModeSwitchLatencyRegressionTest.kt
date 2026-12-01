@@ -69,7 +69,7 @@ class ModeSwitchLatencyRegressionTest {
             }
 
             scenario.onActivity {
-                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
 
                 assertEquals(

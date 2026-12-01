@@ -10,7 +10,7 @@ class CameraAdjustmentsTest {
 
     private val adjustments = CameraAdjustments().withCamera(
         slot = ModeSlot(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.BACK,
         ),
         adjustments = ADJUSTABLE,
@@ -34,13 +34,13 @@ class CameraAdjustmentsTest {
         )
 
         assertEquals(LensAdjustments(), withNight.of(slot(CameraMode.NIGHT)))
-        assertEquals(ADJUSTABLE, withNight.of(slot(CameraMode.CAMERA)))
+        assertEquals(ADJUSTABLE, withNight.of(slot(CameraMode.PHOTO)))
     }
 
     @Test
     fun aCameraNotReadYet_offersNothing() {
         val front = ModeSlot(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.FRONT,
         )
 

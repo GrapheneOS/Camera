@@ -3,7 +3,6 @@ package app.grapheneos.camera.data.core.store
 import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.test.core.app.ApplicationProvider
-import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.media.store.MediaPrefs
 import app.grapheneos.camera.data.media.store.MediaPrefsMigration
 import app.grapheneos.camera.data.media.store.StoragePrefs
@@ -12,6 +11,7 @@ import app.grapheneos.camera.data.settings.store.SettingsPrefs
 import app.grapheneos.camera.data.settings.store.SettingsPrefsMigration
 import app.grapheneos.camera.testutil.LEGACY_CAPTURE_KEY_NAMES
 import app.grapheneos.camera.testutil.LEGACY_COMMON_ENTRIES
+import app.grapheneos.camera.testutil.LEGACY_MODE_FILE_NAMES
 import app.grapheneos.camera.testutil.LEGACY_STORAGE_KEY_NAMES
 import app.grapheneos.camera.testutil.clearLegacyPreferences
 import app.grapheneos.camera.testutil.legacyCommonsFile
@@ -128,8 +128,8 @@ class LegacyMigrationOwnershipTest {
     private fun assertNoLegacyFileLeft(order: String) {
         assertFalse(order, legacyCommonsFileExists(context))
 
-        CameraMode.entries.forEach { mode ->
-            assertFalse("$order, ${mode.name}", legacyModeFileExists(context, mode))
+        LEGACY_MODE_FILE_NAMES.forEach { name ->
+            assertFalse("$order, $name", legacyModeFileExists(context, name))
         }
     }
 

@@ -258,7 +258,7 @@ class QuickVideoSupportProbeTest {
         ultraHdr: Boolean = false,
     ): CameraBindSettings {
         return CameraBindSettings(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             aspectRatio = AspectRatio.RATIO_4_3,
             photo = PhotoBindSettings(
                 flashMode = FlashMode.OFF,

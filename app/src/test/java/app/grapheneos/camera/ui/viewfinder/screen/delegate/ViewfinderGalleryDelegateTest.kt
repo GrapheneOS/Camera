@@ -70,7 +70,7 @@ class ViewfinderGalleryDelegateTest {
 
     private val loadedItem: CapturingSlot<CapturedItem> = slot()
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     @Test
     fun refreshThumbnail_loadsTheLastCapturedItemOnceTheSessionIsPrepared() {

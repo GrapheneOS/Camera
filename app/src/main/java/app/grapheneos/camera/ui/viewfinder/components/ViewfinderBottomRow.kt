@@ -80,7 +80,7 @@ private fun subSettingToggle(subSetting: SubSettingUiModel): AttachedToggle {
             checked = !subSetting.isMuted,
             icon = Icons.Outlined.MicOff,
             checkedIcon = Icons.Outlined.Mic,
-            contentDescription = stringResource(R.string.include_audio),
+            contentDescription = stringResource(R.string.recording_audio),
         )
     }
 }

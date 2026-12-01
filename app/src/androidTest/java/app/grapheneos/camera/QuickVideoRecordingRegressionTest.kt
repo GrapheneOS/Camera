@@ -33,10 +33,10 @@ class QuickVideoRecordingRegressionTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitModeTabs(scenario)
             scenario.onActivity {
-                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
             }
             waitUntil(scenario, "photo mode is bound") {
-                cameraSession(it).boundCamera.value?.mode == CameraMode.CAMERA
+                cameraSession(it).boundCamera.value?.mode == CameraMode.PHOTO
             }
 
             var isVideoBound = false
@@ -61,7 +61,7 @@ class QuickVideoRecordingRegressionTest {
                 item != null && item.uri != previousUri && item.type == CapturedItemType.VIDEO
             }
             scenario.onActivity { activity ->
-                assertEquals(CameraMode.CAMERA, activity.viewfinder.uiState.value.mode)
+                assertEquals(CameraMode.PHOTO, activity.viewfinder.uiState.value.mode)
                 storedLastCapturedItem(activity)?.uri?.let { uri ->
                     activity.contentResolver.delete(uri, null, null)
                 }

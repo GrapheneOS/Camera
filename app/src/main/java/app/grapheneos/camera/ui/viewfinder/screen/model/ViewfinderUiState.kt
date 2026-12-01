@@ -14,7 +14,7 @@ import kotlin.time.Duration
 
 @Immutable
 data class ViewfinderUiState(
-    val mode: CameraMode = CameraMode.CAMERA,
+    val mode: CameraMode = CameraMode.PHOTO,
     val lensFacing: LensFacing = LensFacing.BACK,
     val preview: PreviewUiModel = PreviewUiModel(),
     val modeTabs: ModeTabsUiModel = ModeTabsUiModel(),

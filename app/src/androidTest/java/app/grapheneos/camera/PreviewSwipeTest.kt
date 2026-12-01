@@ -29,10 +29,10 @@ class PreviewSwipeTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitModeTabs(scenario)
             scenario.onActivity {
-                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
             }
             waitUntil(scenario, "photo mode is bound") {
-                cameraSession(it).boundCamera.value?.mode == CameraMode.CAMERA
+                cameraSession(it).boundCamera.value?.mode == CameraMode.PHOTO
             }
 
             var lensFacing = LensFacing.BACK

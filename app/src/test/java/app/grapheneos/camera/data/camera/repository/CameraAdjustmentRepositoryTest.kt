@@ -111,7 +111,7 @@ class CameraAdjustmentRepositoryTest {
 
             repository().record(
                 slot = ModeSlot(
-                    mode = CameraMode.CAMERA,
+                    mode = CameraMode.PHOTO,
                     lensFacing = LensFacing.BACK,
                 ),
                 cameraInfo = cameraInfo,

@@ -366,7 +366,7 @@ class PreviewOverlaysUiStateMapperTest {
         )
 
         val modes = listOf(
-            CameraMode.CAMERA,
+            CameraMode.PHOTO,
             CameraMode.VIDEO,
             CameraMode.AUTO,
             CameraMode.FACE_RETOUCH,

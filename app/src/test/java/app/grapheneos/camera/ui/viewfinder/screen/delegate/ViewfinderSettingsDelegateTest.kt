@@ -50,7 +50,7 @@ class ViewfinderSettingsDelegateTest {
 
     private val settingsRepository = settingsRepositoryOver(storedSettings)
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     @Test
     fun settingsPanel_closeRequestIsSentOnlyWhileThePanelIsOpen() {
@@ -398,7 +398,7 @@ class ViewfinderSettingsDelegateTest {
         )
 
         val SLOT = ModeSlot(mode = CameraMode.VIDEO, lensFacing = LensFacing.BACK)
-        val OTHER_SLOT = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
+        val OTHER_SLOT = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.BACK)
         val SLOTTED = ModeSettings(flashMode = FlashMode.AUTO, videoQuality = VideoQuality.FHD)
     }
 }

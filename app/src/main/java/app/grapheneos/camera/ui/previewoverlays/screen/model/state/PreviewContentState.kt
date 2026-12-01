@@ -6,7 +6,7 @@ import app.grapheneos.camera.data.core.model.ModeSlot
 import kotlin.time.Duration
 
 internal data class PreviewContentState(
-    val mode: CameraMode = CameraMode.CAMERA,
+    val mode: CameraMode = CameraMode.PHOTO,
     val lensFacing: LensFacing = LensFacing.BACK,
     val isPreviewStreaming: Boolean = false,
     val isTakingPicture: Boolean = false,

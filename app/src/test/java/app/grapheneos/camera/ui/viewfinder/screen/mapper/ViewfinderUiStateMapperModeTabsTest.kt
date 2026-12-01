@@ -22,7 +22,7 @@ class ViewfinderUiStateMapperModeTabsTest {
         val modeTabs = modeTabsOf(mode = CameraMode.NIGHT)
 
         assertEquals(
-            listOf(CameraMode.QR_SCAN, CameraMode.NIGHT, CameraMode.CAMERA),
+            listOf(CameraMode.QR_SCAN, CameraMode.NIGHT, CameraMode.PHOTO),
             modeTabs.modes,
         )
         assertEquals(ModeGroup.PHOTO, modeTabs.selectedGroup)
@@ -44,13 +44,13 @@ class ViewfinderUiStateMapperModeTabsTest {
     @Test
     fun aPendingSwitchToTheOtherGroup_showsThatGroupAtOnce() {
         val modeTabs = modeTabsOf(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.VIDEO),
         )
 
         assertEquals(listOf(CameraMode.VIDEO), modeTabs.modes)
         assertEquals(ModeGroup.VIDEO, modeTabs.selectedGroup)
-        assertEquals(CameraMode.CAMERA, modeTabs.selectedMode)
+        assertEquals(CameraMode.PHOTO, modeTabs.selectedMode)
     }
 
     private fun modeTabsOf(
@@ -75,7 +75,7 @@ class ViewfinderUiStateMapperModeTabsTest {
         val MODES = linkedSetOf(
             CameraMode.QR_SCAN,
             CameraMode.NIGHT,
-            CameraMode.CAMERA,
+            CameraMode.PHOTO,
             CameraMode.VIDEO,
         )
     }

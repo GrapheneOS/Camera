@@ -24,7 +24,7 @@ class SwipeOutcomeMapperTest {
     private val interactionsMapper = ViewfinderInteractionsMapperImpl()
 
     private val photoState = ViewfinderState(
-        mode = CameraMode.CAMERA,
+        mode = CameraMode.PHOTO,
         requiresVideoModeOnly = false,
         showsCameraModeTabs = true,
     )

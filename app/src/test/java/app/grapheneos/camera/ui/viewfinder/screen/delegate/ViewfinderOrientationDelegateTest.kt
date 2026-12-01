@@ -31,7 +31,7 @@ class ViewfinderOrientationDelegateTest {
     private val autoRotate = MutableSharedFlow<Boolean>()
 
     private val stateHolder = viewfinderStateHolder(
-        mode = CameraMode.CAMERA,
+        mode = CameraMode.PHOTO,
         settings = CameraSettings(gyroscopeSuggestions = true),
     )
 

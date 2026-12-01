@@ -70,7 +70,7 @@ open class ViewfinderViewModelTestBase {
 
     @Before
     fun setUp() {
-        every { modeDelegate.defaultMode } returns CameraMode.CAMERA
+        every { modeDelegate.defaultMode } returns CameraMode.PHOTO
         every { cameraDelegate.cameraEvents } returns cameraEvents
         every { captureDelegate.captureEvents } returns captureEvents
         every { recordingDelegate.recordingEvents } returns recordingEvents

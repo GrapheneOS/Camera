@@ -94,7 +94,7 @@ private val SHUTTER_ROW_BOTTOM_PADDING = 30.dp
 private val CONTROLS_PADDING = 8.dp
 
 private val SAMPLE_MODES = listOf(
-    CameraMode.CAMERA,
+    CameraMode.PHOTO,
     CameraMode.VIDEO,
 )
 private val SAMPLE_QUALITIES = listOf(VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD)
@@ -340,7 +340,7 @@ private fun SampleShutterControls(
 @Stable
 private class CameraScreenSampleState {
 
-    var modeIndex by mutableIntStateOf(SAMPLE_MODES.indexOf(CameraMode.CAMERA))
+    var modeIndex by mutableIntStateOf(SAMPLE_MODES.indexOf(CameraMode.PHOTO))
         private set
     var isFront by mutableStateOf(false)
         private set
@@ -420,7 +420,7 @@ private class CameraScreenSampleState {
 
     fun selectModeGroup(group: ModeGroup) {
         val mode = when (group) {
-            ModeGroup.PHOTO -> CameraMode.CAMERA
+            ModeGroup.PHOTO -> CameraMode.PHOTO
             ModeGroup.VIDEO -> CameraMode.VIDEO
         }
 

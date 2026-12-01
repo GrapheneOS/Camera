@@ -292,7 +292,7 @@ class ViewfinderUiStateMapperTest {
     fun icons_turnAgainstTheDeviceRelativeToTheDisplay() {
         val state = mapState(
             ViewfinderState(
-                mode = CameraMode.CAMERA,
+                mode = CameraMode.PHOTO,
                 requiresVideoModeOnly = false,
                 deviceOrientation = DeviceOrientation.DEGREES_90,
                 displayRotation = DeviceOrientation.DEGREES_270,
@@ -307,7 +307,7 @@ class ViewfinderUiStateMapperTest {
     fun icons_withoutAutoRotate_stayUpright() {
         val state = mapState(
             ViewfinderState(
-                mode = CameraMode.CAMERA,
+                mode = CameraMode.PHOTO,
                 requiresVideoModeOnly = false,
                 deviceOrientation = DeviceOrientation.DEGREES_90,
                 autoRotateEnabled = false,
@@ -619,12 +619,12 @@ class ViewfinderUiStateMapperTest {
         val state = map(
             session = ViewfinderSessionState(
                 sensorOrientationDegrees = 270,
-                availableModes = setOf(CameraMode.CAMERA, CameraMode.VIDEO),
+                availableModes = setOf(CameraMode.PHOTO, CameraMode.VIDEO),
             ),
         )
 
         assertEquals(270, state.preview.sensorOrientationDegrees)
-        assertEquals(listOf(CameraMode.CAMERA), state.modeTabs.modes)
+        assertEquals(listOf(CameraMode.PHOTO), state.modeTabs.modes)
     }
 
     @Test
@@ -637,7 +637,7 @@ class ViewfinderUiStateMapperTest {
     @Test
     fun lensFacing_isTheBoundLensInEveryMode() {
         val front = ViewfinderState(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             requiresVideoModeOnly = false,
             session = ViewfinderSessionState(lensFacing = LensFacing.FRONT),
         )
@@ -677,7 +677,7 @@ class ViewfinderUiStateMapperTest {
     }
 
     private fun map(
-        mode: CameraMode = CameraMode.CAMERA,
+        mode: CameraMode = CameraMode.PHOTO,
         requiresVideoModeOnly: Boolean = false,
         isCaptureSession: Boolean = false,
         showsCameraModeTabs: Boolean = true,

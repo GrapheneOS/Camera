@@ -140,7 +140,7 @@ class SceneLightControlTest {
         )
 
         val PHOTO_CAMERA = VIDEO_CAMERA.copy(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
         )
     }
 }

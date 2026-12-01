@@ -47,7 +47,7 @@ internal class CameraBindSettingsMapperImpl @Inject constructor() : CameraBindSe
             quickVideo = QuickVideoBindSettings(
                 quality = state.quickVideoQuality,
                 mirrorOnFrontCamera = settings.keepSelfiesAsSeen,
-            ).takeIf { state.mode == CameraMode.CAMERA && !state.isCaptureSession },
+            ).takeIf { state.mode == CameraMode.PHOTO && !state.isCaptureSession },
             qr = QrBindSettings(
                 lensFacing = target.qrLensFacing,
                 barcodeFormats = state.barcodeFormats(),

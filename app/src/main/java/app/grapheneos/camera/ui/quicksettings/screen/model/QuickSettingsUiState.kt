@@ -16,7 +16,7 @@ internal data class QuickSettingsUiState(
     val aspectRatio: QuickChoiceUiModel<AspectRatio>? = null,
     val videoQuality: QuickChoiceUiModel<VideoQuality>? = null,
     val videoFrameRate: QuickChoiceUiModel<VideoFrameRate>? = null,
-    val audio: Boolean? = null,
+    val includeAudio: Boolean? = null,
     val settingsButtonVisible: Boolean = true,
     val dialog: QuickSettingsDialog? = null,
 )

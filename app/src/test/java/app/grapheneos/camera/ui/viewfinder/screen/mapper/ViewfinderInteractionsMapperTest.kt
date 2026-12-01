@@ -152,7 +152,7 @@ class ViewfinderInteractionsMapperTest {
                 CameraMode.PORTRAIT to CaptureControl.TAKE_PICTURE,
                 CameraMode.NIGHT to CaptureControl.TAKE_PICTURE,
                 CameraMode.HDR to CaptureControl.TAKE_PICTURE,
-                CameraMode.CAMERA to CaptureControl.TAKE_PICTURE,
+                CameraMode.PHOTO to CaptureControl.TAKE_PICTURE,
                 CameraMode.VIDEO to CaptureControl.START_RECORDING,
             ),
             controls,
@@ -216,7 +216,7 @@ class ViewfinderInteractionsMapperTest {
     }
 
     private fun state(
-        mode: CameraMode = CameraMode.CAMERA,
+        mode: CameraMode = CameraMode.PHOTO,
         isCaptureSession: Boolean = false,
         settings: CameraSettings = CameraSettings(),
         capture: ViewfinderCaptureState = ViewfinderCaptureState(),

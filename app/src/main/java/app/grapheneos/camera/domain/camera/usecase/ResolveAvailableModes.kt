@@ -28,7 +28,7 @@ internal class ResolveAvailableModesImpl @Inject constructor(
     ): Set<CameraMode> {
         return CameraMode.entries.filter { mode ->
             when (mode) {
-                CameraMode.CAMERA, CameraMode.VIDEO -> true
+                CameraMode.PHOTO, CameraMode.VIDEO -> true
                 CameraMode.QR_SCAN -> allowsQrScanning
                 else -> {
                     val extensionMode = checkNotNull(mode.extensionMode)

@@ -34,7 +34,7 @@ class ViewfinderStateTest {
     @Test
     fun aspectRatio_inPhotoMode_isTheStoredOne() {
         val state = state(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             settings = CameraSettings(aspectRatio = AspectRatio.RATIO_16_9),
         )
 
@@ -144,7 +144,7 @@ class ViewfinderStateTest {
     }
 
     private fun state(
-        mode: CameraMode = CameraMode.CAMERA,
+        mode: CameraMode = CameraMode.PHOTO,
         requiresVideoModeOnly: Boolean = false,
         settings: CameraSettings = CameraSettings(),
         modeSettings: ModeSettings = ModeSettings(),

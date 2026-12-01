@@ -52,7 +52,7 @@ class SelfTimerRegressionTest {
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
 
             scenario.onActivity { activity ->
-                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
                 activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(10.seconds))
                 activity.viewfinder.onAction(CaptureAction.SelfTimerStartClicked)
                 assertTrue(isSelfTimerRunning(activity))
@@ -122,7 +122,7 @@ class SelfTimerRegressionTest {
             waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
 
             scenario.onActivity { activity ->
-                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
                 activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(10.seconds))
             }
 
@@ -135,7 +135,7 @@ class SelfTimerRegressionTest {
                 assertFalse(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
             }
             composeRule.onNodeWithContentDescription(R.string.cancel_timer).assertExists()
-            composeRule.onModeTab(CameraMode.CAMERA).assertDoesNotExist()
+            composeRule.onModeTab(CameraMode.PHOTO).assertDoesNotExist()
 
             scenario.onActivity { activity ->
                 activity.viewfinder.onAction(CaptureAction.SelfTimerCancelClicked)
@@ -150,7 +150,7 @@ class SelfTimerRegressionTest {
             waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
 
             scenario.onActivity { activity ->
-                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
                 activity.quickSettings.onAction(RequiresIdleRecorder.SelfTimerSelected(10.seconds))
             }
 
@@ -169,7 +169,7 @@ class SelfTimerRegressionTest {
                 assertTrue(activity.viewfinder.uiState.value.isSettingsPanelAvailable)
             }
             composeRule.onNodeWithContentDescription(R.string.capture).assertExists()
-            composeRule.onModeTab(CameraMode.CAMERA).assertExists()
+            composeRule.onModeTab(CameraMode.PHOTO).assertExists()
         }
     }
 

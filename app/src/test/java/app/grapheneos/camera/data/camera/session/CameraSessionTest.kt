@@ -513,11 +513,11 @@ class CameraSessionTest {
             ),
         )
 
-        private val PHOTO_SLOT = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
+        private val PHOTO_SLOT = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.BACK)
         private val VIDEO_SLOT = ModeSlot(mode = CameraMode.VIDEO, lensFacing = LensFacing.BACK)
 
         private val PHOTO_SETTINGS = CameraBindSettings(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             aspectRatio = AspectRatio.RATIO_4_3,
             photo = null,
             video = null,

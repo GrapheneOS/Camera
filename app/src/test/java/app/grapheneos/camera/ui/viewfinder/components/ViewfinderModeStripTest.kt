@@ -78,7 +78,7 @@ class ViewfinderModeStripTest {
             assertEquals(
                 listOf(
                     CameraAction.ModeStrip.Released(CameraMode.VIDEO),
-                    CameraAction.ModeStrip.Released(CameraMode.CAMERA),
+                    CameraAction.ModeStrip.Released(CameraMode.PHOTO),
                 ),
                 actions,
             )
@@ -90,7 +90,7 @@ class ViewfinderModeStripTest {
         setContent()
 
         modeTabs = MODE_TABS.copy(
-            modes = persistentListOf(CameraMode.CAMERA, CameraMode.VIDEO),
+            modes = persistentListOf(CameraMode.PHOTO, CameraMode.VIDEO),
             targetMode = CameraMode.NIGHT,
             selectionId = 1,
         )
@@ -137,7 +137,7 @@ class ViewfinderModeStripTest {
     private companion object {
         val MODE_TABS = ModeTabsUiModel(
             visible = true,
-            modes = persistentListOf(CameraMode.NIGHT, CameraMode.CAMERA, CameraMode.VIDEO),
+            modes = persistentListOf(CameraMode.NIGHT, CameraMode.PHOTO, CameraMode.VIDEO),
         )
     }
 }
