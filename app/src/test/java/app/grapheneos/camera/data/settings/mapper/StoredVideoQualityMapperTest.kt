@@ -44,7 +44,7 @@ class StoredVideoQualityMapperTest {
     }
 
     private companion object {
-        val BACK_SLOT = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
+        val BACK_SLOT = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.BACK)
         val OFFERED_QUALITIES = listOf(
             VideoQuality.UHD,
             VideoQuality.FHD,

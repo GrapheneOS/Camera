@@ -24,7 +24,7 @@ internal class ViewfinderModeDelegateImpl @Inject constructor(
         get() {
             return when {
                 entryPoint.requiresVideoModeOnly -> CameraMode.VIDEO
-                else -> CameraMode.CAMERA
+                else -> CameraMode.PHOTO
             }
         }
 

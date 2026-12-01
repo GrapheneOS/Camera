@@ -15,15 +15,15 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderModeDelegateTest {
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     @Test
     fun defaultMode_forPhotoEntryPoints_isCameraWithoutAnExtension() {
         val regular = createDelegate()
         val capture = createDelegate(entryPoint = cameraEntryPoint(isCaptureSession = true))
 
-        assertEquals(CameraMode.CAMERA, regular.defaultMode)
-        assertEquals(CameraMode.CAMERA, capture.defaultMode)
+        assertEquals(CameraMode.PHOTO, regular.defaultMode)
+        assertEquals(CameraMode.PHOTO, capture.defaultMode)
         assertNull(regular.defaultMode.extensionMode)
         assertNull(capture.defaultMode.extensionMode)
     }

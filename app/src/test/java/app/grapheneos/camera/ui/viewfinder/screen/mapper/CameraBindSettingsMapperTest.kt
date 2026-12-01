@@ -31,7 +31,7 @@ class CameraBindSettingsMapperTest {
     @Test
     fun photoMode_carriesWhatWasStoredAndWhereTheLensWasTurned() {
         val state = ViewfinderState(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             requiresVideoModeOnly = false,
             settings = CameraSettings(
                 aspectRatio = AspectRatio.RATIO_16_9,
@@ -57,7 +57,7 @@ class CameraBindSettingsMapperTest {
 
         assertEquals(
             CameraBindSettings(
-                mode = CameraMode.CAMERA,
+                mode = CameraMode.PHOTO,
                 aspectRatio = AspectRatio.RATIO_16_9,
                 photo = PhotoBindSettings(
                     flashMode = FlashMode.AUTO,
@@ -79,7 +79,7 @@ class CameraBindSettingsMapperTest {
 
     @Test
     fun quickVideo_isOnlyOfferedInThePhotoMode() {
-        val photo = ViewfinderState(mode = CameraMode.CAMERA, requiresVideoModeOnly = false)
+        val photo = ViewfinderState(mode = CameraMode.PHOTO, requiresVideoModeOnly = false)
         val target = ViewfinderBindTarget(qrLensFacing = LensFacing.BACK)
 
         val quickVideos = listOf(

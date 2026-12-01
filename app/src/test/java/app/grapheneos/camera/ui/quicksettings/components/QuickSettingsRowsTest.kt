@@ -25,6 +25,7 @@ import app.grapheneos.camera.ui.core.theme.CameraTheme
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsContent
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickChoiceUiModel
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction
+import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.RequiresIdleRecorder
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsInsets
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
 import kotlin.time.Duration
@@ -200,30 +201,52 @@ class QuickSettingsRowsTest {
     }
 
     @Test
-    fun audioRow_duringARecording_isOneRowThatMutesTheRecording() {
+    fun audioRow_switchesFromIncludeAudioToRecordingAudio() {
         val actions = mutableListOf<QuickSettingsAction>()
         val mutes = mutableListOf<Boolean>()
+        val includeAudioAction = RequiresIdleRecorder.AudioToggled(enabled = true)
+        var includeAudio by mutableStateOf<Boolean?>(false)
+        var recordingAudio by mutableStateOf(RecordingAudio.NONE)
         composeRule.setContent {
             CameraTheme {
                 Column(modifier = Modifier.width(400.dp)) {
                     QuickSettingsRows(
-                        uiState = QuickSettingsUiState(audio = true),
-                        recordingAudio = RecordingAudio.ON,
+                        uiState = QuickSettingsUiState(includeAudio = includeAudio),
+                        recordingAudio = recordingAudio,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = { action -> actions += action },
-                        onRecordingMutedChange = { muted -> mutes += muted },
+                        onRecordingMutedChange = { muted ->
+                            mutes += muted
+                            recordingAudio = recordingAudio.withMuted(muted)
+                        },
                     )
                 }
             }
         }
 
-        composeRule.onNodeWithContentDescription(AUDIO_OFF_DESCRIPTION).performClick()
+        composeRule.onNodeWithContentDescription("Include Audio, On").performClick()
+        composeRule.onNodeWithContentDescription("Audio, On").assertDoesNotExist()
 
         composeRule.runOnIdle {
-            assertEquals(listOf(true), mutes)
-            assertTrue(actions.isEmpty())
+            assertEquals(listOf(includeAudioAction), actions)
+            assertTrue(mutes.isEmpty())
+            includeAudio = null
+            recordingAudio = RecordingAudio.ON
         }
+
+        composeRule.onNodeWithContentDescription("Audio, Off").performClick()
+        composeRule.onNodeWithContentDescription("Audio, On").performClick()
+        composeRule.onNodeWithContentDescription("Include Audio, Off").assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(true, false), mutes)
+            assertEquals(listOf(includeAudioAction), actions)
+            recordingAudio = RecordingAudio.NONE
+        }
+
+        composeRule.onNodeWithContentDescription("Audio, Off").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Include Audio, Off").assertDoesNotExist()
     }
 
     private fun optionBounds(): Rect {
@@ -265,7 +288,6 @@ class QuickSettingsRowsTest {
     private companion object {
         const val MID_TRANSITION_MILLIS = 80L
         const val OPTION_DESCRIPTION = "Timer, 10s"
-        const val AUDIO_OFF_DESCRIPTION = "Include Audio, Off"
         val TIMER = QuickChoiceUiModel(
             selected = Duration.ZERO,
             options = persistentListOf(Duration.ZERO, 3.seconds, 5.seconds, 10.seconds),

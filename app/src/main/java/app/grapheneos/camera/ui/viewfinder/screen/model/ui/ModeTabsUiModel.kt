@@ -11,7 +11,7 @@ data class ModeTabsUiModel(
     val visible: Boolean = false,
     val modes: ImmutableList<CameraMode> = persistentListOf(),
     val selectedGroup: ModeGroup = ModeGroup.PHOTO,
-    val selectedMode: CameraMode = CameraMode.CAMERA,
-    val targetMode: CameraMode = CameraMode.CAMERA,
+    val selectedMode: CameraMode = CameraMode.PHOTO,
+    val targetMode: CameraMode = CameraMode.PHOTO,
     val selectionId: Int = 0,
 )

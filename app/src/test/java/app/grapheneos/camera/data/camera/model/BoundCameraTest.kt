@@ -43,7 +43,7 @@ class BoundCameraTest {
 
     private companion object {
         val PHOTO_CAMERA = BoundCamera(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),

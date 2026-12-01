@@ -53,7 +53,7 @@ class QuickSettingsUiStateMapperTest {
         assertNotNull(state.selfTimer)
         assertNotNull(state.aspectRatio)
         assertNull(state.videoQuality)
-        assertNull(state.audio)
+        assertNull(state.includeAudio)
     }
 
     @Test
@@ -64,7 +64,7 @@ class QuickSettingsUiStateMapperTest {
         assertNull(state.selfTimer)
         assertNull(state.aspectRatio)
         assertNotNull(state.videoQuality)
-        assertNotNull(state.audio)
+        assertNotNull(state.includeAudio)
     }
 
     @Test
@@ -209,7 +209,7 @@ class QuickSettingsUiStateMapperTest {
     }
 
     @Test
-    fun whileRecording_offersOnlyTheLightsAndTheSound() {
+    fun whileRecording_offersOnlyTheLightSetting() {
         val state = map(
             camera = BOOSTED_VIDEO_CAMERA.copy(
                 lensFacing = LensFacing.FRONT,
@@ -221,7 +221,7 @@ class QuickSettingsUiStateMapperTest {
         assertNotNull(state.flash)
         assertNull(state.videoQuality)
         assertNull(state.videoFrameRate)
-        assertNotNull(state.audio)
+        assertNull(state.includeAudio)
         assertFalse(map(camera = null, isRecording = true).settingsButtonVisible)
         assertFalse(state.settingsButtonVisible)
         assertTrue(map(camera = VIDEO_CAMERA).settingsButtonVisible)
@@ -269,24 +269,23 @@ class QuickSettingsUiStateMapperTest {
     }
 
     @Test
-    fun aRecordingWithoutSound_offersNoSoundRow() {
-        val state = map(
-            settings = CameraSettings(includeAudio = false),
-            camera = VIDEO_CAMERA,
-            isRecording = true,
-        )
+    fun includeAudio_isOnlyOfferedBeforeRecording() {
+        for (includeAudio in listOf(false, true)) {
+            val settings = CameraSettings(includeAudio = includeAudio)
 
-        assertNull(state.audio)
-    }
+            val idle = map(
+                settings = settings,
+                camera = VIDEO_CAMERA,
+            )
+            val recording = map(
+                settings = settings,
+                camera = VIDEO_CAMERA,
+                isRecording = true,
+            )
 
-    @Test
-    fun audio_followsTheStoredSetting() {
-        val state = map(
-            settings = CameraSettings(includeAudio = false),
-            camera = VIDEO_CAMERA,
-        )
-
-        assertEquals(false, state.audio)
+            assertEquals(includeAudio, idle.includeAudio)
+            assertNull(recording.includeAudio)
+        }
     }
 
     private fun map(
@@ -311,7 +310,7 @@ class QuickSettingsUiStateMapperTest {
         val OFFERED_QUALITIES = listOf(VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD)
 
         val PHOTO_CAMERA = BoundCamera(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),

@@ -25,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderDialogDelegateTest {
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
     private val copyText = mockk<CopyText>()
     private val delegate = ViewfinderDialogDelegateImpl(copyText = copyText).apply {
         bind(stateHolder)

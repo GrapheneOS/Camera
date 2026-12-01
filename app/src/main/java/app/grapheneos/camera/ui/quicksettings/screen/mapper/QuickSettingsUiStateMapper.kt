@@ -80,7 +80,7 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
                 state = state,
                 camera = camera,
             ),
-            audio = audio(
+            includeAudio = includeAudio(
                 state = state,
                 camera = camera,
             ),
@@ -205,17 +205,14 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
         }
     }
 
-    private fun audio(
+    private fun includeAudio(
         state: QuickSettingsState,
         camera: BoundCamera,
     ): Boolean? {
-        val includeAudio = state.settings.includeAudio
-        val recordsVideo = camera.mode.category == CameraModeCategory.VIDEO
+        val isIncludeAudioAvailable = camera.mode.category == CameraModeCategory.VIDEO &&
+            !state.isRecording
 
-        return when {
-            recordsVideo && (includeAudio || !state.isRecording) -> includeAudio
-            else -> null
-        }
+        return state.settings.includeAudio.takeIf { isIncludeAudioAvailable }
     }
 
     private companion object {

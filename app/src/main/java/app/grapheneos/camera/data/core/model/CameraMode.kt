@@ -9,7 +9,7 @@ enum class CameraMode(
     PORTRAIT(ExtensionMode.BOKEH),
     NIGHT(ExtensionMode.NIGHT),
     HDR(ExtensionMode.HDR),
-    CAMERA(null),
+    PHOTO(null),
     VIDEO(null),
     ;
 
@@ -22,7 +22,7 @@ enum class CameraMode(
                 PORTRAIT -> CameraModeCategory.PHOTO
                 NIGHT -> CameraModeCategory.PHOTO
                 HDR -> CameraModeCategory.PHOTO
-                CAMERA -> CameraModeCategory.PHOTO
+                PHOTO -> CameraModeCategory.PHOTO
                 VIDEO -> CameraModeCategory.VIDEO
             }
         }

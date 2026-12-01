@@ -531,7 +531,7 @@ class ViewfinderRecordingDelegateTest {
     private fun allowQuickVideo() {
         stateHolder.update {
             it.copy(
-                mode = CameraMode.CAMERA,
+                mode = CameraMode.PHOTO,
                 session = it.session.copy(canRecord = true),
             )
         }

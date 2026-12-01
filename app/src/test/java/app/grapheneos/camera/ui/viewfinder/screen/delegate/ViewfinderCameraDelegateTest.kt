@@ -65,7 +65,7 @@ class ViewfinderCameraDelegateTest {
     private val sessionEvents = MutableSharedFlow<CameraSessionEvent>(extraBufferCapacity = 8)
     private val effects = mutableListOf<Effect>()
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     private var lensFacing = LensFacing.BACK
 
@@ -173,7 +173,7 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun announceBind_publishesTheModesTheCameraOffers() {
-        val modes = setOf(CameraMode.CAMERA, CameraMode.VIDEO)
+        val modes = setOf(CameraMode.PHOTO, CameraMode.VIDEO)
         every { session.probeUnknownExtensions(onRestart = any(), onSettled = any()) } answers {
             secondArg<() -> Unit>().invoke()
         }
@@ -234,7 +234,7 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun bindCamera_keepsTheModesAndPublishesWhatTheNewCameraSupports() {
-        val modes = setOf(CameraMode.CAMERA)
+        val modes = setOf(CameraMode.PHOTO)
         every { session.sensorOrientationDegrees } returns SENSOR_ORIENTATION
         stateHolder.update { it.copy(session = it.session.copy(availableModes = modes)) }
 

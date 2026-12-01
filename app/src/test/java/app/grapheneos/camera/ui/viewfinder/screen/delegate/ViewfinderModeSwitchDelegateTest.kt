@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderModeSwitchDelegateTest {
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA).also { holder ->
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO).also { holder ->
         holder.update { state ->
             state.copy(
                 showsCameraModeTabs = true,
@@ -49,7 +49,7 @@ class ViewfinderModeSwitchDelegateTest {
     fun stripReleased_backOnTheCurrentMode_takesTheSwitchBack() {
         delegate.onStripReleased(CameraMode.VIDEO)
 
-        delegate.onStripReleased(CameraMode.CAMERA)
+        delegate.onStripReleased(CameraMode.PHOTO)
 
         assertEquals(ViewfinderModeStripState(selectionId = 2), state().modeStrip)
         assertFalse(state().preview.isLastFrameShown)
@@ -64,7 +64,7 @@ class ViewfinderModeSwitchDelegateTest {
             )
         }
 
-        delegate.onStripReleased(CameraMode.CAMERA)
+        delegate.onStripReleased(CameraMode.PHOTO)
 
         assertEquals(ViewfinderModeStripState(selectionId = 1), state().modeStrip)
         assertEquals(CameraMode.VIDEO, state().modeStripTarget())
@@ -77,7 +77,7 @@ class ViewfinderModeSwitchDelegateTest {
         assertEquals(CameraMode.NIGHT, state().modeStripTarget())
 
         delegate.selectAdjacentMode(offset = 1)
-        assertEquals(CameraMode.CAMERA, state().modeStripTarget())
+        assertEquals(CameraMode.PHOTO, state().modeStripTarget())
     }
 
     @Test
@@ -110,7 +110,7 @@ class ViewfinderModeSwitchDelegateTest {
 
         delegate.selectGroup(ModeGroup.PHOTO)
 
-        assertEquals(CameraMode.CAMERA, state().modeStripTarget())
+        assertEquals(CameraMode.PHOTO, state().modeStripTarget())
     }
 
     @Test
@@ -126,7 +126,7 @@ class ViewfinderModeSwitchDelegateTest {
         delegate.selectAdjacentMode(offset = -1)
 
         assertEquals(CameraMode.QR_SCAN, state().modeStripTarget())
-        assertEquals(CameraMode.CAMERA, state().mode)
+        assertEquals(CameraMode.PHOTO, state().mode)
     }
 
     @Test
@@ -141,7 +141,7 @@ class ViewfinderModeSwitchDelegateTest {
     @Test
     fun followCamera_putsTheStripOnTheCamerasModeWithNothingPending() {
         delegate.onStripReleased(CameraMode.VIDEO)
-        stateHolder.update { it.copy(mode = CameraMode.CAMERA) }
+        stateHolder.update { it.copy(mode = CameraMode.PHOTO) }
 
         delegate.followCamera()
 
@@ -149,7 +149,7 @@ class ViewfinderModeSwitchDelegateTest {
             ViewfinderModeStripState(selectionId = 2, isSwitchPending = true),
             state().modeStrip,
         )
-        assertEquals(CameraMode.CAMERA, state().modeStripTarget())
+        assertEquals(CameraMode.PHOTO, state().modeStripTarget())
     }
 
     @Test
@@ -201,7 +201,7 @@ class ViewfinderModeSwitchDelegateTest {
         val MODES = linkedSetOf(
             CameraMode.QR_SCAN,
             CameraMode.NIGHT,
-            CameraMode.CAMERA,
+            CameraMode.PHOTO,
             CameraMode.VIDEO,
         )
     }

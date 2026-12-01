@@ -51,9 +51,9 @@ class CameraModeTabsRegressionTest {
             composeRule.onModeTab(CameraMode.VIDEO).assertIsSelected()
 
             scenario.onActivity {
-                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
             }
-            composeRule.onModeTab(CameraMode.CAMERA).assertIsSelected()
+            composeRule.onModeTab(CameraMode.PHOTO).assertIsSelected()
         }
     }
 
@@ -117,7 +117,7 @@ class CameraModeTabsRegressionTest {
 
                 scenario.onActivity { activity ->
                     flingLeft(activity)
-                    assertEquals(CameraMode.CAMERA, activity.viewfinder.uiState.value.mode)
+                    assertEquals(CameraMode.PHOTO, activity.viewfinder.uiState.value.mode)
                 }
             }
     }

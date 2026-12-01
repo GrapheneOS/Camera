@@ -373,7 +373,7 @@ class QuickSettingsViewModelTest {
         )
 
         val PHOTO_CAMERA = BoundCamera(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
@@ -386,7 +386,7 @@ class QuickSettingsViewModelTest {
             videoQualities = listOf(VideoQuality.FHD, VideoQuality.HD),
         )
 
-        val PHOTO_SLOT = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
+        val PHOTO_SLOT = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.BACK)
         val FRONT_VIDEO_SLOT = ModeSlot(mode = CameraMode.VIDEO, lensFacing = LensFacing.FRONT)
 
         val STORED_FRONT_VIDEO = ModeSettings(videoQuality = VideoQuality.HD)

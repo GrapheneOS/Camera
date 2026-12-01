@@ -18,7 +18,7 @@ import com.google.zxing.BarcodeFormat
 data class ViewfinderState(
     val mode: CameraMode,
     val requiresVideoModeOnly: Boolean,
-    val lastPhotoMode: CameraMode = CameraMode.CAMERA,
+    val lastPhotoMode: CameraMode = CameraMode.PHOTO,
     val isCaptureSession: Boolean = false,
     val showsCameraModeTabs: Boolean = false,
     val settings: CameraSettings = CameraSettings(),

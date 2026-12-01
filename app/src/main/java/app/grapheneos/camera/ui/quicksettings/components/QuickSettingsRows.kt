@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -168,7 +169,7 @@ private fun VideoRows(
         )
     }
     AudioRow(
-        audio = uiState.audio,
+        includeAudio = uiState.includeAudio,
         recordingAudio = recordingAudio,
         enabled = enabled,
         onAction = onAction,
@@ -178,29 +179,40 @@ private fun VideoRows(
 
 @Composable
 private fun AudioRow(
-    audio: Boolean?,
+    includeAudio: Boolean?,
     recordingAudio: RecordingAudio,
     enabled: Boolean,
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
-    val audible = when (recordingAudio) {
-        RecordingAudio.NONE -> audio
-        RecordingAudio.ON -> true
-        RecordingAudio.MUTED -> false
+    val setting = when {
+        recordingAudio != RecordingAudio.NONE -> AudioRowState(
+            checked = recordingAudio == RecordingAudio.ON,
+            isRecording = true,
+        )
+        includeAudio != null -> AudioRowState(
+            checked = includeAudio,
+            isRecording = false,
+        )
+        else -> null
     }
 
     AnimatedSettingRow(
-        setting = audible,
+        setting = setting,
         enabled = enabled,
-    ) { shownAudible, rowEnabled ->
+    ) { shownSetting, rowEnabled ->
         QuickSettingsRow(
             enabled = rowEnabled,
-            label = stringResource(R.string.include_audio),
-            checked = shownAudible,
+            label = stringResource(
+                when {
+                    shownSetting.isRecording -> R.string.recording_audio
+                    else -> R.string.include_audio
+                },
+            ),
+            checked = shownSetting.checked,
             onToggle = { checked ->
                 when {
-                    recordingAudio != RecordingAudio.NONE -> onRecordingMutedChange(!checked)
+                    shownSetting.isRecording -> onRecordingMutedChange(!checked)
                     else -> onAction(RequiresIdleRecorder.AudioToggled(enabled = checked))
                 }
             },
@@ -233,3 +245,9 @@ private fun <T> AnimatedSettingRow(
         }
     }
 }
+
+@Immutable
+private data class AudioRowState(
+    val checked: Boolean,
+    val isRecording: Boolean,
+)

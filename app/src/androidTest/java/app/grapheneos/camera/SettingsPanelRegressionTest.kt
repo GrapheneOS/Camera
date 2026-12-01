@@ -82,7 +82,7 @@ class SettingsPanelRegressionTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitPhotoMode(scenario)
 
-            composeRule.onModeTab(CameraMode.CAMERA).performTouchInput {
+            composeRule.onModeTab(CameraMode.PHOTO).performTouchInput {
                 swipeUp(startY = centerY, endY = centerY - SWIPE_PX)
             }
 
@@ -96,7 +96,7 @@ class SettingsPanelRegressionTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitPhotoMode(scenario)
 
-            composeRule.onModeTab(CameraMode.CAMERA).performTouchInput {
+            composeRule.onModeTab(CameraMode.PHOTO).performTouchInput {
                 swipeLeft(startX = centerX, endX = centerX - SWIPE_PX)
             }
 
@@ -109,9 +109,9 @@ class SettingsPanelRegressionTest {
 
     private fun awaitPhotoMode(scenario: ActivityScenario<MainActivity>) {
         awaitModeTabs(scenario)
-        scenario.onActivity { it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA)) }
+        scenario.onActivity { it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO)) }
         waitUntil(scenario, "photo mode is bound") {
-            cameraSession(it).boundCamera.value?.mode == CameraMode.CAMERA
+            cameraSession(it).boundCamera.value?.mode == CameraMode.PHOTO
         }
     }
 

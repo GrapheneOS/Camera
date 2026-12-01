@@ -101,7 +101,7 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
         val lastPhotoMode = state.lastPhotoMode.takeIf { it in state.session.availableModes }
 
         return when (group) {
-            ModeGroup.PHOTO -> lastPhotoMode ?: CameraMode.CAMERA
+            ModeGroup.PHOTO -> lastPhotoMode ?: CameraMode.PHOTO
             ModeGroup.VIDEO -> CameraMode.VIDEO
         }
     }

@@ -94,7 +94,7 @@ private fun ViewfinderModeStripPreview() {
                 modes = persistentListOf(
                     CameraMode.QR_SCAN,
                     CameraMode.NIGHT,
-                    CameraMode.CAMERA,
+                    CameraMode.PHOTO,
                 ),
             ),
             contentColor = MaterialTheme.cameraColors.onBackground,

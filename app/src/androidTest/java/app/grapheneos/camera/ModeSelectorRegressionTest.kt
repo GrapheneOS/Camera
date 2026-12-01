@@ -228,7 +228,7 @@ class ModeSelectorRegressionTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitStrip(scenario)
 
-            for (mode in listOf(CameraMode.VIDEO, CameraMode.CAMERA)) {
+            for (mode in listOf(CameraMode.VIDEO, CameraMode.PHOTO)) {
                 scenario.onActivity { releaseStrip(it, mode) }
 
                 // The rebind that applies the new ratio runs whole inside one message, so a poll
@@ -347,7 +347,7 @@ class ModeSelectorRegressionTest {
     }
 
     private fun <A : MainActivity> currentMode(scenario: ActivityScenario<A>): CameraMode {
-        var mode = CameraMode.CAMERA
+        var mode = CameraMode.PHOTO
         scenario.onActivity { mode = it.viewfinder.uiState.value.mode }
 
         return mode

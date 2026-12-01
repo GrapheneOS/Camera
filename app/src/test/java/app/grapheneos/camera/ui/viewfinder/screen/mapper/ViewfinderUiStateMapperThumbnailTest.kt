@@ -55,7 +55,7 @@ class ViewfinderUiStateMapperThumbnailTest {
 
     private fun thumbnailOf(thumbnail: ViewfinderThumbnail): ThumbnailUiModel {
         val state = ViewfinderState(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             requiresVideoModeOnly = false,
             gallery = ViewfinderGalleryState(thumbnail = thumbnail),
         )
