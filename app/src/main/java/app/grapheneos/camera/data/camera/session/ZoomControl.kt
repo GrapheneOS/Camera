@@ -10,6 +10,7 @@ import app.grapheneos.camera.data.camera.model.CameraZoomEvent
 import app.grapheneos.camera.data.camera.session.ZoomControl.Restoration
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.di.core.CameraSessionScope
+import app.grapheneos.camera.di.core.IoDispatcher
 import app.grapheneos.camera.di.core.MainLooperDispatcher
 import javax.inject.Inject
 import kotlin.math.pow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 interface ZoomControl {
@@ -77,8 +79,10 @@ interface ZoomControl {
 
 internal class ZoomControlImpl @Inject constructor(
     private val cameraXStateMapper: CameraXStateMapper,
+    private val lensZoomRatioReader: LensZoomRatioReader,
     @CameraSessionScope private val scope: CoroutineScope,
     @MainLooperDispatcher private val mainLooperDispatcher: CoroutineDispatcher,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ZoomControl {
 
     private val _events = MutableSharedFlow<CameraZoomEvent>(
@@ -93,9 +97,9 @@ internal class ZoomControlImpl @Inject constructor(
         private set
 
     private val rememberedRatios = mutableMapOf<LensFacing, Float>()
+    private var control: CameraControl? = null
     private var remembersZoom = false
     private var pendingRatio: Float? = null
-    private var control: CameraControl? = null
     private var trackJob: Job? = null
     private var zoomAnimation: Job? = null
 
@@ -117,8 +121,15 @@ internal class ZoomControlImpl @Inject constructor(
         }
 
         trackJob = scope.launch(mainLooperDispatcher) {
+            val lensZoomRatios = withContext(ioDispatcher) {
+                lensZoomRatioReader.read(camera.cameraInfo)
+            }
+
             camera.cameraInfo.zoomState.asFlow().collect { state ->
-                onZoomState(state)
+                onZoomState(
+                    state = state,
+                    lensZoomRatios = lensZoomRatios,
+                )
             }
         }
     }
@@ -224,9 +235,12 @@ internal class ZoomControlImpl @Inject constructor(
         }
     }
 
-    private fun onZoomState(state: ZoomState) {
+    private fun onZoomState(
+        state: ZoomState,
+        lensZoomRatios: List<Float>,
+    ) {
         val previous = zoom
-        val reported = cameraXStateMapper.map(state)
+        val reported = cameraXStateMapper.map(state).copy(lensZoomRatios = lensZoomRatios)
         val current = when (previous) {
             null -> applyInitialRatio(
                 zoom = reported,

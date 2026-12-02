@@ -51,6 +51,9 @@ class ZoomControlTest {
     private val cameraInfo = mockk<CameraInfo> {
         every { zoomState } returns zoomStates
     }
+    private val lensZoomRatioReader = mockk<LensZoomRatioReader> {
+        every { read(any()) } returns emptyList()
+    }
     private val camera = mockk<Camera> {
         every { cameraControl } returns this@ZoomControlTest.cameraControl
         every { cameraInfo } returns this@ZoomControlTest.cameraInfo
@@ -102,7 +105,7 @@ class ZoomControlTest {
     }
 
     @Test
-    fun detachBeforeItRuns_neverReadsTheZoomState() {
+    fun detachBeforeItRuns_neverReadsTheZoomStateOrTheLenses() {
         runTest {
             val zoomControl = createZoomControl()
 
@@ -115,6 +118,25 @@ class ZoomControlTest {
             runCurrent()
 
             verify(exactly = 0) { cameraInfo.zoomState }
+            verify(exactly = 0) { lensZoomRatioReader.read(any()) }
+        }
+    }
+
+    @Test
+    fun lensZoomRatios_arriveWithTheLoadedZoom() {
+        runTest {
+            every { lensZoomRatioReader.read(cameraInfo) } returns LENS_ZOOM_RATIOS
+            val zoomControl = createZoomControl()
+
+            zoomControl.attach(
+                camera = camera,
+                lensFacing = LensFacing.BACK,
+                restoration = Restoration.WHEN_ZOOM_LOADS,
+            )
+            runCurrent()
+
+            assertEquals(LENS_ZOOM_RATIOS, zoomControl.zoom?.lensZoomRatios)
+            assertEquals(listOf(CameraZoomEvent.Loaded), events)
         }
     }
 
@@ -593,8 +615,10 @@ class ZoomControlTest {
     private fun TestScope.createZoomControl(): ZoomControl {
         val zoomControl = ZoomControlImpl(
             cameraXStateMapper = CameraXStateMapperImpl(),
+            lensZoomRatioReader = lensZoomRatioReader,
             scope = backgroundScope,
             mainLooperDispatcher = StandardTestDispatcher(testScheduler),
+            ioDispatcher = StandardTestDispatcher(testScheduler),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             zoomControl.events.collect { event -> events += event }
@@ -617,5 +641,6 @@ class ZoomControlTest {
     private companion object {
         private const val MIN_ZOOM_RATIO = 1f
         private const val MAX_ZOOM_RATIO = 4f
+        private val LENS_ZOOM_RATIOS = listOf(0.6f, 1f, 4.9f)
     }
 }
