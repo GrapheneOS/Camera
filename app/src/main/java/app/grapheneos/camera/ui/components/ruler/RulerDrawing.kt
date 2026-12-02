@@ -27,6 +27,7 @@ internal fun DrawScope.drawRulerTicks(
     metrics: RulerMetrics,
     tickColor: Color,
     majorTickColor: Color,
+    defaultTick: Int? = null,
 ) {
     val ticksBefore = (center.x - window.startInset) / metrics.tickSpacing
     val ticksAfter = (size.width - window.endInset - center.x) / metrics.tickSpacing
@@ -34,6 +35,7 @@ internal fun DrawScope.drawRulerTicks(
     val lastTick = min(scale.lastTick, floor(position + ticksAfter).toInt())
 
     for (tick in firstTick..lastTick) {
+        val isDefault = tick == defaultTick
         val isMajor = scale.isMajor(tick = tick)
 
         drawTick(
@@ -49,6 +51,7 @@ internal fun DrawScope.drawRulerTicks(
             },
             window = window,
             metrics = metrics,
+            isDefault = isDefault,
         )
     }
 }
@@ -119,10 +122,17 @@ private fun DrawScope.drawTick(
     color: Color,
     window: RulerWindow,
     metrics: RulerMetrics,
+    isDefault: Boolean,
 ) {
     val x = rulerMarkX(
         markPosition = markPosition,
         position = position,
+        metrics = metrics,
+    )
+    val alpha = rulerMarkAlpha(
+        markPosition = markPosition,
+        position = position,
+        window = window,
         metrics = metrics,
     )
     val capInset = metrics.tickWidth / 2
@@ -137,11 +147,15 @@ private fun DrawScope.drawTick(
         end = Offset(x = x, y = bottom - capInset),
         strokeWidth = metrics.tickWidth,
         cap = StrokeCap.Round,
-        alpha = rulerMarkAlpha(
-            markPosition = markPosition,
-            position = position,
-            window = window,
-            metrics = metrics,
-        ),
+        alpha = alpha,
     )
+
+    if (isDefault) {
+        drawCircle(
+            color = color,
+            radius = metrics.defaultMarkRadius,
+            center = Offset(x = x, y = (bottom + size.height) / 2),
+            alpha = alpha,
+        )
+    }
 }

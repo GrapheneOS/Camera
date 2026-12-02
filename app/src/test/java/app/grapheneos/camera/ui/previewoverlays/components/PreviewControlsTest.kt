@@ -28,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class PreviewControlsTest {
@@ -46,6 +47,7 @@ class PreviewControlsTest {
                         value = 0.5f,
                         range = -2f..2f,
                         steps = 23,
+                        compensationStep = 1f / 6,
                         majorTickInterval = 6,
                         isResetVisible = true,
                     ),
@@ -55,10 +57,10 @@ class PreviewControlsTest {
             }
         }
 
-        composeRule.onNodeWithText("0.5 EV").assertDoesNotExist()
+        composeRule.onNodeWithText("+0.5 EV").assertDoesNotExist()
         val bar = composeRule.onNodeWithContentDescription("Exposure compensation")
         bar.assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "0.5 EV"),
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "+0.5 EV"),
         )
         bar.assertRangeInfoEquals(
             ProgressBarRangeInfo(
@@ -77,8 +79,33 @@ class PreviewControlsTest {
     }
 
     @Test
-    fun resetAppearing_keepsATwoValueScaleCenteredInTheSameBounds() {
-        var isAdjusted by mutableStateOf(false)
+    @Config(qualifiers = "de")
+    fun exposureDescription_usesTheCameraStepAndLocale() {
+        composeRule.setContent {
+            CameraTheme {
+                PreviewControls(
+                    control = PreviewControlUiModel.Exposure(
+                        value = 1f / 128,
+                        range = -1f..2f,
+                        steps = 383,
+                        compensationStep = 1f / 128,
+                        majorTickInterval = 128,
+                        isResetVisible = true,
+                    ),
+                    zoomRatio = { 1f },
+                    onAction = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Exposure compensation").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "+0,0078 EV"),
+        )
+    }
+
+    @Test
+    fun resetVisibilityChanges_keepTheScaleCenteredInTheSameBounds() {
+        var isResetVisible by mutableStateOf(false)
         composeRule.setContent {
             CameraTheme {
                 PreviewControls(
@@ -86,8 +113,9 @@ class PreviewControlsTest {
                         value = 0f,
                         range = 0f..1f,
                         steps = 0,
+                        compensationStep = 1f,
                         majorTickInterval = 1,
-                        isResetVisible = isAdjusted,
+                        isResetVisible = isResetVisible,
                     ),
                     zoomRatio = { 1f },
                     onAction = {},
@@ -99,11 +127,16 @@ class PreviewControlsTest {
         val before = bar.fetchSemanticsNode().boundsInRoot
         composeRule.onNodeWithContentDescription("Reset exposure compensation").assertDoesNotExist()
 
-        composeRule.runOnIdle { isAdjusted = true }
+        composeRule.runOnIdle { isResetVisible = true }
 
         val container = composeRule.onNodeWithTag("controls").fetchSemanticsNode().boundsInRoot
         assertEquals(before, bar.fetchSemanticsNode().boundsInRoot)
         assertEquals(container.center.x, before.center.x)
         composeRule.onNodeWithContentDescription("Reset exposure compensation").assertExists()
+
+        composeRule.runOnIdle { isResetVisible = false }
+
+        composeRule.onNodeWithContentDescription("Reset exposure compensation").assertDoesNotExist()
+        assertEquals(before, bar.fetchSemanticsNode().boundsInRoot)
     }
 }

@@ -93,6 +93,7 @@ class PreviewOverlaysScreenTest {
                     value = 0f,
                     range = -2f..2f,
                     steps = 23,
+                    compensationStep = 1f / 6,
                     majorTickInterval = 6,
                 ),
             )

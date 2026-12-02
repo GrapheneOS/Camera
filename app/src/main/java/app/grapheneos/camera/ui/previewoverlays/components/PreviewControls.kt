@@ -24,6 +24,7 @@ import app.grapheneos.camera.ui.components.motion.QUICK_SPEC
 import app.grapheneos.camera.ui.components.motion.revealResizing
 import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.ruler.RULER_SIZE
+import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction as Action
@@ -138,31 +139,36 @@ private fun PreviewControlContainer(
 @PreviewLightDark
 @Composable
 private fun PreviewControlsPreview() {
-    CameraPreviewViewfinder {
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            verticalArrangement = Arrangement.spacedBy(space = 16.dp),
-        ) {
-            PreviewControls(
-                control = PreviewControlUiModel.Zoom(
-                    range = 0.5f..8f,
-                    presets = persistentListOf(0.5f, 1f, 2f),
-                    isExpanded = true,
-                ),
-                zoomRatio = { 1.5f },
-                onAction = {},
-            )
-            PreviewControls(
-                control = PreviewControlUiModel.Exposure(
-                    value = 0.5f,
-                    range = -2f..2f,
-                    steps = 23,
-                    majorTickInterval = 6,
-                    isResetVisible = true,
-                ),
-                zoomRatio = { 1f },
-                onAction = {},
-            )
+    CameraPreviewColumn {
+        CameraPreviewViewfinder {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                verticalArrangement = Arrangement.spacedBy(space = 16.dp),
+            ) {
+                PreviewControls(
+                    control = PreviewControlUiModel.Zoom(
+                        range = 0.5f..8f,
+                        presets = persistentListOf(0.5f, 1f, 2f),
+                        isExpanded = true,
+                    ),
+                    zoomRatio = { 1.5f },
+                    onAction = {},
+                )
+                for (value in listOf(2f / 3, 0f)) {
+                    PreviewControls(
+                        control = PreviewControlUiModel.Exposure(
+                            value = value,
+                            range = -1f..2f,
+                            steps = 8,
+                            compensationStep = 1f / 3,
+                            majorTickInterval = 3,
+                            isResetVisible = value != 0f,
+                        ),
+                        zoomRatio = { 1f },
+                        onAction = {},
+                    )
+                }
+            }
         }
     }
 }

@@ -34,6 +34,7 @@ internal fun DrawScope.drawAdjustmentBar(
         metrics = metrics,
         tickColor = colors.tickColor,
         majorTickColor = colors.majorTickColor,
+        defaultTick = scale.defaultTick,
     )
     drawRulerIndicator(
         centerY = window.centerY,

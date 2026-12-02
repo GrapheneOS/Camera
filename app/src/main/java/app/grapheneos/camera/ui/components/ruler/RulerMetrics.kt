@@ -27,6 +27,7 @@ internal class RulerMetrics(
     val indicatorSize = with(density) { Size(INDICATOR_WIDTH.toPx(), INDICATOR_HEIGHT.toPx()) }
     val fadeWidth = with(density) { FADE_WIDTH.toPx() }
     val focusStroke = Stroke(width = with(density) { FOCUS_RING_WIDTH.toPx() })
+    val defaultMarkRadius = indicatorSize.width / 2
 
     private companion object {
         private val TICK_SPACING = 8.dp
