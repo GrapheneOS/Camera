@@ -42,6 +42,8 @@ import app.grapheneos.camera.data.camera.session.InVideoSnapshotSupportResolver
 import app.grapheneos.camera.data.camera.session.InVideoSnapshotSupportResolverImpl
 import app.grapheneos.camera.data.camera.session.JpegExtractor
 import app.grapheneos.camera.data.camera.session.JpegExtractorImpl
+import app.grapheneos.camera.data.camera.session.LensZoomRatioReader
+import app.grapheneos.camera.data.camera.session.LensZoomRatioReaderImpl
 import app.grapheneos.camera.data.camera.session.LowLightBoostSupport
 import app.grapheneos.camera.data.camera.session.LowLightBoostSupportImpl
 import app.grapheneos.camera.data.camera.session.PhotoResolutionSupport
@@ -98,6 +100,12 @@ internal abstract class CameraBindsModule {
     abstract fun bindPhotoResolutionSupport(
         impl: PhotoResolutionSupportImpl,
     ): PhotoResolutionSupport
+
+    @Binds
+    @Reusable
+    abstract fun bindLensZoomRatioReader(
+        impl: LensZoomRatioReaderImpl,
+    ): LensZoomRatioReader
 
     @Binds
     @Reusable

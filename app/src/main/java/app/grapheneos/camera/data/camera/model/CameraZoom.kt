@@ -5,6 +5,7 @@ data class CameraZoom(
     val linearZoom: Float,
     val minZoomRatio: Float,
     val maxZoomRatio: Float,
+    val lensZoomRatios: List<Float> = emptyList(),
 ) {
 
     fun isAdjustable(): Boolean {
