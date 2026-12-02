@@ -21,6 +21,7 @@ internal sealed interface PreviewControlUiModel {
         val value: Float,
         val range: ClosedFloatingPointRange<Float>,
         val steps: Int,
+        val compensationStep: Float,
         val majorTickInterval: Int,
         val isResetVisible: Boolean = false,
     ) : PreviewControlUiModel

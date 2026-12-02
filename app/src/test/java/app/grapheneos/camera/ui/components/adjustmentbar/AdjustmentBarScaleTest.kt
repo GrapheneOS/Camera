@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.components.adjustmentbar
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,6 +73,34 @@ class AdjustmentBarScaleTest {
         assertTrue(scale.isMajor(tick = 0))
         assertTrue(scale.isMajor(tick = 12))
         assertFalse(scale.isMajor(tick = 13))
+    }
+
+    @Test
+    fun isMajor_countsFromTheDefaultInAnAsymmetricRange() {
+        val scale = AdjustmentBarScale(
+            valueRange = -2f..6f,
+            steps = 7,
+            majorTickInterval = 3,
+            defaultValue = 0f,
+        )
+
+        assertEquals(2, scale.defaultTick)
+        assertTrue(scale.isMajor(tick = 2))
+        assertTrue(scale.isMajor(tick = 5))
+        assertFalse(scale.isMajor(tick = 0))
+        assertFalse(scale.isMajor(tick = 3))
+    }
+
+    @Test
+    fun defaultOutsideTheRange_marksNoTick() {
+        val scale = AdjustmentBarScale(
+            valueRange = 1f..2f,
+            steps = 0,
+            majorTickInterval = 1,
+            defaultValue = 0f,
+        )
+
+        assertNull(scale.defaultTick)
     }
 
     @Test(expected = IllegalArgumentException::class)

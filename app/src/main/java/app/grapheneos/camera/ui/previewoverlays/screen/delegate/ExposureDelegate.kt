@@ -93,43 +93,27 @@ internal class ExposureDelegateImpl @Inject constructor(
 
         val index = (value / exposure.compensationStep).roundToInt()
             .coerceIn(exposure.compensationRange)
-        setCompensationIndex(
-            index = index,
-            isAdjusted = state.exposure.isAdjusted || index != exposure.compensationIndex,
-        )
+        setCompensationIndex(index)
     }
 
     private fun onResetClicked() {
         if (!state.isExposureActive()) return
 
-        setCompensationIndex(
-            index = 0,
-            isAdjusted = false,
-        )
+        setCompensationIndex(index = 0)
     }
 
     private fun onPressChanged(isPressed: Boolean) {
         if (isPressed == state.exposure.isPressed) return
         if (isPressed && !state.isExposureActive()) return
 
-        updateExposure { exposure ->
-            exposure.copy(
-                isPressed = isPressed,
-                interactionId = exposure.interactionId + 1,
-            )
-        }
+        updateExposure { exposure -> exposure.withPressed(isPressed) }
     }
 
     private suspend fun trackCameraExposure() {
         exposureControl.exposure.collect { value ->
             when (value) {
                 null -> hidePanel(state.exposure.reset())
-                else -> updateExposure { exposure ->
-                    exposure.copy(
-                        value = value,
-                        isAdjusted = exposure.isAdjusted || value.isCompensated(),
-                    )
-                }
+                else -> updateExposure { exposure -> exposure.withValue(value) }
             }
         }
     }
@@ -157,10 +141,8 @@ internal class ExposureDelegateImpl @Inject constructor(
         stateHolder.update { state ->
             state.copy(
                 requestedControl = PreviewControl.Exposure,
-                exposure = state.exposure.copy(
+                exposure = ExposureState(
                     value = value,
-                    isPressed = false,
-                    isAdjusted = state.exposure.isAdjusted || value.isCompensated(),
                     interactionId = state.exposure.interactionId + 1,
                 ),
             )
@@ -179,21 +161,12 @@ internal class ExposureDelegateImpl @Inject constructor(
         }
     }
 
-    private fun setCompensationIndex(
-        index: Int,
-        isAdjusted: Boolean,
-    ) {
+    private fun setCompensationIndex(index: Int) {
         exposureControl.setCompensationIndex(index)
 
         val value = exposureControl.exposure.value ?: return
-        val isApplied = value.compensationIndex == index
         updateExposure { exposure ->
-            exposure.copy(
-                value = value,
-                isAdjusted = when {
-                    isApplied -> isAdjusted
-                    else -> exposure.isAdjusted
-                },
+            exposure.withValue(value).copy(
                 interactionId = exposure.interactionId + 1,
             )
         }

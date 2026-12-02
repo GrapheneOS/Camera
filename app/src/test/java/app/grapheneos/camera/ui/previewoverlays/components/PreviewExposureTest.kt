@@ -25,6 +25,7 @@ class PreviewExposureTest {
         value = 0.5f,
         range = -2f..2f,
         steps = 23,
+        compensationStep = 1f / 6,
         majorTickInterval = 6,
     )
 

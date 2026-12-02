@@ -14,9 +14,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewConten
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewControl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
-import io.mockk.runs
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
@@ -179,42 +177,73 @@ class ExposureDelegateTest {
 
             assertEquals(PreviewControl.Zoom, state.requestedControl)
             assertNull(state.exposure.value)
-            assertFalse(state.exposure.isAdjusted)
+            assertFalse(state.exposure.isResetVisible())
         }
     }
 
     @Test
-    fun returningToZero_keepsResetAvailableUntilAnExplicitResetSucceeds() {
+    fun draggingThroughZero_keepsResetVisibleUntilRelease() {
         runTest {
             trackExposure()
             openPanel()
+            assertFalse(state.exposure.isResetVisible())
+
+            delegate.onAction(Action.PressChanged(isPressed = true))
             delegate.onAction(Action.ValueChanged(value = 0.5f))
+            assertTrue(state.exposure.isResetVisible())
+
             delegate.onAction(Action.ValueChanged(value = 0f))
+            assertTrue(state.exposure.isResetVisible())
+
+            delegate.onAction(Action.ValueChanged(value = -0.5f))
+            assertTrue(state.exposure.isResetVisible())
+
+            delegate.onAction(Action.ValueChanged(value = 0f))
+            delegate.onAction(Action.PressChanged(isPressed = false))
+            assertEquals(0, state.exposure.value?.compensationIndex)
+            assertFalse(state.exposure.isResetVisible())
+
             advanceTimeBy(3.seconds)
             openPanel()
-            assertTrue(state.exposure.isAdjusted)
-
-            delegate.onAction(Action.ValueChanged(value = 1f))
-            delegate.onAction(Action.ResetClicked)
-
-            assertEquals(0, state.exposure.value?.compensationIndex)
-            assertFalse(state.exposure.isAdjusted)
+            assertFalse(state.exposure.isResetVisible())
         }
     }
 
     @Test
-    fun rejectedReset_keepsTheCameraValueAndTheResetButton() {
+    fun releasingOnANonzeroValue_keepsResetVisible() {
         runTest {
-            cameraExposure.value = supportedExposure.copy(compensationIndex = 3)
-            every { control.setCompensationIndex(0) } just runs
             trackExposure()
             openPanel()
+
+            delegate.onAction(Action.ValueChanged(value = 0.5f))
+            delegate.onAction(Action.PressChanged(isPressed = true))
+            delegate.onAction(Action.ValueChanged(value = 0f))
+            assertTrue(state.exposure.isResetVisible())
+
+            delegate.onAction(Action.ValueChanged(value = -0.5f))
+            delegate.onAction(Action.PressChanged(isPressed = false))
+            assertTrue(state.exposure.isResetVisible())
+        }
+    }
+
+    @Test
+    fun rejectedReset_restoresThePreviousValueAndShowsResetAgain() {
+        runTest {
+            val confirmedExposure = supportedExposure.copy(compensationIndex = 3)
+            cameraExposure.value = confirmedExposure
+            trackExposure()
+            openPanel()
+            assertTrue(state.exposure.isResetVisible())
 
             delegate.onAction(Action.ResetClicked)
 
             verify(exactly = 1) { control.setCompensationIndex(0) }
+            assertEquals(0, state.exposure.value?.compensationIndex)
+            assertFalse(state.exposure.isResetVisible())
+
+            cameraExposure.value = confirmedExposure
             assertEquals(3, state.exposure.value?.compensationIndex)
-            assertTrue(state.exposure.isAdjusted)
+            assertTrue(state.exposure.isResetVisible())
         }
     }
 
@@ -281,7 +310,7 @@ class ExposureDelegateTest {
                 )
 
                 assertNull(changed.toString(), exposure.value)
-                assertFalse(changed.toString(), exposure.isAdjusted)
+                assertFalse(changed.toString(), exposure.isResetVisible())
                 assertFalse(changed.toString(), exposure.isPressed)
             }
         }

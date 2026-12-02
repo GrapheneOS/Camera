@@ -58,7 +58,6 @@ class PreviewOverlaysUiStateMapperTest {
                     compensationStep = 1f / 6f,
                     isCompensationSupported = true,
                 ),
-                isAdjusted = true,
             ),
         )
 

@@ -129,7 +129,7 @@ private fun SampleControls(
                     .padding(horizontal = OVERLAY_ICON_BUTTON_SIZE + RESET_BUTTON_GAP * 2),
             )
             SampleResetButton(
-                visible = state.isAdjusted,
+                visible = state.isResetVisible,
                 onClick = state::reset,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -204,6 +204,8 @@ private fun SampleAdjustmentBar(
             onValueChange = state::change,
             valueRange = state.valueRange,
             steps = state.steps,
+            defaultValue = state.defaultValue,
+            onPressChanged = state::changePressed,
             modifier = modifier.semantics {
                 contentDescription = adjustment.label
                 stateDescription = valueLabel
@@ -241,10 +243,10 @@ private class AdjustmentBarSampleState {
         private set
     var exposure by mutableFloatStateOf(0f)
         private set
-    var isExposureAdjusted by mutableStateOf(false)
-        private set
     var temperature by mutableStateOf<Float?>(null)
         private set
+    private var isPressed by mutableStateOf(false)
+    private var keepsExposureResetUntilRelease by mutableStateOf(false)
 
     val value: Float
         get() {
@@ -270,12 +272,25 @@ private class AdjustmentBarSampleState {
             }
         }
 
-    val isAdjusted: Boolean
+    val defaultValue: Float?
         get() {
             return when (adjustment) {
-                SampleAdjustment.Brightness -> isExposureAdjusted
+                SampleAdjustment.Brightness -> 0f
+                SampleAdjustment.WhiteBalance -> null
+            }
+        }
+
+    val isResetVisible: Boolean
+        get() {
+            return when (adjustment) {
+                SampleAdjustment.Brightness -> isExposureResetVisible
                 SampleAdjustment.WhiteBalance -> temperature != null
             }
+        }
+
+    private val isExposureResetVisible: Boolean
+        get() {
+            return exposure != 0f || keepsExposureResetUntilRelease
         }
 
     fun nextAdjustment() {
@@ -288,19 +303,22 @@ private class AdjustmentBarSampleState {
         when (adjustment) {
             SampleAdjustment.Brightness -> {
                 exposure = value
-                isExposureAdjusted = true
+                keepsExposureResetUntilRelease = keepsExposureResetUntilRelease ||
+                    (isPressed && value != 0f)
             }
 
             SampleAdjustment.WhiteBalance -> temperature = value
         }
     }
 
+    fun changePressed(isPressed: Boolean) {
+        this.isPressed = isPressed
+        keepsExposureResetUntilRelease = isPressed && isExposureResetVisible
+    }
+
     fun reset() {
         when (adjustment) {
-            SampleAdjustment.Brightness -> {
-                exposure = 0f
-                isExposureAdjusted = false
-            }
+            SampleAdjustment.Brightness -> exposure = 0f
 
             SampleAdjustment.WhiteBalance -> temperature = null
         }

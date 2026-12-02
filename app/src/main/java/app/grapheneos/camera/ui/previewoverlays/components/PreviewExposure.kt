@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.previewoverlays.components
 
-import android.icu.text.NumberFormat
+import android.icu.text.DecimalFormat
+import android.icu.text.DecimalFormatSymbols
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrightnessHigh
@@ -21,8 +22,12 @@ import app.grapheneos.camera.ui.components.motion.POP_OUT
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButton
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction as Action
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.PreviewControlUiModel
+import kotlin.math.ceil
+import kotlin.math.log10
 
-private const val EXPOSURE_FRACTION_DIGITS = 2
+private const val MIN_EXPOSURE_FRACTION_DIGITS = 2
+private const val EXPOSURE_PATTERN = "0"
+private const val POSITIVE_EXPOSURE_PATTERN = "+0"
 
 @Composable
 internal fun PreviewExposure(
@@ -32,7 +37,7 @@ internal fun PreviewExposure(
     showContainer: Boolean = true,
 ) {
     val description = stringResource(R.string.exposure_compensation)
-    val valueDescription = exposureValueDescription(exposure.value)
+    val valueDescription = exposureValueDescription(exposure)
 
     AdjustmentBar(
         value = exposure.value,
@@ -40,6 +45,7 @@ internal fun PreviewExposure(
         valueRange = exposure.range,
         steps = exposure.steps,
         majorTickInterval = exposure.majorTickInterval,
+        defaultValue = 0f,
         startIcon = Icons.Outlined.BrightnessLow,
         endIcon = Icons.Outlined.BrightnessHigh,
         showContainer = showContainer,
@@ -52,18 +58,25 @@ internal fun PreviewExposure(
 }
 
 @Composable
-private fun exposureValueDescription(value: Float): String {
+private fun exposureValueDescription(exposure: PreviewControlUiModel.Exposure): String {
     val locale = LocalLocale.current.platformLocale
-    val format = remember(locale) {
-        NumberFormat.getNumberInstance(locale).apply {
-            maximumFractionDigits = EXPOSURE_FRACTION_DIGITS
+    val fractionDigits = exposureFractionDigits(exposure.compensationStep)
+    val pattern = when {
+        exposure.value > 0f -> POSITIVE_EXPOSURE_PATTERN
+        else -> EXPOSURE_PATTERN
+    }
+    val format = remember(locale, pattern, fractionDigits) {
+        DecimalFormat(pattern, DecimalFormatSymbols(locale)).apply {
+            maximumFractionDigits = fractionDigits
         }
     }
 
-    return stringResource(
-        R.string.exposure_value,
-        format.format(value.toDouble()),
-    )
+    return stringResource(R.string.exposure_value, format.format(exposure.value.toDouble()))
+}
+
+private fun exposureFractionDigits(compensationStep: Float): Int {
+    val stepDigits = ceil(-log10(compensationStep)).toInt()
+    return maxOf(MIN_EXPOSURE_FRACTION_DIGITS, stepDigits + 1)
 }
 
 @Composable

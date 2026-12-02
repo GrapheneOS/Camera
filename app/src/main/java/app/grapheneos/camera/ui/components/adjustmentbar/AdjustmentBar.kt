@@ -47,7 +47,8 @@ import app.grapheneos.camera.ui.core.preview.PREVIEW_WARM_TINT
  * [valueRange]. Any change of [value] that is not a drag, such as a step or a reset, is animated to.
  * [onPressChanged] reports a hold on the scale or either icon until all pointers are released,
  * the gesture is canceled, or the bar is disabled or removed. Set [showContainer] to false when the
- * caller draws the container behind the bar.
+ * caller draws the container behind the bar. A [defaultValue] inside [valueRange] is marked on the
+ * scale, and major ticks are counted from it.
  */
 @Composable
 internal fun AdjustmentBar(
@@ -58,6 +59,7 @@ internal fun AdjustmentBar(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     majorTickInterval: Int = 4,
+    defaultValue: Float? = null,
     startIcon: ImageVector? = null,
     endIcon: ImageVector? = null,
     showContainer: Boolean = true,
@@ -68,11 +70,12 @@ internal fun AdjustmentBar(
 ) {
     val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val currentOnPressChanged by rememberUpdatedState(onPressChanged)
-    val scale = remember(valueRange, steps, majorTickInterval) {
+    val scale = remember(valueRange, steps, majorTickInterval, defaultValue) {
         AdjustmentBarScale(
             valueRange = valueRange,
             steps = steps,
             majorTickInterval = majorTickInterval,
+            defaultValue = defaultValue,
         )
     }
     val metrics = rememberRulerMetrics()

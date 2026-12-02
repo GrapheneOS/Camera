@@ -141,8 +141,9 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
             value = exposure.compensationIndex.coerceIn(range) * step,
             range = range.first * step..range.last * step,
             steps = range.last - range.first - 1,
+            compensationStep = step,
             majorTickInterval = (1f / step).roundToInt().coerceAtLeast(1),
-            isResetVisible = state.exposure.isAdjusted,
+            isResetVisible = state.exposure.isResetVisible(),
         )
     }
 
