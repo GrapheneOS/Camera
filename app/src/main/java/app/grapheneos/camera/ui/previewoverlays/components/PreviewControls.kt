@@ -160,7 +160,6 @@ private fun PreviewControlsPreview() {
                             value = value,
                             range = -1f..2f,
                             steps = 8,
-                            compensationStep = 1f / 3,
                             majorTickInterval = 3,
                             isResetVisible = value != 0f,
                         ),

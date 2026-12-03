@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
@@ -49,6 +51,8 @@ import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.domain.qr.BarcodeFormats
 import app.grapheneos.camera.ui.camerascreen.CameraOverlay
 import app.grapheneos.camera.ui.camerascreen.CameraOverlayInsets
+import app.grapheneos.camera.ui.camerascreen.CameraScreenKeyHandler
+import app.grapheneos.camera.ui.camerascreen.CameraScreenKeyHandlerImpl
 import app.grapheneos.camera.ui.camerascreen.CameraScreenNavigationHandler
 import app.grapheneos.camera.ui.camerascreen.CameraScreenNavigationHandlerImpl
 import app.grapheneos.camera.ui.camerascreen.HiddenStatusBar
@@ -68,7 +72,6 @@ import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysViewModel
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.FocusAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.PreviewAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
-import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.navigation.QuickSettingsNavigator
@@ -95,7 +98,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Capture
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
 import com.google.android.material.snackbar.Snackbar
 import com.google.zxing.BarcodeFormat
 import dagger.hilt.android.AndroidEntryPoint
@@ -246,6 +248,13 @@ open class MainActivity : AppCompatActivity() {
         )
     }
 
+    private val keyHandler: CameraScreenKeyHandler by lazy {
+        CameraScreenKeyHandlerImpl(
+            viewfinder = viewfinder,
+            previewOverlays = previewOverlays,
+        )
+    }
+
     private val navigationHandler: CameraScreenNavigationHandler by lazy {
         CameraScreenNavigationHandlerImpl(
             activity = this,
@@ -279,77 +288,43 @@ open class MainActivity : AppCompatActivity() {
         viewfinder.onAction(LifecycleAction.ScreenInteracted)
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        when (keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> {
-                onVolumeKeyReleased(VolumeKey.UP)
-            }
-            KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                onVolumeKeyReleased(VolumeKey.DOWN)
-            }
-            KeyEvent.KEYCODE_CAMERA -> {
-                viewfinder.onAction(CaptureAction.CaptureKeyPressed)
-            }
-            KeyEvent.KEYCODE_FOCUS -> {
-                previewOverlays.onAction(FocusAction.FocusKeyPressed)
-            }
-            KeyEvent.KEYCODE_ZOOM_IN -> {
-                previewOverlays.onAction(ZoomAction.ZoomKeyPressed(ZoomDirection.IN))
-            }
-            KeyEvent.KEYCODE_ZOOM_OUT -> {
-                previewOverlays.onAction(ZoomAction.ZoomKeyPressed(ZoomDirection.OUT))
-            }
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent?,
+    ): Boolean {
+        if (event != null && keyHandler.onKeyDown(event)) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(
+        keyCode: Int,
+        event: KeyEvent?,
+    ): Boolean {
+        if (event != null) {
+            keyHandler.onKeyUp(event)
         }
         return super.onKeyUp(keyCode, event)
     }
 
-    // Read synchronously: whether the key is consumed has to be answered here, and an unconsumed
-    // volume key changes the volume.
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val volumeKey = volumeKeyOf(keyCode)
-        if (volumeKey == null || !viewfinder.uiState.value.handlesVolumeKeys) {
-            return super.onKeyDown(keyCode, event)
+    override fun onKeyLongPress(
+        keyCode: Int,
+        event: KeyEvent?,
+    ): Boolean {
+        if (event != null && keyHandler.onKeyLongPress(event)) {
+            return true
         }
-
-        if (event?.repeatCount == 0) {
-            // Tracked so the platform reports a hold of its long-press timeout to onKeyLongPress.
-            event.startTracking()
-            viewfinder.onAction(CaptureAction.VolumeKeyEvent.Pressed(volumeKey))
-            previewOverlays.onAction(ZoomAction.VolumeKeyPressed(zoomDirectionOf(volumeKey)))
-        }
-        return true
+        return super.onKeyLongPress(keyCode, event)
     }
 
-    override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean {
-        val volumeKey = volumeKeyOf(keyCode)
-        if (volumeKey == null || !viewfinder.uiState.value.handlesVolumeKeys) {
-            return super.onKeyLongPress(keyCode, event)
-        }
-
-        viewfinder.onAction(CaptureAction.VolumeKeyEvent.LongPressed(volumeKey))
-        return true
-    }
-
-    private fun onVolumeKeyReleased(key: VolumeKey) {
-        if (!viewfinder.uiState.value.handlesVolumeKeys) return
-
-        viewfinder.onAction(CaptureAction.VolumeKeyEvent.Released(key))
-        previewOverlays.onAction(ZoomAction.VolumeKeyReleased)
-    }
-
-    private fun zoomDirectionOf(key: VolumeKey): ZoomDirection {
-        return when (key) {
-            VolumeKey.UP -> ZoomDirection.IN
-            VolumeKey.DOWN -> ZoomDirection.OUT
-        }
-    }
-
-    private fun volumeKeyOf(keyCode: Int): VolumeKey? {
-        return when (keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> VolumeKey.UP
-            KeyEvent.KEYCODE_VOLUME_DOWN -> VolumeKey.DOWN
-            else -> null
-        }
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>?,
+        menu: Menu?,
+        deviceId: Int,
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data?.add(keyHandler.keyboardShortcuts(context = this))
     }
 
     override fun onResume() {

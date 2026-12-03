@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.components.adjustmentbar
 
+import android.icu.text.NumberFormat
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -22,7 +23,10 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.adjustmentbar.gesture.AdjustmentBarState
@@ -48,7 +52,9 @@ import app.grapheneos.camera.ui.core.preview.PREVIEW_WARM_TINT
  * [onPressChanged] reports a hold on the scale or either icon until all pointers are released,
  * the gesture is canceled, or the bar is disabled or removed. Set [showContainer] to false when the
  * caller draws the container behind the bar. A [defaultValue] inside [valueRange] is marked on the
- * scale, and major ticks are counted from it.
+ * scale, and major ticks are counted from it. Accessibility services read the value as a percentage
+ * of [valueRange]; [startIconLabel] and [endIconLabel] make the icons buttons for them, which
+ * name the new value after each step.
  */
 @Composable
 internal fun AdjustmentBar(
@@ -62,6 +68,8 @@ internal fun AdjustmentBar(
     defaultValue: Float? = null,
     startIcon: ImageVector? = null,
     endIcon: ImageVector? = null,
+    startIconLabel: String? = null,
+    endIconLabel: String? = null,
     showContainer: Boolean = true,
     onValueChangeFinished: () -> Unit = {},
     onPressChanged: (Boolean) -> Unit = {},
@@ -70,15 +78,13 @@ internal fun AdjustmentBar(
 ) {
     val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val currentOnPressChanged by rememberUpdatedState(onPressChanged)
-    val scale = remember(valueRange, steps, majorTickInterval, defaultValue) {
-        AdjustmentBarScale(
-            valueRange = valueRange,
-            steps = steps,
-            majorTickInterval = majorTickInterval,
-            defaultValue = defaultValue,
-        )
-    }
     val metrics = rememberRulerMetrics()
+    val scale = rememberAdjustmentBarScale(
+        valueRange = valueRange,
+        steps = steps,
+        majorTickInterval = majorTickInterval,
+        defaultValue = defaultValue,
+    )
     val state = rememberAdjustmentBarState(
         value = value,
         scale = scale,
@@ -113,11 +119,14 @@ internal fun AdjustmentBar(
             ),
     ) {
         AdjustmentBarLayers(
+            value = value,
             state = state,
             enabled = enabled,
             scale = scale,
             startIcon = startIcon,
             endIcon = endIcon,
+            startIconLabel = startIconLabel,
+            endIconLabel = endIconLabel,
             showContainer = showContainer,
             tint = tint,
             metrics = metrics,
@@ -129,11 +138,14 @@ internal fun AdjustmentBar(
 
 @Composable
 private fun BoxScope.AdjustmentBarLayers(
+    value: Float,
     state: AdjustmentBarState,
     enabled: Boolean,
     scale: AdjustmentBarScale,
     startIcon: ImageVector?,
     endIcon: ImageVector?,
+    startIconLabel: String?,
+    endIconLabel: String?,
     showContainer: Boolean,
     tint: AdjustmentBarTint,
     metrics: RulerMetrics,
@@ -141,10 +153,14 @@ private fun BoxScope.AdjustmentBarLayers(
     interactionSource: InteractionSource,
 ) {
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val valueDescription = rememberPercentFormat().format(
+        scale.position(value = value) / scale.lastTick,
+    )
 
     Spacer(
         modifier = Modifier
             .fillMaxSize()
+            .semantics { stateDescription = valueDescription }
             .drawWithCache {
                 val window = adjustmentBarWindow(
                     height = size.height,
@@ -169,6 +185,8 @@ private fun BoxScope.AdjustmentBarLayers(
     if (startIcon != null) {
         AdjustmentBarIcon(
             icon = startIcon,
+            label = startIconLabel,
+            valueDescription = valueDescription,
             tint = colors.startIconColor,
             enabled = enabled,
             tryStep = { state.stepWithFeedback(ticks = -1) },
@@ -180,6 +198,8 @@ private fun BoxScope.AdjustmentBarLayers(
     if (endIcon != null) {
         AdjustmentBarIcon(
             icon = endIcon,
+            label = endIconLabel,
+            valueDescription = valueDescription,
             tint = colors.endIconColor,
             enabled = enabled,
             tryStep = { state.stepWithFeedback(ticks = 1) },
@@ -188,6 +208,30 @@ private fun BoxScope.AdjustmentBarLayers(
                 .size(size = RULER_SIZE.height),
         )
     }
+}
+
+@Composable
+private fun rememberAdjustmentBarScale(
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    majorTickInterval: Int,
+    defaultValue: Float?,
+): AdjustmentBarScale {
+    return remember(valueRange, steps, majorTickInterval, defaultValue) {
+        AdjustmentBarScale(
+            valueRange = valueRange,
+            steps = steps,
+            majorTickInterval = majorTickInterval,
+            defaultValue = defaultValue,
+        )
+    }
+}
+
+@Composable
+private fun rememberPercentFormat(): NumberFormat {
+    val locale = LocalLocale.current.platformLocale
+
+    return remember(locale) { NumberFormat.getPercentInstance(locale) }
 }
 
 @PreviewLightDark

@@ -30,9 +30,10 @@
 
     <string name="cancel_timer">Cancel Timer</string>
     <string name="capture">Capture</string>
-    <string name="exposure_compensation">Exposure compensation</string>
-    <string name="exposure_reset">Reset exposure compensation</string>
-    <string name="exposure_value">%1$s EV</string>
+    <string name="exposure_compensation">Brightness</string>
+    <string name="exposure_decrease">Decrease brightness</string>
+    <string name="exposure_increase">Increase brightness</string>
+    <string name="exposure_reset">Reset brightness</string>
     <string name="flip_camera">Flip Camera</string>
     <string name="loading_camera">Loading camera</string>
     <string name="mute_audio">Mute audio</string>
@@ -54,6 +55,9 @@
     <string name="video_capture_label">Record Video</string>
     <string name="zoom_value_suffix" translatable="false">×</string>
     <string name="zoom_expand">Adjust zoom</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="zoom_keyboard_shortcuts">Zoom</string>
 
     <!-- The flash control cycles through several states rather than toggling between two, so
          its labels name the state it is currently in; naming the next action instead would

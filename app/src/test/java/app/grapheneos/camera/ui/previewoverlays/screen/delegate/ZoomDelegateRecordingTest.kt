@@ -10,7 +10,7 @@ import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
-import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
+import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
 import io.mockk.coEvery
@@ -18,11 +18,13 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -60,14 +62,16 @@ class ZoomDelegateRecordingTest {
     private val delegate = ZoomDelegateImpl(
         zoomControl = control,
         zoomPresetsMapper = ZoomPresetsMapperImpl(),
+        recommendedTimeouts = { timeout -> timeout },
     )
 
     @Test
-    fun zoomKey_whileRecording_movesTheZoomSmoothly() {
+    fun volumeKey_whileRecording_movesToTheNextStopSmoothly() {
         runTest {
             trackZoom()
 
-            delegate.onAction(ZoomAction.ZoomKeyPressed(ZoomDirection.IN))
+            delegate.onAction(ZoomAction.ZoomKeyEvent.Pressed(ZoomKey.VOLUME_UP))
+            delegate.onAction(ZoomAction.ZoomKeyEvent.Released(ZoomKey.VOLUME_UP))
             runCurrent()
 
             coVerify { control.animateZoomRatio(2f) }
@@ -76,15 +80,16 @@ class ZoomDelegateRecordingTest {
     }
 
     @Test
-    fun volumeKey_whileRecording_movesToTheNextStopSmoothly() {
+    fun heldVolumeKey_whileRecording_takesItsSmallStepsWithoutAnimating() {
         runTest {
             trackZoom()
 
-            delegate.onAction(ZoomAction.VolumeKeyPressed(ZoomDirection.IN))
-            runCurrent()
+            delegate.onAction(ZoomAction.ZoomKeyEvent.Pressed(ZoomKey.VOLUME_UP))
+            delegate.onAction(ZoomAction.ZoomKeyEvent.LongPressed(ZoomKey.VOLUME_UP))
+            advanceTimeBy(100.milliseconds)
 
-            coVerify { control.animateZoomRatio(2f) }
-            verify(exactly = 0) { control.setZoomRatio(zoomRatio = any(), lensFacing = any()) }
+            verify(atLeast = 2) { control.setZoomRatio(zoomRatio = any(), lensFacing = any()) }
+            coVerify(exactly = 0) { control.animateZoomRatio(any()) }
         }
     }
 

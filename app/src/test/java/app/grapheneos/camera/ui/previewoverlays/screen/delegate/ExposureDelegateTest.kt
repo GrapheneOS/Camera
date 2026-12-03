@@ -17,6 +17,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,7 +60,13 @@ class ExposureDelegateTest {
             previewContent = PreviewContentState(isPreviewStreaming = true),
         ),
     )
-    private val delegate = ExposureDelegateImpl(control).apply { bind(stateHolder) }
+    private var accessibilityTimeout = Duration.ZERO
+    private val delegate = ExposureDelegateImpl(
+        exposureControl = control,
+        recommendedTimeouts = { timeout ->
+            maxOf(timeout, accessibilityTimeout)
+        },
+    ).apply { bind(stateHolder) }
 
     private val state: PreviewOverlaysState
         get() = stateHolder.state.value
@@ -101,6 +108,21 @@ class ExposureDelegateTest {
 
             openPanel()
             advanceTimeBy(2.seconds)
+
+            assertTrue(state.isExposureActive())
+            runCurrent()
+            assertFalse(state.isExposureActive())
+        }
+    }
+
+    @Test
+    fun aLongerAccessibilityTimeout_keepsThePanelOpenForIt() {
+        runTest {
+            accessibilityTimeout = 10.seconds
+            trackExposure()
+
+            openPanel()
+            advanceTimeBy(10.seconds)
 
             assertTrue(state.isExposureActive())
             runCurrent()

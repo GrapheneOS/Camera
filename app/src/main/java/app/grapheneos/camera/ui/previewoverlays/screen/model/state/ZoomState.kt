@@ -13,11 +13,26 @@ internal data class ZoomState(
     val shutterZoom: ShutterZoomState? = null,
     val interactionId: Long = 0,
     val pendingPreset: Preset? = null,
-    val keyStepDirection: ZoomDirection? = null,
+    val keyPress: ZoomKeyPress? = null,
 ) {
 
     fun isAdjustable(): Boolean {
         return value?.isAdjustable() == true
+    }
+
+    fun isContinuouslyAdjusted(): Boolean {
+        return isPreviewPinching || keyPress?.isHeld == true
+    }
+
+    fun isBeingAdjusted(): Boolean {
+        return isControlPressed || isPreviewPinching || keyPress != null || pendingPreset != null
+    }
+
+    fun heldKeyDirection(): ZoomDirection? {
+        return when (keyPress?.isHeld) {
+            true -> keyPress.key.direction
+            else -> null
+        }
     }
 
     fun withPerFrameValuesOf(other: ZoomState): ZoomState {

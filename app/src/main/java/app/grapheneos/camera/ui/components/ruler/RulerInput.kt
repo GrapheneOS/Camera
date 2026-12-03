@@ -47,6 +47,7 @@ internal fun Modifier.rulerControls(
     enabled: Boolean,
     layoutDirection: LayoutDirection,
     interactionSource: MutableInteractionSource,
+    onSetProgress: (Float) -> Boolean = state::moveTo,
 ): Modifier {
     val isRtl = layoutDirection == LayoutDirection.Rtl
 
@@ -54,12 +55,12 @@ internal fun Modifier.rulerControls(
         .semantics(mergeDescendants = true) {
             progressBarRangeInfo = rangeInfo
             when {
-                enabled -> setProgress(action = state::moveTo)
+                enabled -> setProgress(action = onSetProgress)
                 else -> disabled()
             }
         }
         .onKeyEvent { event ->
-            val ticks = keySteps(
+            val ticks = rulerKeySteps(
                 event = event,
                 isRtl = isRtl,
             )
@@ -93,7 +94,7 @@ internal fun Modifier.rulerDrag(
     )
 }
 
-private fun keySteps(
+internal fun rulerKeySteps(
     event: KeyEvent,
     isRtl: Boolean,
 ): Int {
