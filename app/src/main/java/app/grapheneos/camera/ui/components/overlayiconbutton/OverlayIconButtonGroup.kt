@@ -112,12 +112,12 @@ private fun ToggleSlot(
 
     Box(
         modifier = Modifier
-            .graphicsLayer { this.alpha = alpha }
             .cutByTheButton(
                 containerColor = containerColor.copy(
                     alpha = containerColor.alpha * TOGGLE_CONTAINER_ALPHA,
                 ),
             )
+            .graphicsLayer { this.alpha = alpha }
             .clipToBounds()
             .openedFromUnderTheButton(fraction = openFraction)
             .padding(start = OVERLAY_ICON_BUTTON_SIZE),

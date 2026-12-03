@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import app.grapheneos.camera.ui.components.ruler.RulerMetrics
 import app.grapheneos.camera.ui.components.ruler.RulerTickAlignment
 import app.grapheneos.camera.ui.components.ruler.RulerWindow
-import app.grapheneos.camera.ui.components.ruler.drawRulerContainer
 import app.grapheneos.camera.ui.components.ruler.drawRulerFocusRing
 import app.grapheneos.camera.ui.components.ruler.drawRulerIndicator
 import app.grapheneos.camera.ui.components.ruler.drawRulerTicks
@@ -14,14 +13,10 @@ internal fun DrawScope.drawAdjustmentBar(
     scale: AdjustmentBarScale,
     window: RulerWindow,
     isFocused: Boolean,
-    showContainer: Boolean,
     tint: AdjustmentBarTint,
     metrics: RulerMetrics,
     colors: AdjustmentBarColors,
 ) {
-    if (showContainer) {
-        drawRulerContainer(color = colors.containerColor)
-    }
     tint.draw(
         drawScope = this,
         position = position,

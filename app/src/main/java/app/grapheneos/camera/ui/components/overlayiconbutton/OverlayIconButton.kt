@@ -44,9 +44,9 @@ internal fun OverlayIconButton(
     Box(
         modifier = modifier
             .size(size = OVERLAY_ICON_BUTTON_SIZE)
-            .graphicsLayer { this.alpha = alpha }
             .clip(shape = IconButtonDefaults.filledShape)
             .background(color = colors.containerColor)
+            .graphicsLayer { this.alpha = alpha }
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = colors.contentColor),

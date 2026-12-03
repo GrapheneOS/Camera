@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.components.adjustmentbar
 
 import android.icu.text.NumberFormat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -20,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -28,6 +31,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.adjustmentbar.gesture.AdjustmentBarState
 import app.grapheneos.camera.ui.components.adjustmentbar.gesture.adjustmentBarPress
@@ -95,18 +99,20 @@ internal fun AdjustmentBar(
             tickSpacing = metrics.tickSpacing,
         ),
     )
-    val tint = rememberAdjustmentBarTint(colors = colors)
     val alpha by animateEnabledAlpha(enabled = enabled)
 
     Box(
         modifier = modifier
             .size(size = RULER_SIZE)
-            .graphicsLayer { this.alpha = alpha }
-            .adjustmentBarPress(
-                enabled = enabled,
-                onPressChanged = { pressed -> currentOnPressChanged(pressed) },
+            .background(
+                color = when {
+                    showContainer -> colors.containerColor
+                    else -> Color.Transparent
+                },
+                shape = CircleShape,
             )
-            .rulerInput(
+            .graphicsLayer { this.alpha = alpha }
+            .adjustmentBarInput(
                 state = state,
                 rangeInfo = ProgressBarRangeInfo(
                     current = value,
@@ -116,6 +122,7 @@ internal fun AdjustmentBar(
                 enabled = enabled,
                 layoutDirection = LocalLayoutDirection.current,
                 interactionSource = resolvedInteractionSource,
+                onPressChanged = { pressed -> currentOnPressChanged(pressed) },
             ),
     ) {
         AdjustmentBarLayers(
@@ -127,8 +134,6 @@ internal fun AdjustmentBar(
             endIcon = endIcon,
             startIconLabel = startIconLabel,
             endIconLabel = endIconLabel,
-            showContainer = showContainer,
-            tint = tint,
             metrics = metrics,
             colors = colors,
             interactionSource = resolvedInteractionSource,
@@ -146,13 +151,12 @@ private fun BoxScope.AdjustmentBarLayers(
     endIcon: ImageVector?,
     startIconLabel: String?,
     endIconLabel: String?,
-    showContainer: Boolean,
-    tint: AdjustmentBarTint,
     metrics: RulerMetrics,
     colors: AdjustmentBarColors,
     interactionSource: InteractionSource,
 ) {
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val tint = rememberAdjustmentBarTint(colors = colors)
     val valueDescription = rememberPercentFormat().format(
         scale.position(value = value) / scale.lastTick,
     )
@@ -174,7 +178,6 @@ private fun BoxScope.AdjustmentBarLayers(
                         scale = scale,
                         window = window,
                         isFocused = isFocused,
-                        showContainer = showContainer,
                         tint = tint,
                         metrics = metrics,
                         colors = colors,
@@ -208,6 +211,28 @@ private fun BoxScope.AdjustmentBarLayers(
                 .size(size = RULER_SIZE.height),
         )
     }
+}
+
+private fun Modifier.adjustmentBarInput(
+    state: AdjustmentBarState,
+    rangeInfo: ProgressBarRangeInfo,
+    enabled: Boolean,
+    layoutDirection: LayoutDirection,
+    interactionSource: MutableInteractionSource,
+    onPressChanged: (Boolean) -> Unit,
+): Modifier {
+    return this
+        .adjustmentBarPress(
+            enabled = enabled,
+            onPressChanged = onPressChanged,
+        )
+        .rulerInput(
+            state = state,
+            rangeInfo = rangeInfo,
+            enabled = enabled,
+            layoutDirection = layoutDirection,
+            interactionSource = interactionSource,
+        )
 }
 
 @Composable

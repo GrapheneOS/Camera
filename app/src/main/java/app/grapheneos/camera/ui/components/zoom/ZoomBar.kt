@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.components.zoom
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,6 +84,10 @@ internal fun ZoomBar(
         interactionSource = resolvedInteractionSource,
         modifier = modifier
             .size(size = RULER_SIZE)
+            .background(
+                color = colors.containerColor,
+                shape = CircleShape,
+            )
             .graphicsLayer { this.alpha = alpha }
             .rulerInput(
                 state = state,

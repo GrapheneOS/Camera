@@ -14,7 +14,6 @@ import androidx.compose.ui.util.lerp
 import app.grapheneos.camera.ui.components.ruler.RulerMetrics
 import app.grapheneos.camera.ui.components.ruler.RulerTickAlignment
 import app.grapheneos.camera.ui.components.ruler.RulerWindow
-import app.grapheneos.camera.ui.components.ruler.drawRulerContainer
 import app.grapheneos.camera.ui.components.ruler.drawRulerFocusRing
 import app.grapheneos.camera.ui.components.ruler.drawRulerIndicator
 import app.grapheneos.camera.ui.components.ruler.drawRulerTicks
@@ -40,7 +39,6 @@ internal fun DrawScope.drawZoomBar(
     metrics: RulerMetrics,
     colors: ZoomBarColors,
 ) {
-    drawRulerContainer(color = colors.containerColor)
     drawRulerTicks(
         position = position,
         scale = scale,

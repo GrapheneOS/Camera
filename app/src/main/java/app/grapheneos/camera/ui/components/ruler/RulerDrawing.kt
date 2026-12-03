@@ -13,13 +13,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-internal fun DrawScope.drawRulerContainer(color: Color) {
-    drawRoundRect(
-        color = color,
-        cornerRadius = CornerRadius(size.height / 2),
-    )
-}
-
 internal fun DrawScope.drawRulerTicks(
     position: Float,
     scale: RulerScale,
