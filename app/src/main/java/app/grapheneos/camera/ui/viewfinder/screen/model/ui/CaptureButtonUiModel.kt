@@ -7,4 +7,5 @@ data class CaptureButtonUiModel(
     val kind: CaptureButtonKind = CaptureButtonKind.Photo(extensionMode = null),
     val enabled: Boolean = true,
     val recordsOnHold: Boolean = false,
+    val isProcessing: Boolean = false,
 )

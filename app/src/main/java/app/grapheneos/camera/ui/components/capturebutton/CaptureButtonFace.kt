@@ -27,6 +27,7 @@ internal fun CaptureButtonFace(
     isFocused: Boolean,
     hasProgress: Boolean,
     coreColor: Color,
+    coreAlpha: () -> Float,
     containerColor: Color,
     focusColor: Color,
     pull: () -> Offset,
@@ -77,7 +78,9 @@ internal fun CaptureButtonFace(
                     drawCore(
                         isHeld = isHeld,
                         isArmed = isArmed,
-                        color = animatedCoreColor,
+                        color = animatedCoreColor.copy(
+                            alpha = animatedCoreColor.alpha * coreAlpha(),
+                        ),
                         coreSize = coreSize,
                         cornerFraction = shape.cornerFraction,
                     )

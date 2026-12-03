@@ -385,12 +385,17 @@ class ViewfinderUiStateMapperTest {
     }
 
     @Test
-    fun captureButton_isDisabledWhileAPictureIsTaken() {
-        val taking = map(
-            capture = ViewfinderCaptureState(picture = PictureTakerState(isTaking = true)),
+    fun captureButton_whileAPictureIsTaken_isDisabledAndProcessesOnlyAnExtension() {
+        val capture = ViewfinderCaptureState(picture = PictureTakerState(isTaking = true))
+        val taking = map(capture = capture)
+        val takingNight = map(
+            mode = CameraMode.NIGHT,
+            capture = capture,
         )
 
         assertFalse(taking.shutterRow.captureButton.enabled)
+        assertFalse(taking.shutterRow.captureButton.isProcessing)
+        assertTrue(takingNight.shutterRow.captureButton.isProcessing)
         assertTrue(taking.isTakingPicture)
         assertTrue(map().shutterRow.captureButton.enabled)
         assertFalse(map().isTakingPicture)
@@ -405,6 +410,7 @@ class ViewfinderUiStateMapperTest {
         )
 
         assertTrue(state.shutterRow.captureButton.enabled)
+        assertFalse(state.shutterRow.captureButton.isProcessing)
     }
 
     @Test
@@ -484,6 +490,7 @@ class ViewfinderUiStateMapperTest {
                 startButton = StartButtonUiModel.Gallery(enabled = false),
                 captureButton = CaptureButtonUiModel(
                     kind = CaptureButtonKind.Video(isRecording = true, includesAudio = true),
+                    isProcessing = true,
                 ),
                 endButton = EndButtonUiModel.LensSwitch(enabled = false),
             ),

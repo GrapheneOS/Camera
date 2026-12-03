@@ -7,18 +7,13 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.grapheneos.camera.R
-import app.grapheneos.camera.ui.components.progress.model.RingProgress
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterCore
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterTone
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
@@ -32,10 +27,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Recordi
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.SettingsAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThumbnailUiModel
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
-
-private val THUMBNAIL_INDICATOR_DELAY = 200.milliseconds
 
 @Composable
 internal fun ShutterRowStartButton(
@@ -81,14 +72,7 @@ private fun GalleryButton(
     val isEmpty = gallery.thumbnail == ThumbnailUiModel.Empty
     val image = remember(shown?.bitmap) { shown?.bitmap?.asImageBitmap() }
     val description = stringResource(R.string.open_gallery)
-    var showsProgress by remember(gallery.isAwaitingThumbnail) { mutableStateOf(false) }
-
-    LaunchedEffect(gallery.isAwaitingThumbnail) {
-        if (gallery.isAwaitingThumbnail) {
-            delay(THUMBNAIL_INDICATOR_DELAY)
-            showsProgress = true
-        }
-    }
+    val progress = rememberWaitingProgress(isWaiting = gallery.isAwaitingThumbnail)
 
     ThumbnailButton(
         image = image,
@@ -96,10 +80,7 @@ private fun GalleryButton(
         modifier = Modifier.semantics { contentDescription = description },
         animateImageChange = shown?.animateChange ?: false,
         enabled = gallery.enabled,
-        progress = when {
-            showsProgress -> RingProgress.Indeterminate
-            else -> RingProgress.None
-        },
+        progress = progress,
         onLongClick = { onAction(CaptureAction.GalleryLongClicked) },
         onLongClickLabel = stringResource(R.string.share_last_capture),
         placeholderIcon = Icons.Rounded.PhotoLibrary.takeIf { isEmpty },
