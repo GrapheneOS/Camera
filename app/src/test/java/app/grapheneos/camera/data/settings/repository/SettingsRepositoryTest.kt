@@ -521,7 +521,7 @@ class SettingsRepositoryTest {
 
     private companion object {
         val MODE = CameraMode.VIDEO
-        val OTHER_MODE = CameraMode.CAMERA
+        val OTHER_MODE = CameraMode.PHOTO
 
         val SLOT = ModeSlot(mode = MODE, lensFacing = LensFacing.BACK)
         val FRONT_SLOT = ModeSlot(mode = MODE, lensFacing = LensFacing.FRONT)

@@ -58,6 +58,11 @@ internal data class RenderedLicense(
     val text: String,
 )
 
+internal data class ExtraLicense(
+    val notice: ExtraNotice,
+    val text: String,
+)
+
 internal data class NoticeBlock(
     val heading: String,
     val body: String,

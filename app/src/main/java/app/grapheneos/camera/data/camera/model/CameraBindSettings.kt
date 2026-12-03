@@ -8,5 +8,6 @@ data class CameraBindSettings(
     val aspectRatio: AspectRatio,
     val photo: PhotoBindSettings?,
     val video: VideoBindSettings?,
+    val quickVideo: QuickVideoBindSettings?,
     val qr: QrBindSettings?,
 )

@@ -1,26 +1,20 @@
 package app.grapheneos.camera.ui.components.overlayiconbutton
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
-import app.grapheneos.camera.ui.components.motion.LocalContentRotation
-import app.grapheneos.camera.ui.components.motion.crossfade
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.PREVIEW_MIC_ICON
 import app.grapheneos.camera.ui.core.preview.PREVIEW_MIC_OFF_ICON
@@ -36,8 +30,6 @@ internal fun OverlayIconToggleButton(
     colors: OverlayIconToggleButtonColors = OverlayIconToggleButtonColors.fromTheme(),
     interactionSource: MutableInteractionSource? = null,
 ) {
-    val rotation = LocalContentRotation.current
-
     FilledIconToggleButton(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -51,20 +43,12 @@ internal fun OverlayIconToggleButton(
         ),
         interactionSource = interactionSource,
     ) {
-        AnimatedContent(
-            targetState = when {
+        CrossfadeIcon(
+            icon = when {
                 checked -> checkedIcon
                 else -> icon
             },
-            modifier = Modifier.graphicsLayer { rotationZ = rotation() },
-            transitionSpec = { crossfade() },
-            contentAlignment = Alignment.Center,
-        ) { shownIcon ->
-            Icon(
-                imageVector = shownIcon,
-                contentDescription = null,
-            )
-        }
+        )
     }
 }
 

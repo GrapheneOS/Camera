@@ -18,6 +18,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.FocusUiModel
 internal fun PreviewFocus(
     focus: FocusUiModel,
     modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
 ) {
     val density = LocalDensity.current
     key(focus.requestId) {
@@ -31,6 +32,7 @@ internal fun PreviewFocus(
                 x = x,
                 y = y,
             ),
+            alpha = alpha,
         )
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -61,6 +62,30 @@ class CaptureButtonTest {
 
         fixture.button().performTouchInput { up() }
         assertEquals(1, fixture.clicks)
+    }
+
+    @Test
+    fun captureButton_touched_vibratesOnceAsItIsPressed() {
+        fixture.setContent()
+
+        fixture.button().performTouchInput { down(center) }
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), fixture.haptics)
+
+        fixture.button().performTouchInput { up() }
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), fixture.haptics)
+    }
+
+    @Test
+    fun captureButton_disabled_doesNotVibrate() {
+        fixture.enabled = false
+        fixture.setContent()
+
+        fixture.button().performTouchInput {
+            down(center)
+            up()
+        }
+
+        assertTrue(fixture.haptics.isEmpty())
     }
 
     @Test

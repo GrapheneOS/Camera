@@ -3,7 +3,7 @@ package app.grapheneos.camera.ui.camerasettings.licenses.model
 internal sealed interface LicensesAction {
 
     data class LibraryClicked(
-        val coordinates: String,
+        val id: String,
     ) : LicensesAction
 
     data object LicenseClosed : LicensesAction

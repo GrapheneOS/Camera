@@ -13,12 +13,16 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -55,6 +59,7 @@ class AdjustmentBarTest {
     private val changes = mutableListOf<Float>()
     private var onPressChanged by mutableStateOf(mockk<(Boolean) -> Unit>(relaxed = true))
     private var finishes = 0
+    private var hasIconLabels = false
 
     @Test
     fun adjustmentBar_heldWithoutDragging_reportsThePressUntilRelease() {
@@ -249,6 +254,26 @@ class AdjustmentBarTest {
     }
 
     @Test
+    fun adjustmentBar_readsTheValueAsAPercentageOfTheRange() {
+        value = -6f
+        setContent()
+
+        bar().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "25%"))
+    }
+
+    @Test
+    fun adjustmentBar_labeledIcons_areButtonsThatStepAndNameTheNewValue() {
+        hasIconLabels = true
+        setContent()
+        val decrease = composeRule.onNodeWithContentDescription(DECREASE_LABEL)
+
+        decrease.performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf(-1f), changes)
+        decrease.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "46%"))
+    }
+
+    @Test
     fun adjustmentBar_startIconTapped_stepsTowardTheStart() {
         setContent()
 
@@ -361,6 +386,8 @@ class AdjustmentBarTest {
                             enabled = enabled,
                             startIcon = PREVIEW_BRIGHTNESS_LOW_ICON,
                             endIcon = PREVIEW_BRIGHTNESS_HIGH_ICON,
+                            startIconLabel = DECREASE_LABEL.takeIf { hasIconLabels },
+                            endIconLabel = INCREASE_LABEL.takeIf { hasIconLabels },
                             onValueChangeFinished = { finishes += 1 },
                             onPressChanged = onPressChanged,
                         )
@@ -417,9 +444,11 @@ class AdjustmentBarTest {
 
     private companion object {
         private const val TAG = "adjustmentBar"
+        private const val DECREASE_LABEL = "Decrease"
+        private const val INCREASE_LABEL = "Increase"
         private const val DRAG_MOVES = 20
         private const val TWO_REPEATS_MILLIS = 250L
         private const val BEFORE_REPEAT_MILLIS = 50L
-        private val TICK_SPACING = 8.75.dp
+        private val TICK_SPACING = 8.dp
     }
 }

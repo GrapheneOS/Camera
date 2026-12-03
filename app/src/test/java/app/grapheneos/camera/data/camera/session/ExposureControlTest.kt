@@ -89,12 +89,14 @@ class ExposureControlTest {
     }
 
     @Test
-    fun failedRequest_restoresTheLastConfirmedValue() {
+    fun failedReset_restoresTheLastConfirmedValue() {
+        every { cameraControl.setExposureCompensationIndex(0) } returns secondResult
         exposureControl.attach(camera)
         exposureControl.setCompensationIndex(3)
         firstResult.set(3)
 
-        exposureControl.setCompensationIndex(6)
+        exposureControl.setCompensationIndex(0)
+        assertEquals(EXPOSURE.copy(compensationIndex = 0), exposureControl.exposure.value)
         secondResult.setException(CameraControl.OperationCanceledException("Camera closed"))
 
         assertEquals(EXPOSURE.copy(compensationIndex = 3), exposureControl.exposure.value)

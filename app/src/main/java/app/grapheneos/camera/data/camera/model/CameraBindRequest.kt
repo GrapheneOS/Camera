@@ -4,10 +4,9 @@ import app.grapheneos.camera.data.core.model.AspectRatio
 
 data class CameraBindRequest(
     val aspectRatio: AspectRatio,
-    val imageCaptureTargetRotation: Int,
     val previewTargetRotation: Int,
-    val photo: PhotoBindSettings?,
+    val photo: PhotoBindRequest?,
     val video: VideoBindSettings?,
-    val lensFeatures: LensFeatures,
+    val quickVideo: QuickVideoBindSettings?,
     val featureGroup: FeatureGroupRequest,
 )

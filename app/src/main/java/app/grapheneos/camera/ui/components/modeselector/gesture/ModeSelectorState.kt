@@ -46,6 +46,11 @@ internal class ModeSelectorState(
             return !isDragging && settleRequest == null
         }
 
+    val targetIndex: Int?
+        get() {
+            return settleRequest?.index
+        }
+
     internal var settleRequest by mutableStateOf<SettleRequest?>(null)
         private set
 
@@ -60,6 +65,7 @@ internal class ModeSelectorState(
         ),
     )
 
+    internal var onSettleStarted: (Int) -> Unit = {}
     internal var onSettled: (Int) -> Unit = {}
 
     internal val dragInteractions: MutableInteractionSource = DragEndInteractions(
@@ -104,7 +110,7 @@ internal class ModeSelectorState(
     }
 
     internal fun select(index: Int) {
-        settleRequest = SettleRequest(index = index)
+        startSettle(index = index)
     }
 
     internal fun anchor(
@@ -143,8 +149,13 @@ internal class ModeSelectorState(
     }
 
     private fun release() {
-        settleRequest = SettleRequest(index = geometry.nearestIndex(position = position))
         isDragging = false
+        startSettle(index = geometry.nearestIndex(position = position))
+    }
+
+    private fun startSettle(index: Int) {
+        settleRequest = SettleRequest(index = index)
+        onSettleStarted(index)
     }
 
     private fun cancel() {
@@ -214,9 +225,11 @@ internal fun ModeSelectorEffects(
     state: ModeSelectorState,
     labels: List<String>,
     selectedIndex: Int,
+    onSettleStarted: (index: Int) -> Unit,
     onModeSelected: (index: Int) -> Unit,
 ) {
     val currentSelectedIndex = rememberUpdatedState(selectedIndex)
+    val currentOnSettleStarted = rememberUpdatedState(onSettleStarted)
     val currentOnModeSelected = rememberUpdatedState(onModeSelected)
 
     SideEffect {
@@ -227,6 +240,9 @@ internal fun ModeSelectorEffects(
     }
 
     DisposableEffect(state) {
+        state.onSettleStarted = { index ->
+            currentOnSettleStarted.value(index)
+        }
         state.onSettled = { index ->
             if (index != currentSelectedIndex.value) {
                 currentOnModeSelected.value(index)
@@ -234,6 +250,7 @@ internal fun ModeSelectorEffects(
         }
         onDispose {
             state.settleNow()
+            state.onSettleStarted = {}
             state.onSettled = {}
         }
     }

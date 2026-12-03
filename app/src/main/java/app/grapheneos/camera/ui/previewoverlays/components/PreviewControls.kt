@@ -1,23 +1,30 @@
 package app.grapheneos.camera.ui.previewoverlays.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import app.grapheneos.camera.ui.components.motion.QUICK_SPEC
 import app.grapheneos.camera.ui.components.motion.revealResizing
 import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
+import app.grapheneos.camera.ui.components.ruler.RULER_SIZE
+import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction as Action
@@ -33,12 +40,17 @@ internal fun PreviewControls(
     zoomRatio: () -> Float,
     onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
 ) {
     val zoom = control as? PreviewControlUiModel.Zoom
     val exposure = control as? PreviewControlUiModel.Exposure
+    val horizontalPadding = when {
+        exposure != null -> OVERLAY_ICON_BUTTON_SIZE + RESET_BUTTON_GAP * 2
+        else -> RESET_BUTTON_GAP
+    }
 
     Column(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer { this.alpha = alpha() },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(space = VALUE_SPACING),
     ) {
@@ -48,14 +60,18 @@ internal fun PreviewControls(
                 zoomRatio = zoomRatio,
             )
         }
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = RULER_SIZE.height),
+        ) {
             PreviewControlContainer(
                 control = control,
                 zoomRatio = zoomRatio,
                 onAction = onAction,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = OVERLAY_ICON_BUTTON_SIZE + RESET_BUTTON_GAP * 2),
+                    .padding(horizontal = horizontalPadding),
             )
             exposure?.let { visibleExposure ->
                 PreviewExposureReset(
@@ -77,8 +93,18 @@ private fun PreviewControlContainer(
     onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val alpha by animateFloatAsState(
+        targetValue = when (control) {
+            null -> 0f
+            else -> 1f
+        },
+        animationSpec = QUICK_SPEC,
+    )
+
     Box(
-        modifier = modifier.clip(shape = CircleShape),
+        modifier = modifier
+            .graphicsLayer { this.alpha = alpha }
+            .clip(shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Spacer(
@@ -113,31 +139,35 @@ private fun PreviewControlContainer(
 @PreviewLightDark
 @Composable
 private fun PreviewControlsPreview() {
-    CameraPreviewViewfinder {
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            verticalArrangement = Arrangement.spacedBy(space = 16.dp),
-        ) {
-            PreviewControls(
-                control = PreviewControlUiModel.Zoom(
-                    range = 0.5f..8f,
-                    presets = persistentListOf(0.5f, 1f, 2f),
-                    isExpanded = true,
-                ),
-                zoomRatio = { 1.5f },
-                onAction = {},
-            )
-            PreviewControls(
-                control = PreviewControlUiModel.Exposure(
-                    value = 0.5f,
-                    range = -2f..2f,
-                    steps = 23,
-                    majorTickInterval = 6,
-                    isResetVisible = true,
-                ),
-                zoomRatio = { 1f },
-                onAction = {},
-            )
+    CameraPreviewColumn {
+        CameraPreviewViewfinder {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                verticalArrangement = Arrangement.spacedBy(space = 16.dp),
+            ) {
+                PreviewControls(
+                    control = PreviewControlUiModel.Zoom(
+                        range = 0.5f..8f,
+                        presets = persistentListOf(0.5f, 1f, 2f),
+                        isExpanded = true,
+                    ),
+                    zoomRatio = { 1.5f },
+                    onAction = {},
+                )
+                for (value in listOf(2f / 3, 0f)) {
+                    PreviewControls(
+                        control = PreviewControlUiModel.Exposure(
+                            value = value,
+                            range = -1f..2f,
+                            steps = 8,
+                            majorTickInterval = 3,
+                            isResetVisible = value != 0f,
+                        ),
+                        zoomRatio = { 1f },
+                        onAction = {},
+                    )
+                }
+            }
         }
     }
 }

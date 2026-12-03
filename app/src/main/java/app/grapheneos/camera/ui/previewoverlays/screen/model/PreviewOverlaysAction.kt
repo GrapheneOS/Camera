@@ -1,7 +1,8 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.model
 
+import androidx.compose.ui.unit.Dp
 import app.grapheneos.camera.data.core.model.DeviceOrientation
-import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
+import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 
 internal sealed interface PreviewOverlaysAction {
@@ -43,9 +44,15 @@ internal sealed interface PreviewOverlaysAction {
         data class PreviewFlashVisibilityChanged(
             val visible: Boolean,
         ) : PreviewAction
+
+        data class PreviewCoveredChanged(
+            val isCovered: Boolean,
+        ) : PreviewAction
     }
 
     sealed interface ExposureAction : PreviewOverlaysAction {
+
+        data object ButtonClicked : ExposureAction
 
         data object ResetClicked : ExposureAction
 
@@ -59,16 +66,6 @@ internal sealed interface PreviewOverlaysAction {
     }
 
     sealed interface ZoomAction : PreviewOverlaysAction {
-
-        data object VolumeKeyReleased : ZoomAction
-
-        data class ZoomKeyPressed(
-            val direction: ZoomDirection,
-        ) : ZoomAction
-
-        data class VolumeKeyPressed(
-            val direction: ZoomDirection,
-        ) : ZoomAction
 
         data object Expanded : ZoomAction
 
@@ -88,8 +85,31 @@ internal sealed interface PreviewOverlaysAction {
 
         data object PreviewPinchFinished : ZoomAction
 
+        data class ShutterDragged(
+            val offset: Dp,
+            val upwardTravel: Dp,
+            val downwardTravel: Dp,
+        ) : ZoomAction
+
         data class ControlPressChanged(
             val isPressed: Boolean,
         ) : ZoomAction
+
+        sealed interface ZoomKeyEvent : ZoomAction {
+
+            val key: ZoomKey
+
+            data class Pressed(
+                override val key: ZoomKey,
+            ) : ZoomKeyEvent
+
+            data class LongPressed(
+                override val key: ZoomKey,
+            ) : ZoomKeyEvent
+
+            data class Released(
+                override val key: ZoomKey,
+            ) : ZoomKeyEvent
+        }
     }
 }

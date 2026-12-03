@@ -8,18 +8,20 @@ import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.media.model.CapturedItem
 import app.grapheneos.camera.data.media.model.CapturedItemType
-import app.grapheneos.camera.data.media.repository.CapturedItemRepository
 import app.grapheneos.camera.data.settings.model.CameraSettings
-import app.grapheneos.camera.data.sound.model.CameraSound
-import app.grapheneos.camera.domain.camera.usecase.BlinkTimerLight
+import app.grapheneos.camera.domain.capture.coordinator.PictureTaker
+import app.grapheneos.camera.domain.capture.coordinator.SelfTimer
 import app.grapheneos.camera.domain.capture.model.CapturePreviewResult
 import app.grapheneos.camera.domain.capture.model.CapturedImageEvent
 import app.grapheneos.camera.domain.capture.model.ImageSaverException
-import app.grapheneos.camera.domain.capture.usecase.CaptureImage
+import app.grapheneos.camera.domain.capture.model.PictureTakerState
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
+import app.grapheneos.camera.domain.capture.model.TakePictureRequest
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.domain.capture.usecase.CapturePreviewImage
 import app.grapheneos.camera.domain.capture.usecase.NotifyPictureSaveFailed
 import app.grapheneos.camera.domain.capture.usecase.StoreCapturedPreview
-import app.grapheneos.camera.domain.sound.usecase.PlayCameraSound
 import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.collectNavEvents
 import app.grapheneos.camera.testutil.immediateScope
@@ -30,31 +32,27 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderDialog
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import app.grapheneos.camera.util.printStackTraceToString
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.coVerifyOrder
 import io.mockk.every
-import io.mockk.just
 import io.mockk.mockk
-import io.mockk.runs
 import io.mockk.slot
+import io.mockk.verify
 import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -69,16 +67,34 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderCaptureDelegateTest {
 
-    private val captureImage = mockk<CaptureImage>()
+    private val pictureState = MutableStateFlow(PictureTakerState())
+    private val pictureEvents = MutableSharedFlow<CapturedImageEvent>()
+    private val pictureTaker = mockk<PictureTaker>(relaxed = true) {
+        every { state } returns pictureState
+        every { events } returns pictureEvents
+        every { take(any()) } answers {
+            pictureState.value = PictureTakerState(isTaking = true)
+            true
+        }
+    }
+
+    private val timerState = MutableStateFlow<SelfTimerState>(SelfTimerState.Inactive)
+    private val timerDuration = slot<Duration>()
+    private val onTimerFinished = slot<() -> Unit>()
+    private val selfTimer = mockk<SelfTimer>(relaxed = true) {
+        every { state } returns timerState
+        every { start(any(), capture(timerDuration), any(), capture(onTimerFinished)) } answers {
+            timerState.value = SelfTimerState.Running(
+                remaining = timerDuration.captured,
+                total = timerDuration.captured,
+            )
+        }
+        every { cancel() } answers { timerState.value = SelfTimerState.Inactive }
+    }
+
     private val capturePreviewImage = mockk<CapturePreviewImage>()
     private val storeCapturedPreview = mockk<StoreCapturedPreview>()
-    private val capturedItemRepository = mockk<CapturedItemRepository>()
     private val notifyPictureSaveFailed = mockk<NotifyPictureSaveFailed>(relaxed = true)
-    private val playCameraSound = mockk<PlayCameraSound>(relaxed = true)
-    private val blinkTimerLight = mockk<BlinkTimerLight>(relaxed = true)
-
-    private val onCaptureEvent = slot<(CapturedImageEvent) -> Unit>()
-    private val captureFinished = CompletableDeferred<Unit>()
 
     private val stateHolder = viewfinderStateHolder(mode = CameraMode.VIDEO)
 
@@ -97,20 +113,21 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
-    fun onScreenDestroyed_keepsTheResultAndTheHeldShutter() {
+    fun onScreenDestroyed_keepsTheResultAndTheHeldShutterButDropsTheCountdown() {
         runTest {
             val result = ViewfinderCaptureResult.Photo(image = createBitmap(1, 1))
             val delegate = createDelegate()
 
-            delegate.holdShutter()
             delegate.showResult(result)
             delegate.startSelfTimer()
+            delegate.holdShutter()
             delegate.onScreenDestroyed()
 
             assertEquals(
                 ViewfinderCaptureState(result = result, isShutterHeld = true),
                 capture(),
             )
+            verify(exactly = 1) { selfTimer.cancel() }
         }
     }
 
@@ -143,7 +160,6 @@ class ViewfinderCaptureDelegateTest {
 
             delegate.takePreviewPicture()
 
-            assertFalse(capture().isSavingPicture)
             assertEquals(listOf(ViewfinderCaptureEvent.PhotoCaptured(bitmap)), events)
             assertEquals(listOf(Effect.ShowMessage(R.string.image_captured_successfully)), effects)
         }
@@ -158,7 +174,6 @@ class ViewfinderCaptureDelegateTest {
 
             delegate.takePreviewPicture()
 
-            assertFalse(capture().isSavingPicture)
             assertEquals(listOf(Effect.CaptureResult.PhotoFailed), effects)
         }
     }
@@ -262,6 +277,51 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
+    fun cancelSession_closesACaptureSession() {
+        runTest {
+            val delegate = createDelegate()
+            val effects = collectEffects(stateHolder)
+            stateHolder.update { it.copy(isCaptureSession = true) }
+
+            delegate.cancelSession()
+
+            assertEquals(listOf(Effect.CaptureResult.Cancelled), effects)
+        }
+    }
+
+    @Test
+    fun cancelSession_outsideACaptureSession_doesNothing() {
+        runTest {
+            val delegate = createDelegate()
+            val effects = collectEffects(stateHolder)
+
+            delegate.cancelSession()
+
+            assertTrue(effects.isEmpty())
+        }
+    }
+
+    @Test
+    fun cancelSession_whileRecording_doesNothing() {
+        runTest {
+            val delegate = createDelegate()
+            val effects = collectEffects(stateHolder)
+            stateHolder.update {
+                it.copy(
+                    isCaptureSession = true,
+                    recording = ViewfinderRecordingState(
+                        operation = VideoRecordingState.Recording(),
+                    ),
+                )
+            }
+
+            delegate.cancelSession()
+
+            assertTrue(effects.isEmpty())
+        }
+    }
+
+    @Test
     fun playResult_opensTheRecordingInThePlayer() {
         runTest {
             val delegate = createDelegate()
@@ -288,51 +348,98 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
-    fun captured_releasesTheShutterAndSoundsItBeforeFlashingThePreview() {
+    fun takePicture_handsTheTakerWhatTheScreenAsksFor() {
         runTest {
             val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
+            stateHolder.update {
+                it.copy(
+                    settings = CameraSettings(
+                        keepSelfiesAsSeen = true,
+                        removeExifAfterCapture = true,
+                    ),
+                )
+            }
 
             delegate.takePicture()
-            assertTrue(capture().isTakingPicture)
 
-            emitCaptureEvent(CapturedImageEvent.Captured)
-
-            assertFalse(capture().isTakingPicture)
-            assertTrue(capture().isSavingPicture)
-            assertEquals(listOf(Effect.FlashPreview(selfIlluminate = false)), effects)
-            coVerify(exactly = 1) { playCameraSound(CameraSound.SHUTTER) }
+            verify(exactly = 1) {
+                pictureTaker.take(
+                    TakePictureRequest(
+                        includeLocation = false,
+                        saveAsPreviewed = true,
+                        removeExif = true,
+                    ),
+                )
+            }
+            assertEquals(PictureTakerState(isTaking = true), capture().picture)
         }
     }
 
     @Test
-    fun thumbnailReady_finishesTheSaveAndHandsTheThumbnailOn() {
+    fun thumbnails_areMadeOnlyForAScreenAtItsSize() {
+        runTest {
+            val delegate = createDelegate()
+            verify(exactly = 1) {
+                pictureTaker.setThumbnailSize(ThumbnailSize(width = 1, height = 2))
+            }
+
+            delegate.onScreenDestroyed()
+
+            verify(exactly = 1) { pictureTaker.setThumbnailSize(null) }
+        }
+    }
+
+    @Test
+    fun theTakersState_isWhatTheViewfinderShows() {
+        runTest {
+            createDelegate()
+
+            pictureState.value = PictureTakerState(isAwaitingThumbnail = true)
+
+            assertEquals(PictureTakerState(isAwaitingThumbnail = true), capture().picture)
+        }
+    }
+
+    @Test
+    fun cancelPictureCapture_reachesTheTaker() {
+        runTest {
+            val delegate = createDelegate()
+
+            delegate.cancelPictureCapture()
+
+            verify(exactly = 1) { pictureTaker.cancel() }
+        }
+    }
+
+    @Test
+    fun captured_flashesThePreview() {
+        runTest {
+            createDelegate()
+            val effects = collectEffects(stateHolder)
+
+            pictureEvents.emit(CapturedImageEvent.Captured)
+
+            assertEquals(listOf(Effect.FlashPreview(selfIlluminate = false)), effects)
+        }
+    }
+
+    @Test
+    fun thumbnails_areHandedOnEvenWithoutAnImage() {
         runTest {
             val delegate = createDelegate()
             val events = collectEvents(delegate)
             val thumbnail = createBitmap(1, 1)
 
-            delegate.takePicture()
-            emitCaptureEvent(CapturedImageEvent.Captured)
-            emitCaptureEvent(CapturedImageEvent.ThumbnailReady(thumbnail = thumbnail))
+            pictureEvents.emit(CapturedImageEvent.ThumbnailReady(thumbnail = thumbnail))
+            pictureEvents.emit(CapturedImageEvent.ThumbnailReady(thumbnail = null))
 
-            assertFalse(capture().isSavingPicture)
-            assertEquals(listOf(ViewfinderCaptureEvent.ThumbnailReady(thumbnail)), events)
-        }
-    }
-
-    @Test
-    fun aPictureThatCannotBeDecoded_stillFinishesTheSaveWithoutAThumbnail() {
-        runTest {
-            val delegate = createDelegate()
-            val events = collectEvents(delegate)
-
-            delegate.takePicture()
-            emitCaptureEvent(CapturedImageEvent.Captured)
-            emitCaptureEvent(CapturedImageEvent.ThumbnailReady(thumbnail = null))
-
-            assertFalse(capture().isSavingPicture)
-            assertEquals(listOf(ViewfinderCaptureEvent.ThumbnailReady(thumbnail = null)), events)
+            assertEquals(
+                listOf(
+                    ViewfinderCaptureEvent.ThumbnailReady(thumbnail),
+                    ViewfinderCaptureEvent.ThumbnailReady(thumbnail = null),
+                ),
+                events,
+            )
         }
     }
 
@@ -342,9 +449,8 @@ class ViewfinderCaptureDelegateTest {
             val delegate = createDelegate()
             val events = collectEvents(delegate)
 
-            delegate.takePicture()
-            emitCaptureEvent(CapturedImageEvent.StorageLocationNotFound)
-            emitCaptureEvent(CapturedImageEvent.Saved(item = ITEM))
+            pictureEvents.emit(CapturedImageEvent.StorageLocationNotFound)
+            pictureEvents.emit(CapturedImageEvent.Saved(item = ITEM))
 
             assertEquals(
                 listOf(
@@ -357,25 +463,12 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
-    fun aSavedPicture_isStoredAsTheLastCaptureWithNobodyListening() {
-        runTest {
-            val delegate = createDelegate()
-
-            delegate.takePicture()
-            emitCaptureEvent(CapturedImageEvent.Saved(item = ITEM))
-
-            coVerify(exactly = 1) { capturedItemRepository.saveLastCapturedItem(ITEM) }
-        }
-    }
-
-    @Test
     fun locationUnavailable_saysSo() {
         runTest {
-            val delegate = createDelegate()
+            createDelegate()
             val effects = collectEffects(stateHolder)
 
-            delegate.takePicture()
-            emitCaptureEvent(CapturedImageEvent.LocationUnavailable)
+            pictureEvents.emit(CapturedImageEvent.LocationUnavailable)
 
             assertEquals(listOf(Effect.ShowMessage(R.string.location_unavailable)), effects)
         }
@@ -388,12 +481,10 @@ class ViewfinderCaptureDelegateTest {
             val cause = IOException("no camera")
             delegate.onScreenStarted()
 
-            delegate.takePicture()
-            emitCaptureEvent(
+            pictureEvents.emit(
                 CapturedImageEvent.CaptureFailed(errorCode = CAPTURE_ERROR_CODE, cause = cause),
             )
 
-            assertFalse(capture().isSavingPicture)
             assertEquals(
                 ViewfinderDialog.PictureFailure(
                     cause = PictureFailureCause.Capture(errorCode = CAPTURE_ERROR_CODE),
@@ -414,8 +505,7 @@ class ViewfinderCaptureDelegateTest {
             delegate.onScreenStarted()
             delegate.onScreenStopped()
 
-            delegate.takePicture()
-            emitCaptureEvent(
+            pictureEvents.emit(
                 CapturedImageEvent.CaptureFailed(
                     errorCode = CAPTURE_ERROR_CODE,
                     cause = IOException("no camera"),
@@ -433,11 +523,8 @@ class ViewfinderCaptureDelegateTest {
             val delegate = createDelegate()
             delegate.onScreenStarted()
 
-            delegate.takePicture()
-            emitCaptureEvent(CapturedImageEvent.Captured)
-            emitCaptureEvent(saveFailure(alreadyReported = false))
+            pictureEvents.emit(saveFailure(alreadyReported = false))
 
-            assertFalse(capture().isSavingPicture)
             val failure = stateHolder.state.value.dialog as ViewfinderDialog.PictureFailure
             assertEquals(PictureFailureCause.Save(stage = SAVE_FAILURE_STAGE), failure.cause)
             coVerify(exactly = 0) { notifyPictureSaveFailed() }
@@ -451,11 +538,9 @@ class ViewfinderCaptureDelegateTest {
             val effects = collectEffects(stateHolder)
             delegate.onScreenStarted()
 
-            delegate.takePicture()
-            emitCaptureEvent(CapturedImageEvent.Captured)
-            emitCaptureEvent(saveFailure(alreadyReported = true))
+            pictureEvents.emit(saveFailure(alreadyReported = true))
 
-            assertEquals(Effect.ShowMessage(R.string.unable_to_save_image), effects.last())
+            assertEquals(listOf(Effect.ShowMessage(R.string.unable_to_save_image)), effects)
             assertNull(stateHolder.state.value.dialog)
         }
     }
@@ -463,11 +548,10 @@ class ViewfinderCaptureDelegateTest {
     @Test
     fun saveFailed_offScreen_postsANotificationInstead() {
         runTest {
-            val delegate = createDelegate()
+            createDelegate()
             val effects = collectEffects(stateHolder)
 
-            delegate.takePicture()
-            emitCaptureEvent(saveFailure(alreadyReported = false))
+            pictureEvents.emit(saveFailure(alreadyReported = false))
 
             coVerify(exactly = 1) { notifyPictureSaveFailed() }
             assertTrue(effects.isEmpty())
@@ -475,54 +559,39 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
-    fun takePicture_thatEndsWithoutAnyEvent_stillReleasesTheShutter() {
+    fun startSelfTimer_countsTheSetDurationDownAndSaysWhenItEnds() {
         runTest {
             val delegate = createDelegate()
-
-            delegate.takePicture()
-            assertTrue(capture().isTakingPicture)
-
-            captureFinished.complete(Unit)
-
-            assertFalse(capture().isTakingPicture)
-        }
-    }
-
-    @Test
-    fun cancelPictureCapture_keepsTheFailureItCausesQuiet() {
-        runTest {
-            val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
-            delegate.onScreenStarted()
-
-            delegate.takePicture()
-            delegate.cancelPictureCapture()
-            emitCaptureEvent(
-                CapturedImageEvent.CaptureFailed(errorCode = 1, cause = IOException("cancelled")),
-            )
-
-            assertFalse(capture().isTakingPicture)
-            assertTrue(effects.isEmpty())
-            assertNull(stateHolder.state.value.dialog)
-        }
-    }
-
-    @Test
-    fun cancelPictureCapture_beforeTheRequestIsMade_takesNoPicture() {
-        runTest {
-            val storageLocationRead = CompletableDeferred<Unit>()
-            val delegate = createDelegate()
-            every { capturedItemRepository.storageLocation } returns flow {
-                storageLocationRead.await()
-                emit(STORAGE_LOCATION)
+            val events = collectEvents(delegate)
+            stateHolder.update {
+                it.copy(
+                    settings = CameraSettings(
+                        selfTimerDuration = SELF_TIMER,
+                        timerLight = true,
+                    ),
+                )
             }
 
-            delegate.takePicture()
-            delegate.cancelPictureCapture()
-            storageLocationRead.complete(Unit)
+            delegate.startSelfTimer()
 
-            coVerify(exactly = 0) { captureImage(any(), any(), any()) }
-            assertFalse(capture().isTakingPicture)
+            verify(exactly = 1) {
+                selfTimer.start(
+                    scope = any(),
+                    duration = SELF_TIMER,
+                    blinksLight = true,
+                    onFinished = any(),
+                )
+            }
+            assertEquals(
+                SelfTimerState.Running(remaining = SELF_TIMER, total = SELF_TIMER),
+                capture().selfTimer,
+            )
+
+            timerState.value = SelfTimerState.Inactive
+            onTimerFinished.captured()
+
+            assertEquals(SelfTimerState.Inactive, capture().selfTimer)
+            assertEquals(listOf(ViewfinderCaptureEvent.SelfTimerFinished), events)
         }
     }
 
@@ -536,112 +605,28 @@ class ViewfinderCaptureDelegateTest {
             delegate.holdShutter()
 
             delegate.startSelfTimer()
-
             assertFalse(capture().isSelfTimerRunning())
 
             advanceTimeBy(1.seconds)
             runCurrent()
             delegate.startSelfTimer()
 
-            assertEquals(SELF_TIMER, capture().selfTimerRemaining)
+            assertTrue(capture().isSelfTimerRunning())
         }
     }
 
     @Test
-    fun selfTimer_withTimerLight_blinksOnceThenTwiceAndLeavesTheLastSecondDark() {
-        runTest {
-            val delegate = createDelegate()
-            stateHolder.update {
-                it.copy(settings = CameraSettings(selfTimerDuration = 5.seconds, timerLight = true))
-            }
-
-            delegate.startSelfTimer()
-            advanceTimeBy(5.seconds)
-            runCurrent()
-
-            coVerifyOrder {
-                blinkTimerLight(1)
-                blinkTimerLight(1)
-                blinkTimerLight(2)
-                blinkTimerLight(2)
-            }
-            coVerify(exactly = 4) { blinkTimerLight(any()) }
-        }
-    }
-
-    @Test
-    fun selfTimer_withoutTimerLight_neverBlinks() {
+    fun cancelSelfTimer_stopsTheCountdownAtOnce() {
         runTest {
             val delegate = createDelegate()
             stateHolder.update {
                 it.copy(settings = CameraSettings(selfTimerDuration = SELF_TIMER))
             }
-
             delegate.startSelfTimer()
-            advanceTimeBy(SELF_TIMER)
-            runCurrent()
-
-            coVerify(exactly = 0) { blinkTimerLight(any()) }
-        }
-    }
-
-    @Test
-    fun selfTimer_countsDownOneSecondApartAndThenFinishes() {
-        runTest {
-            val delegate = createDelegate()
-            val events = collectEvents(delegate)
-            val timeline = mutableListOf<Pair<Duration?, Long>>()
-            stateHolder.update {
-                it.copy(settings = CameraSettings(selfTimerDuration = SELF_TIMER))
-            }
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-                stateHolder.state.collect { state ->
-                    timeline += state.capture.selfTimerRemaining to currentTime
-                }
-            }
-
-            delegate.startSelfTimer()
-
-            advanceTimeBy(SELF_TIMER)
-            runCurrent()
-
-            assertEquals(
-                listOf(
-                    null to 0L,
-                    3.seconds to 0L,
-                    2.seconds to 1_000L,
-                    1.seconds to 2_000L,
-                    null to 3_000L,
-                ),
-                timeline,
-            )
-            assertEquals(listOf(ViewfinderCaptureEvent.SelfTimerFinished), events)
-            coVerifyOrder {
-                playCameraSound(CameraSound.TIMER_TICK)
-                playCameraSound(CameraSound.TIMER_TICK)
-                playCameraSound(CameraSound.TIMER_FINAL_SECOND)
-            }
-        }
-    }
-
-    @Test
-    fun selfTimer_isRunningUntilCancelled() {
-        runTest {
-            val delegate = createDelegate()
-            val events = collectEvents(delegate)
-            stateHolder.update {
-                it.copy(settings = CameraSettings(selfTimerDuration = SELF_TIMER))
-            }
-
-            delegate.startSelfTimer()
-            assertEquals(SELF_TIMER, capture().selfTimerRemaining)
 
             delegate.cancelSelfTimer()
-            advanceTimeBy(SELF_TIMER)
-            runCurrent()
 
-            assertNull(capture().selfTimerRemaining)
-            assertTrue(events.isEmpty())
+            assertEquals(SelfTimerState.Inactive, capture().selfTimer)
         }
     }
 
@@ -658,30 +643,6 @@ class ViewfinderCaptureDelegateTest {
 
             assertEquals(listOf(ViewfinderCaptureState()), states)
         }
-    }
-
-    @Test
-    fun screenDestroyed_dropsTheCountdownWithoutFinishingIt() {
-        runTest {
-            val delegate = createDelegate()
-            val events = collectEvents(delegate)
-            stateHolder.update {
-                it.copy(settings = CameraSettings(selfTimerDuration = SELF_TIMER))
-            }
-
-            delegate.startSelfTimer()
-            delegate.onScreenDestroyed()
-
-            advanceTimeBy(SELF_TIMER)
-            runCurrent()
-
-            assertNull(capture().selfTimerRemaining)
-            assertTrue(events.isEmpty())
-        }
-    }
-
-    private fun emitCaptureEvent(event: CapturedImageEvent) {
-        onCaptureEvent.captured(event)
     }
 
     private fun saveFailure(alreadyReported: Boolean): CapturedImageEvent {
@@ -708,34 +669,30 @@ class ViewfinderCaptureDelegateTest {
     }
 
     private fun TestScope.createDelegate(): ViewfinderCaptureDelegate {
-        coEvery { captureImage(any(), any(), capture(onCaptureEvent)) } coAnswers {
-            captureFinished.await()
-        }
-        every { capturedItemRepository.storageLocation } returns flowOf(STORAGE_LOCATION)
-        coEvery { capturedItemRepository.saveLastCapturedItem(any()) } just runs
-
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val delegate = ViewfinderCaptureDelegateImpl(
-            captureImage = captureImage,
+            pictureTaker = pictureTaker,
+            selfTimer = selfTimer,
             capturePreviewImage = capturePreviewImage,
             storeCapturedPreview = storeCapturedPreview,
-            capturedItemRepository = capturedItemRepository,
             notifyPictureSaveFailed = notifyPictureSaveFailed,
-            playCameraSound = playCameraSound,
-            blinkTimerLight = blinkTimerLight,
             applicationScope = backgroundScope,
-            mainDispatcher = UnconfinedTestDispatcher(testScheduler),
-            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
+            mainDispatcher = dispatcher,
+            defaultDispatcher = dispatcher,
         )
 
         delegate.bind(
             scope = immediateScope(),
             stateHolder = stateHolder,
         )
+        backgroundScope.launch(dispatcher) {
+            delegate.trackCapture()
+        }
         delegate.onScreenCreated(
             ViewfinderHost(
                 previewTarget = mockk(relaxed = true),
                 previewFrames = mockk(relaxed = true),
-                thumbnailSize = ThumbnailSize(width = 1, height = 1),
+                thumbnailSize = ThumbnailSize(width = 1, height = 2),
             ),
         )
 
@@ -743,7 +700,6 @@ class ViewfinderCaptureDelegateTest {
     }
 
     private companion object {
-        const val STORAGE_LOCATION = "MediaStore"
         const val CAPTURE_ERROR_CODE = 2
         const val SAVE_FAILURE_STAGE = "FILE_WRITE"
 

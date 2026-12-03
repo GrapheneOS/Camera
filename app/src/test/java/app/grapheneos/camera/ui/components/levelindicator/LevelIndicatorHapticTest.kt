@@ -26,6 +26,7 @@ class LevelIndicatorHapticTest {
     private var mode by mutableStateOf(LevelIndicatorMode.Horizon)
     private var roll by mutableFloatStateOf(3f)
     private var pitch by mutableFloatStateOf(0f)
+    private var alpha by mutableFloatStateOf(1f)
     private val hapticFeedback = mockk<HapticFeedback>(relaxed = true)
 
     @Test
@@ -35,6 +36,34 @@ class LevelIndicatorHapticTest {
         roll = 0f
         composeRule.waitForIdle()
 
+        verify(exactly = 1) { hapticFeedback.performHapticFeedback(any()) }
+    }
+
+    @Test
+    fun fadingLevel_remainsSilentUntilAlignmentIsReachedAgainAfterShowing() {
+        setContent()
+        alpha = 0.5f
+        composeRule.waitForIdle()
+
+        roll = 0f
+        composeRule.waitForIdle()
+        verify(exactly = 0) { hapticFeedback.performHapticFeedback(any()) }
+
+        alpha = 0f
+        roll = 3f
+        composeRule.waitForIdle()
+        roll = 0f
+        composeRule.waitForIdle()
+        verify(exactly = 0) { hapticFeedback.performHapticFeedback(any()) }
+
+        alpha = 1f
+        composeRule.waitForIdle()
+        verify(exactly = 0) { hapticFeedback.performHapticFeedback(any()) }
+
+        roll = 3f
+        composeRule.waitForIdle()
+        roll = 0f
+        composeRule.waitForIdle()
         verify(exactly = 1) { hapticFeedback.performHapticFeedback(any()) }
     }
 
@@ -106,6 +135,7 @@ class LevelIndicatorHapticTest {
                         mode = mode,
                         roll = { roll },
                         pitch = { pitch },
+                        alpha = { alpha },
                     )
                 }
             }

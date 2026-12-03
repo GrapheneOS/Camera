@@ -4,12 +4,14 @@ import android.net.Uri
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.media.model.CapturedItem
 import app.grapheneos.camera.data.media.model.CapturedItemType
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.DialogAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -30,8 +32,7 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(RecordingAction.RecordingRequested)
 
-            verifyOrder {
-                recordingDelegate.requestRecording()
+            verify(exactly = 1) {
                 recordingDelegate.prepareRecording(
                     includeLocation = false,
                     outputUri = null,
@@ -56,12 +57,16 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
             viewModel.onAction(CaptureAction.CaptureKeyPressed)
             viewModel.onAction(RecordingAction.RecordingRequested)
 
-            verify(exactly = 0) { recordingDelegate.requestRecording() }
+            verify(exactly = 0) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
 
             stateHolder.update { it.copy(capture = it.capture.copy(isShutterHeld = false)) }
             viewModel.onAction(RecordingAction.RecordingRequested)
 
-            verify(exactly = 1) { recordingDelegate.requestRecording() }
+            verify(exactly = 1) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
         }
     }
 
@@ -71,7 +76,7 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
             val viewModel = createViewModel()
             stateHolder.update {
                 it.copy(
-                    recording = it.recording.copy(phase = RecordingPhase.RECORDING),
+                    recording = it.recording.copy(operation = VideoRecordingState.Recording()),
                     capture = it.capture.copy(isShutterHeld = true),
                 )
             }
@@ -98,7 +103,6 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
                     outputUri = any(),
                 )
             }
-            verify(exactly = 1) { recordingDelegate.markStopped() }
         }
     }
 
@@ -112,6 +116,20 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
 
             verify(exactly = 0) { recordingDelegate.startPreparedRecording() }
             verify(exactly = 1) { recordingDelegate.requestStop() }
+        }
+    }
+
+    @Test
+    fun readyToStart_ofAQuickVideo_doesNotWaitForTheMicrophone() {
+        runTest {
+            every { permissionDelegate.requestMissingMicrophone() } returns true
+            createViewModel()
+            setQuickVideo(QuickVideoPhase.Held(QuickVideoInput.SHUTTER))
+
+            recordingEvents.emit(ViewfinderRecordingEvent.ReadyToStart)
+
+            verify(exactly = 0) { permissionDelegate.requestMissingMicrophone() }
+            verify(exactly = 1) { recordingDelegate.startPreparedRecording() }
         }
     }
 
@@ -135,7 +153,9 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
             val viewModel = createViewModel()
             viewModel.onAction(LifecycleAction.PreviewStreamingStarted)
 
-            verify(exactly = 1) { recordingDelegate.requestRecording() }
+            verify(exactly = 1) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
         }
     }
 
@@ -150,7 +170,7 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
             verifyOrder {
                 dialogDelegate.close()
                 settingsDelegate.setIncludeAudio(false)
-                recordingDelegate.requestRecording()
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
             }
         }
     }
@@ -164,7 +184,9 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(RecordingAction.RecordingRequested)
 
-            verify(exactly = 0) { recordingDelegate.requestRecording() }
+            verify(exactly = 0) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
         }
     }
 
@@ -173,17 +195,17 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
         runTest {
             val viewModel = createViewModel()
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
 
             viewModel.onAction(RecordingAction.RecordingPauseToggled(paused = true))
-            viewModel.onAction(RecordingAction.MuteToggleClicked)
+            viewModel.onAction(RecordingAction.MuteToggled(muted = true))
             viewModel.onAction(RecordingAction.StartSoundPlayed(recordingId = 12))
             viewModel.onAction(RecordingAction.RecordingStopRequested)
 
             verifyOrder {
                 recordingDelegate.setPaused(paused = true)
-                recordingDelegate.toggleMute()
+                recordingDelegate.setMuted(muted = true)
                 recordingDelegate.onStartSoundPlayed(recordingId = 12)
                 recordingDelegate.requestStop()
             }
@@ -206,7 +228,7 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
         runTest {
             val viewModel = createViewModel()
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
 
             viewModel.onAction(LifecycleAction.ScreenStopped)
@@ -243,7 +265,7 @@ class ViewfinderViewModelRecordingTest : ViewfinderViewModelTestBase() {
 
             verifyOrder {
                 galleryDelegate.recordCapturedItem(item)
-                galleryDelegate.refreshThumbnail()
+                galleryDelegate.showRecordingThumbnail(item)
             }
         }
     }

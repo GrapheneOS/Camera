@@ -45,6 +45,7 @@ private suspend fun AwaitPointerEventScope.trackPress(
     var isReleased = false
 
     interactionSource.tryEmit(press)
+    listener.onPress()
     try {
         isReleased = when {
             listener.trigger == CaptureButtonTrigger.Press -> {

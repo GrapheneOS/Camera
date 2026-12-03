@@ -65,6 +65,7 @@ internal class GalleryIntentsImpl @Inject constructor() : GalleryIntents {
         lastCapturedItem: CapturedItem?,
     ) {
         val intent = Intent(activity, screen)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtras(cameraEntryPointArguments(entryPoint))
             .putExtras(
                 galleryArguments(

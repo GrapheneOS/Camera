@@ -1,19 +1,27 @@
 package app.grapheneos.camera.ui.components.overlayiconbutton
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.motion.LocalContentRotation
+import app.grapheneos.camera.ui.components.motion.animateEnabledAlpha
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.PREVIEW_RESTART_ICON
 
@@ -25,25 +33,36 @@ internal fun OverlayIconButton(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     colors: OverlayIconButtonColors = OverlayIconButtonColors.fromTheme(),
     interactionSource: MutableInteractionSource? = null,
 ) {
     val rotation = LocalContentRotation.current
+    val alpha by animateEnabledAlpha(enabled = enabled)
 
-    FilledIconButton(
-        onClick = onClick,
-        modifier = modifier.size(size = OVERLAY_ICON_BUTTON_SIZE),
-        enabled = enabled,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = colors.containerColor,
-            contentColor = colors.contentColor,
-        ),
-        interactionSource = interactionSource,
+    Box(
+        modifier = modifier
+            .size(size = OVERLAY_ICON_BUTTON_SIZE)
+            .clip(shape = IconButtonDefaults.filledShape)
+            .background(color = colors.containerColor)
+            .graphicsLayer { this.alpha = alpha }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = ripple(color = colors.contentColor),
+                enabled = enabled,
+                role = Role.Button,
+                onLongClickLabel = onLongClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.graphicsLayer { rotationZ = rotation() },
+            tint = colors.contentColor,
         )
     }
 }

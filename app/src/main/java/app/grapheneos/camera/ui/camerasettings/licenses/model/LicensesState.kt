@@ -4,5 +4,5 @@ import app.grapheneos.camera.data.licenses.model.OpenSourceLicenses
 
 internal data class LicensesState(
     val licenses: OpenSourceLicenses = OpenSourceLicenses(),
-    val openCoordinates: String? = null,
+    val openLibraryId: String? = null,
 )

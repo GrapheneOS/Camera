@@ -19,7 +19,8 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-private val LABEL_GAP = 6.dp
+private val CHIP_HEIGHT = 32.dp
+private val LABEL_GAP = 4.dp
 
 @Composable
 internal fun TimerChip(
@@ -31,6 +32,7 @@ internal fun TimerChip(
     ValueChip(
         modifier = modifier,
         colors = colors,
+        minHeight = CHIP_HEIGHT,
     ) { textStyle ->
         AnimatedContent(
             targetState = label,

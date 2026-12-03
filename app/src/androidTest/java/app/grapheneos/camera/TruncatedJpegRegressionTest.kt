@@ -14,6 +14,7 @@ import app.grapheneos.camera.domain.capture.model.CaptureImageRequest
 import app.grapheneos.camera.domain.capture.model.CaptureMetadata
 import app.grapheneos.camera.domain.capture.model.CapturedImageEvent
 import app.grapheneos.camera.domain.capture.model.StoreCapturedImageResult
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.capture.usecase.StoreCapturedImage
 import io.mockk.CapturingSlot
 import io.mockk.coEvery
@@ -129,12 +130,15 @@ class TruncatedJpegRegressionTest {
                 includeLocation = false,
                 saveAsPreviewed = false,
                 removeExif = false,
-                targetThumbnailWidth = THUMBNAIL_SIZE,
-                targetThumbnailHeight = THUMBNAIL_SIZE,
             ),
             metadata = CaptureMetadata(),
             jpegQuality = JPEG_QUALITY,
-            needsThumbnail = { true },
+            thumbnailSize = {
+                ThumbnailSize(
+                    width = THUMBNAIL_SIZE,
+                    height = THUMBNAIL_SIZE,
+                )
+            },
             onEvent = onEvent,
             storeCapturedImage = storeCapturedImage,
             exifMapper = CapturedImageExifMapperImpl(),

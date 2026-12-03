@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.motion.MORPH_SPEC
 import app.grapheneos.camera.ui.components.shuttercore.animateShutterCoreShape
-import app.grapheneos.camera.ui.components.shuttercore.drawShutterCore
 import app.grapheneos.camera.ui.components.shuttercore.model.ShutterCore
 
 private val FOCUS_RING_WIDTH = 3.dp
@@ -24,9 +23,11 @@ internal fun CaptureButtonFace(
     core: ShutterCore,
     isPressed: Boolean,
     isHeld: Boolean,
+    isArmed: Boolean,
     isFocused: Boolean,
     hasProgress: Boolean,
     coreColor: Color,
+    coreAlpha: () -> Float,
     containerColor: Color,
     focusColor: Color,
     pull: () -> Offset,
@@ -35,6 +36,7 @@ internal fun CaptureButtonFace(
     modifier: Modifier = Modifier,
 ) {
     val shape = animateShutterCoreShape(core = core)
+    val release = rememberCaptureButtonRelease(isHeld = isHeld)
     val pressedScale by animatePressedScale(
         isPressed = isPressed && !hasProgress,
         isHeld = isHeld && !hasProgress,
@@ -72,11 +74,17 @@ internal fun CaptureButtonFace(
             top = pull().y,
         ) {
             rotate(degrees = rotation()) {
-                drawShutterCore(
-                    color = animatedCoreColor,
-                    coreSize = coreSize,
-                    cornerFraction = shape.cornerFraction,
-                )
+                with(release) {
+                    drawCore(
+                        isHeld = isHeld,
+                        isArmed = isArmed,
+                        color = animatedCoreColor.copy(
+                            alpha = animatedCoreColor.alpha * coreAlpha(),
+                        ),
+                        coreSize = coreSize,
+                        cornerFraction = shape.cornerFraction,
+                    )
+                }
             }
         }
         if (isFocused) {

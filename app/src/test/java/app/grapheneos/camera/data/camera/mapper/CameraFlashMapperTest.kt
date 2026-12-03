@@ -7,7 +7,6 @@ import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,21 +86,19 @@ class CameraFlashMapperTest {
             frameRate = VideoFrameRate.FPS_30,
         )
 
-        assertTrue(front.isSelfIlluminating())
-        assertFalse(back.isSelfIlluminating())
+        assertEquals(FlashMode.SELF_ILLUMINATION, front.selectedMode)
+        assertEquals(FlashMode.OFF, back.selectedMode)
     }
 
     private companion object {
         val PHOTO_CAMERA = BoundCamera(
-            mode = CameraMode.CAMERA,
-            isVideoMode = false,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
         )
         val VIDEO_CAMERA = PHOTO_CAMERA.copy(
             mode = CameraMode.VIDEO,
-            isVideoMode = true,
         )
     }
 }

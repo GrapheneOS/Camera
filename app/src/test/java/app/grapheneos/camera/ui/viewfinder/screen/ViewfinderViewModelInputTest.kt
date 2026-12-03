@@ -3,6 +3,8 @@ package app.grapheneos.camera.ui.viewfinder.screen
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
@@ -13,14 +15,14 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Setting
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,10 +44,14 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
             }
 
             viewModel.onAction(CaptureAction.VolumeKeyEvent.Pressed(VolumeKey.UP))
-            verify(exactly = 0) { recordingDelegate.requestRecording() }
+            verify(exactly = 0) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
 
             viewModel.onAction(CaptureAction.VolumeKeyEvent.Released(VolumeKey.UP))
-            verify(exactly = 1) { recordingDelegate.requestRecording() }
+            verify(exactly = 1) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
         }
     }
 
@@ -72,8 +78,61 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
                 viewModel.onAction(CaptureAction.VolumeKeyEvent.Released(VolumeKey.DOWN))
             }
 
-            verify(exactly = 0) { recordingDelegate.requestRecording() }
+            verify(exactly = 0) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
             verify(exactly = 0) { captureDelegate.takePicture() }
+        }
+    }
+
+    @Test
+    fun volumeKeyHeld_withTheShutterSetting_recordsAQuickVideoUntilReleased() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(settings = CameraSettings(volumeKeyAction = VolumeKeyAction.SHUTTER))
+            }
+
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.Pressed(VolumeKey.UP))
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.LongPressed(VolumeKey.UP))
+            verify(exactly = 1) { recordingDelegate.startQuickVideo(QuickVideoInput.VOLUME_KEY) }
+
+            setQuickVideo(QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY))
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.Released(VolumeKey.UP))
+
+            verify(exactly = 1) { recordingDelegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY) }
+            verify(exactly = 0) { captureDelegate.takePicture() }
+        }
+    }
+
+    @Test
+    fun volumeKeyHeld_withTheZoomSetting_recordsNothing() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(settings = CameraSettings(volumeKeyAction = VolumeKeyAction.ZOOM))
+            }
+
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.LongPressed(VolumeKey.UP))
+
+            verify(exactly = 0) { recordingDelegate.startQuickVideo(any()) }
+        }
+    }
+
+    @Test
+    fun shutterHold_startsLocksAndReleasesTheQuickVideo() {
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.onAction(CaptureAction.ShutterHold.Started)
+            viewModel.onAction(CaptureAction.ShutterHold.Locked)
+            viewModel.onAction(CaptureAction.ShutterHold.Released)
+
+            verifyOrder {
+                recordingDelegate.startQuickVideo(QuickVideoInput.SHUTTER)
+                recordingDelegate.lockQuickVideo()
+                recordingDelegate.releaseQuickVideo(QuickVideoInput.SHUTTER)
+            }
         }
     }
 
@@ -110,10 +169,12 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
             stateHolder.update { it.copy(mode = CameraMode.VIDEO) }
 
             viewModel.onAction(CaptureAction.CaptureButtonClicked)
-            verify(exactly = 1) { recordingDelegate.requestRecording() }
+            verify(exactly = 1) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
 
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
             viewModel.onAction(CaptureAction.CaptureKeyPressed)
             verify(exactly = 1) { recordingDelegate.requestStop() }
@@ -142,7 +203,7 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(CaptureAction.CaptureButtonClicked)
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
             viewModel.onAction(CaptureAction.CaptureButtonClicked)
 
@@ -204,90 +265,82 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun flipCameraClicked_towardsAnUnavailableLens_doesNotRebind() {
+    fun lensSwitchClicked_towardsAnUnavailableLens_doesNotRebind() {
         runTest {
             val viewModel = createViewModel()
             every { cameraDelegate.switchLens(extensionMode = any()) } returns false
 
-            viewModel.onAction(CameraAction.FlipCameraClicked)
+            viewModel.onAction(CameraAction.LensSwitchClicked)
 
             verify(exactly = 0) { cameraDelegate.canBeginBind(forced = any()) }
         }
     }
 
     @Test
-    fun flipCameraClicked_inQrMode_togglesScanningAllCodes() {
+    fun lensSwitchClicked_inQrMode_leavesTheLens() {
         runTest {
             val viewModel = createViewModel()
-            val effects = collectEffects(viewModel)
             stateHolder.update { state -> state.copy(mode = CameraMode.QR_SCAN) }
 
-            viewModel.onAction(CameraAction.FlipCameraClicked)
+            viewModel.onAction(CameraAction.LensSwitchClicked)
 
-            verify(exactly = 1) { settingsDelegate.toggleScanAllCodes() }
             verify(exactly = 0) { cameraDelegate.switchLens(extensionMode = any()) }
-            assertTrue(effects.isEmpty())
         }
     }
 
     @Test
-    fun flipCameraClicked_whileRecording_pausesTheRecording() {
+    fun scanAllCodesToggled_setsScanningAllCodes() {
         runTest {
             val viewModel = createViewModel()
-            val effects = collectEffects(viewModel)
-            stateHolder.update { state ->
-                state.copy(recording = state.recording.copy(phase = RecordingPhase.RECORDING))
+
+            viewModel.onAction(SettingsAction.ScanAllCodesToggled(enabled = true))
+
+            verify(exactly = 1) { settingsDelegate.setScanAllCodes(enabled = true) }
+        }
+    }
+
+    @Test
+    fun lensSwitchClicked_fromTheStartOfARecording_leavesTheLens() {
+        runTest {
+            val viewModel = createViewModel()
+
+            ACTIVE_RECORDINGS.forEach { operation ->
+                stateHolder.update { state ->
+                    state.copy(recording = state.recording.copy(operation = operation))
+                }
+                viewModel.onAction(CameraAction.LensSwitchClicked)
             }
 
-            viewModel.onAction(CameraAction.FlipCameraClicked)
-
-            verify(exactly = 1) { recordingDelegate.setPaused(paused = true) }
             verify(exactly = 0) { cameraDelegate.switchLens(extensionMode = any()) }
-            assertTrue(effects.isEmpty())
         }
     }
 
     @Test
-    fun muteToggleClicked_togglesTheRecordingMute() {
+    fun gallery_fromTheStartOfARecording_staysShut() {
         runTest {
             val viewModel = createViewModel()
 
-            viewModel.onAction(RecordingAction.MuteToggleClicked)
-
-            verify(exactly = 1) { recordingDelegate.toggleMute() }
-        }
-    }
-
-    @Test
-    fun thirdCircle_whileRecording_takesAPicture() {
-        runTest {
-            every { cameraDelegate.isCameraReady } returns true
-            val viewModel = createViewModel()
-            val effects = collectEffects(viewModel)
-            stateHolder.update { state ->
-                state.copy(
-                    session = state.session.copy(canTakePicture = true),
-                    recording = state.recording.copy(phase = RecordingPhase.RECORDING),
-                )
+            ACTIVE_RECORDINGS.forEach { operation ->
+                stateHolder.update { state ->
+                    state.copy(recording = state.recording.copy(operation = operation))
+                }
+                viewModel.onAction(CaptureAction.GalleryClicked)
+                viewModel.onAction(CaptureAction.GalleryLongClicked)
             }
 
-            viewModel.onAction(CaptureAction.ThirdCircleClicked)
-            viewModel.onAction(CaptureAction.ThirdCircleLongClicked)
-
-            verify(exactly = 2) { captureDelegate.takePicture() }
-            assertTrue(effects.isEmpty())
+            verify(exactly = 0) { galleryDelegate.openGallery() }
+            verify(exactly = 0) { galleryDelegate.shareLastCapturedItem() }
         }
     }
 
     @Test
-    fun thirdCircle_outsideARecording_opensTheGalleryOrSharesTheLatestItem() {
+    fun gallery_outsideARecording_opensTheGalleryOrSharesTheLatestItem() {
         runTest {
             val viewModel = createViewModel()
 
-            viewModel.onAction(CaptureAction.ThirdCircleClicked)
-            viewModel.onAction(CaptureAction.ThirdCircleLongClicked)
+            viewModel.onAction(CaptureAction.GalleryClicked)
+            viewModel.onAction(CaptureAction.GalleryLongClicked)
 
-            verify(exactly = 0) { captureDelegate.takePicture() }
             verifyOrder {
                 galleryDelegate.openGallery()
                 galleryDelegate.shareLastCapturedItem()
@@ -325,16 +378,31 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun previewSwipes_reachTheModeStrip() {
+    fun previewSwipes_reachTheModeStripAndTheBarcodeFormats() {
         runTest {
             val viewModel = createViewModel()
+            val effects = collectEffects(viewModel)
 
             viewModel.onAction(CameraAction.Preview.Swiped(SwipeDirection.LEFT))
+            stateHolder.update { state -> state.copy(mode = CameraMode.QR_SCAN) }
             viewModel.onAction(CameraAction.Preview.Swiped(SwipeDirection.UP))
 
+            verify(exactly = 1) { modeSwitchDelegate.selectAdjacentMode(offset = 1) }
+            assertEquals(listOf(ViewfinderScreenEffect.ShowQrFormats), effects)
+        }
+    }
+
+    @Test
+    fun swipeDown_switchesTheLensAndRebinds() {
+        runTest {
+            val viewModel = createViewModel()
+            every { cameraDelegate.switchLens(extensionMode = any()) } returns true
+
+            viewModel.onAction(CameraAction.Preview.Swiped(SwipeDirection.DOWN))
+
             verifyOrder {
-                modeSwitchDelegate.onPreviewSwiped(SwipeDirection.LEFT)
-                modeSwitchDelegate.onPreviewSwiped(SwipeDirection.UP)
+                cameraDelegate.switchLens(extensionMode = any())
+                cameraDelegate.canBeginBind(forced = true)
             }
         }
     }
@@ -364,16 +432,25 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun thirdCircle_inACaptureSession_leavesTheGalleryShut() {
+    fun gallery_inACaptureSession_staysShut() {
         runTest {
             val viewModel = createViewModel(
                 entryPoint = cameraEntryPoint(isCaptureSession = true),
             )
-            viewModel.onAction(CaptureAction.ThirdCircleClicked)
-            viewModel.onAction(CaptureAction.ThirdCircleLongClicked)
+            viewModel.onAction(CaptureAction.GalleryClicked)
+            viewModel.onAction(CaptureAction.GalleryLongClicked)
 
             verify(exactly = 0) { galleryDelegate.openGallery() }
             verify(exactly = 0) { galleryDelegate.shareLastCapturedItem() }
         }
+    }
+
+    private companion object {
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
+
+        val ACTIVE_RECORDINGS = listOf(
+            VideoRecordingState.Starting(),
+            VideoRecordingState.Recording(),
+        )
     }
 }

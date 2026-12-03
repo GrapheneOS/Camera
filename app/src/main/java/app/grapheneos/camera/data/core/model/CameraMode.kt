@@ -9,17 +9,30 @@ enum class CameraMode(
     PORTRAIT(ExtensionMode.BOKEH),
     NIGHT(ExtensionMode.NIGHT),
     HDR(ExtensionMode.HDR),
-    CAMERA(null),
+    PHOTO(null),
     VIDEO(null),
     ;
 
-    val isQr: Boolean
+    val category: CameraModeCategory
         get() {
-            return this == QR_SCAN
+            return when (this) {
+                QR_SCAN -> CameraModeCategory.QR
+                AUTO -> CameraModeCategory.PHOTO
+                FACE_RETOUCH -> CameraModeCategory.PHOTO
+                PORTRAIT -> CameraModeCategory.PHOTO
+                NIGHT -> CameraModeCategory.PHOTO
+                HDR -> CameraModeCategory.PHOTO
+                PHOTO -> CameraModeCategory.PHOTO
+                VIDEO -> CameraModeCategory.VIDEO
+            }
         }
 
-    val isVideo: Boolean
+    val group: ModeGroup
         get() {
-            return this == VIDEO
+            return when (category) {
+                CameraModeCategory.QR -> ModeGroup.PHOTO
+                CameraModeCategory.PHOTO -> ModeGroup.PHOTO
+                CameraModeCategory.VIDEO -> ModeGroup.VIDEO
+            }
         }
 }

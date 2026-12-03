@@ -13,6 +13,7 @@ import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
 import app.grapheneos.camera.domain.camera.usecase.ResolveAvailableModes
 import app.grapheneos.camera.domain.camera.usecase.ResolveDroppedVideoQuality
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.cameraEntryPoint
 import app.grapheneos.camera.testutil.viewfinderStateHolder
@@ -20,7 +21,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.PreviewFrameHolder
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderHost
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
 import com.google.zxing.BarcodeFormat
 import io.mockk.every
 import io.mockk.mockk
@@ -65,7 +65,7 @@ class ViewfinderCameraDelegateTest {
     private val sessionEvents = MutableSharedFlow<CameraSessionEvent>(extraBufferCapacity = 8)
     private val effects = mutableListOf<Effect>()
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     private var lensFacing = LensFacing.BACK
 
@@ -173,7 +173,7 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun announceBind_publishesTheModesTheCameraOffers() {
-        val modes = setOf(CameraMode.CAMERA, CameraMode.VIDEO)
+        val modes = setOf(CameraMode.PHOTO, CameraMode.VIDEO)
         every { session.probeUnknownExtensions(onRestart = any(), onSettled = any()) } answers {
             secondArg<() -> Unit>().invoke()
         }
@@ -234,7 +234,7 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun bindCamera_keepsTheModesAndPublishesWhatTheNewCameraSupports() {
-        val modes = setOf(CameraMode.CAMERA)
+        val modes = setOf(CameraMode.PHOTO)
         every { session.sensorOrientationDegrees } returns SENSOR_ORIENTATION
         stateHolder.update { it.copy(session = it.session.copy(availableModes = modes)) }
 
@@ -248,13 +248,13 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun bindCamera_leavesTheTorchOff() {
-        every { torch.isOn } returns true
+        every { torch.isEnabled } returns true
 
         val delegate = createAttachedDelegate()
         delegate.toggleTorch()
         delegate.bindCamera(mockk(relaxed = true))
 
-        assertFalse(stateHolder.state.value.session.isTorchOn)
+        assertFalse(stateHolder.state.value.session.isTorchEnabled)
     }
 
     @Test
@@ -283,14 +283,14 @@ class ViewfinderCameraDelegateTest {
 
     @Test
     fun toggleTorch_recordsWhatTheTorchReportsAfterwards() {
-        var torchOn = false
-        every { torch.isOn } answers { torchOn }
-        every { torch.enable(any()) } answers { torchOn = firstArg() }
+        var torchEnabled = false
+        every { torch.isEnabled } answers { torchEnabled }
+        every { torch.enable(any()) } answers { torchEnabled = firstArg() }
 
         val delegate = createAttachedDelegate()
         delegate.toggleTorch()
 
-        assertTrue(stateHolder.state.value.session.isTorchOn)
+        assertTrue(stateHolder.state.value.session.isTorchEnabled)
     }
 
     @Test
@@ -348,7 +348,7 @@ class ViewfinderCameraDelegateTest {
 
         stateHolder.update { it.copy(modeSettings = ModeSettings(flashMode = FlashMode.AUTO)) }
 
-        verify(exactly = 1) { session.setFlashMode(FlashMode.AUTO) }
+        verify(exactly = 1) { session.setFlashMode(flashMode = FlashMode.AUTO, slot = any()) }
         assertEquals(FlashMode.AUTO, stateHolder.state.value.flashMode)
     }
 

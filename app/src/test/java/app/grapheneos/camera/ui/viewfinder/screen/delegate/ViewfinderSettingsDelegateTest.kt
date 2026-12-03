@@ -14,6 +14,8 @@ import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
 import app.grapheneos.camera.data.settings.model.ModeSettings
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.collectNavEvents
@@ -22,7 +24,6 @@ import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import io.mockk.every
@@ -49,7 +50,7 @@ class ViewfinderSettingsDelegateTest {
 
     private val settingsRepository = settingsRepositoryOver(storedSettings)
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     @Test
     fun settingsPanel_closeRequestIsSentOnlyWhileThePanelIsOpen() {
@@ -100,6 +101,19 @@ class ViewfinderSettingsDelegateTest {
             delegate.selectModeSlot(SLOT)
 
             assertEquals(SLOTTED, stateHolder.state.value.modeSettings)
+        }
+    }
+
+    @Test
+    fun selectModeSlot_alsoLoadsTheVideoQualityOfTheSameLens() {
+        runTest {
+            every { settingsRepository.modeSettings(OTHER_SLOT) } returns ModeSettings()
+            every { settingsRepository.modeSettings(SLOT) } returns SLOTTED
+
+            val delegate = createDelegate()
+            delegate.selectModeSlot(OTHER_SLOT)
+
+            assertEquals(SLOTTED.videoQuality, stateHolder.state.value.quickVideoQuality)
         }
     }
 
@@ -195,7 +209,7 @@ class ViewfinderSettingsDelegateTest {
 
             delegate.openSettingsPanel()
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
             delegate.openSettingsPanel()
             stateHolder.update {
@@ -215,10 +229,10 @@ class ViewfinderSettingsDelegateTest {
             stateHolder.update { it.copy(isSettingsPanelOpen = true) }
 
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
             }
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
             stateHolder.update { it.copy(recording = ViewfinderRecordingState()) }
 
@@ -262,7 +276,7 @@ class ViewfinderSettingsDelegateTest {
             stateHolder.update { it.copy(isSettingsPanelOpen = true) }
 
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
 
             assertEquals(listOf(ViewfinderNavEvent.CloseSettingsPanel), events)
@@ -275,7 +289,7 @@ class ViewfinderSettingsDelegateTest {
             createDelegate()
             val events = collectNavEvents(stateHolder)
             stateHolder.update {
-                it.copy(capture = it.capture.copy(selfTimerRemaining = 3.seconds))
+                it.copy(capture = it.capture.copy(selfTimer = COUNTDOWN))
             }
 
             stateHolder.update { it.copy(isSettingsPanelOpen = true) }
@@ -291,7 +305,7 @@ class ViewfinderSettingsDelegateTest {
             val events = collectNavEvents(stateHolder)
 
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.STARTING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
             }
 
             assertEquals(emptyList<ViewfinderNavEvent>(), events)
@@ -333,7 +347,7 @@ class ViewfinderSettingsDelegateTest {
             val effects = collectEffects(stateHolder)
             val events = collectNavEvents(stateHolder)
             stateHolder.update {
-                it.copy(recording = it.recording.copy(phase = RecordingPhase.RECORDING))
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Recording()))
             }
 
             delegate.openCameraSettings(CAPABILITIES)
@@ -368,6 +382,7 @@ class ViewfinderSettingsDelegateTest {
     }
 
     private companion object {
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
 
         val CAPABILITIES = CameraCapabilities(
             lensFeatures = mapOf(
@@ -383,7 +398,7 @@ class ViewfinderSettingsDelegateTest {
         )
 
         val SLOT = ModeSlot(mode = CameraMode.VIDEO, lensFacing = LensFacing.BACK)
-        val OTHER_SLOT = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
+        val OTHER_SLOT = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.BACK)
         val SLOTTED = ModeSettings(flashMode = FlashMode.AUTO, videoQuality = VideoQuality.FHD)
     }
 }

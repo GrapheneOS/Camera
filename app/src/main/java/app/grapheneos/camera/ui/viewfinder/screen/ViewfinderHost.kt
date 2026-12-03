@@ -1,7 +1,7 @@
 package app.grapheneos.camera.ui.viewfinder.screen
 
 import app.grapheneos.camera.data.camera.model.PreviewTarget
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 
 class ViewfinderHost(
     val previewTarget: PreviewTarget,

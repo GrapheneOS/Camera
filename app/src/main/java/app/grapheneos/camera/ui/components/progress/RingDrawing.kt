@@ -21,6 +21,8 @@ internal class RingDrawing(
         StrokeCap.Butt -> 0f
         else -> stroke.width / 2
     }
+    private val capsLength = cap * 2
+    private val availableLength = (ring.length - gap).coerceAtLeast(0f)
 
     fun DrawScope.drawProgress(
         progress: RingProgress,
@@ -38,11 +40,9 @@ internal class RingDrawing(
                 color = color,
             )
 
-            is RingProgress.Determinate -> drawSegments(
+            is RingProgress.Determinate -> drawDeterminate(
                 offset = offset,
-                segments = 1,
-                filledSegments = progress.fraction().coerceIn(0f, 1f),
-                gap = 0f,
+                fraction = progress.fraction().coerceIn(0f, 1f),
             )
 
             is RingProgress.Segmented -> drawSegments(
@@ -52,6 +52,47 @@ internal class RingDrawing(
                 gap = gap,
             )
         }
+    }
+
+    private fun DrawScope.drawDeterminate(
+        offset: Float,
+        fraction: Float,
+    ) {
+        val filledLength = availableLength * fraction
+        val remainingLength = availableLength - filledLength
+        val boundaryGap = minOf(gap, filledLength, remainingLength)
+        val start = offset + gap / 2
+
+        drawFadingArc(
+            start = start + filledLength + boundaryGap / 2,
+            length = remainingLength - boundaryGap / 2,
+            color = trackColor,
+        )
+        drawFadingArc(
+            start = start,
+            length = filledLength - boundaryGap / 2,
+            color = color,
+        )
+    }
+
+    private fun DrawScope.drawFadingArc(
+        start: Float,
+        length: Float,
+        color: Color,
+    ) {
+        if (length <= 0f) return
+
+        val alpha = when {
+            length < capsLength -> length / capsLength
+            else -> 1f
+        }
+        val capRadius = minOf(cap, length / 2)
+        drawRingArc(
+            start = start + capRadius,
+            sweep = (length - capsLength).coerceAtLeast(0f),
+            color = color.copy(alpha = color.alpha * alpha),
+            capRadius = capRadius,
+        )
     }
 
     private fun DrawScope.drawSegments(
@@ -92,6 +133,7 @@ internal class RingDrawing(
         start: Float,
         sweep: Float,
         color: Color,
+        capRadius: Float = cap,
     ) {
         when {
             sweep > 0f -> {
@@ -107,9 +149,9 @@ internal class RingDrawing(
                 )
             }
 
-            cap > 0f -> drawCircle(
+            capRadius > 0f -> drawCircle(
                 color = color,
-                radius = cap,
+                radius = capRadius,
                 center = ring.position(distance = start),
             )
         }

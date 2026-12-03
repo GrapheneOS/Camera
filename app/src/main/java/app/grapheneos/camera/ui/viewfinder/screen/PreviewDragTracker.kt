@@ -42,6 +42,11 @@ internal class PreviewDragTracker(
         return drag
     }
 
+    fun reject() {
+        isDeciding = false
+        isDraggingVertically = false
+    }
+
     fun stop(): Boolean {
         val wasDragging = isDraggingVertically
         isDeciding = false

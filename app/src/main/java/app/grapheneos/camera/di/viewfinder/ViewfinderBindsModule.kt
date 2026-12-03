@@ -4,6 +4,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMappe
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapper
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapperImpl
 import dagger.Binds
@@ -33,4 +35,10 @@ internal abstract class ViewfinderBindsModule {
     abstract fun bindSwipeOutcomeMapper(
         impl: SwipeOutcomeMapperImpl,
     ): SwipeOutcomeMapper
+
+    @Binds
+    @Reusable
+    abstract fun bindViewfinderInteractionsMapper(
+        impl: ViewfinderInteractionsMapperImpl,
+    ): ViewfinderInteractionsMapper
 }

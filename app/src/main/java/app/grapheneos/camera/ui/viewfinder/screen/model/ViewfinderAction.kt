@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.viewfinder.screen.model
 
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderHost
@@ -12,10 +13,14 @@ sealed interface ViewfinderAction {
 
     sealed interface CameraAction : ViewfinderAction {
 
-        data object FlipCameraClicked : CameraAction
+        data object LensSwitchClicked : CameraAction
 
         data class ModeSelected(
             val mode: CameraMode,
+        ) : CameraAction
+
+        data class ModeGroupSelected(
+            val group: ModeGroup,
         ) : CameraAction
 
         data class DisplayRotationChanged(
@@ -23,10 +28,6 @@ sealed interface ViewfinderAction {
         ) : CameraAction
 
         sealed interface ModeStrip : CameraAction {
-
-            data object Dragged : ModeStrip
-
-            data object TouchCancelled : ModeStrip
 
             data class Released(
                 val mode: CameraMode,
@@ -55,9 +56,18 @@ sealed interface ViewfinderAction {
 
         data object CaptureKeyPressed : CaptureAction
 
-        data object ThirdCircleClicked : CaptureAction
+        sealed interface ShutterHold : CaptureAction {
 
-        data object ThirdCircleLongClicked : CaptureAction
+            data object Started : ShutterHold
+
+            data object Released : ShutterHold
+
+            data object Locked : ShutterHold
+        }
+
+        data object GalleryClicked : CaptureAction
+
+        data object GalleryLongClicked : CaptureAction
 
         data object SelfTimerStartClicked : CaptureAction
 
@@ -65,9 +75,9 @@ sealed interface ViewfinderAction {
 
         data object StorageLocationNotFound : CaptureAction
 
-        data object RetakeClicked : CaptureAction
+        data object CancelClicked : CaptureAction
 
-        data object ConfirmClicked : CaptureAction
+        data object RetakeClicked : CaptureAction
 
         data object PlayResultClicked : CaptureAction
 
@@ -79,6 +89,10 @@ sealed interface ViewfinderAction {
                 override val key: VolumeKey,
             ) : VolumeKeyEvent
 
+            data class LongPressed(
+                override val key: VolumeKey,
+            ) : VolumeKeyEvent
+
             data class Released(
                 override val key: VolumeKey,
             ) : VolumeKeyEvent
@@ -87,14 +101,16 @@ sealed interface ViewfinderAction {
 
     sealed interface RecordingAction : ViewfinderAction {
 
-        data object MuteToggleClicked : RecordingAction
-
         data object RecordingStopRequested : RecordingAction
 
         data object RecordingRequested : RecordingAction
 
         data class StartSoundPlayed(
             val recordingId: Int,
+        ) : RecordingAction
+
+        data class MuteToggled(
+            val muted: Boolean,
         ) : RecordingAction
 
         data class RecordingPauseToggled(
@@ -144,6 +160,12 @@ sealed interface ViewfinderAction {
     sealed interface SettingsAction : ViewfinderAction {
 
         data object QuickSettingsButtonClicked : SettingsAction
+
+        data object QuickSettingsButtonLongClicked : SettingsAction
+
+        data class ScanAllCodesToggled(
+            val enabled: Boolean,
+        ) : SettingsAction
 
         data class StatusBarClicked(
             val setting: QuickSetting,

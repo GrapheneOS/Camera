@@ -6,34 +6,38 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
-import androidx.compose.material.icons.outlined._30fpsSelect
-import androidx.compose.material.icons.outlined._60fpsSelect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import app.grapheneos.camera.R
-import app.grapheneos.camera.data.core.model.AspectRatio
-import app.grapheneos.camera.data.core.model.VideoFrameRate
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.ui.core.animation.crossfadeResizing
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction as Action
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.RequiresIdleRecorder
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
+import app.grapheneos.camera.ui.settingvalues.aspectRatioIcon
+import app.grapheneos.camera.ui.settingvalues.aspectRatioLabel
 import app.grapheneos.camera.ui.settingvalues.flashIcon
 import app.grapheneos.camera.ui.settingvalues.flashLabel
+import app.grapheneos.camera.ui.settingvalues.frameRateIcon
+import app.grapheneos.camera.ui.settingvalues.frameRateLabel
+import app.grapheneos.camera.ui.settingvalues.selfTimerIcon
 import app.grapheneos.camera.ui.settingvalues.selfTimerLabel
-import app.grapheneos.camera.ui.settingvalues.videoQualityLabel
+import app.grapheneos.camera.ui.settingvalues.videoQualityIcon
 import app.grapheneos.camera.ui.settingvalues.videoQualityTitleId
 
 @Composable
 internal fun QuickSettingsRows(
     uiState: QuickSettingsUiState,
+    recordingAudio: RecordingAudio,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
     FlashRow(
         uiState = uiState,
@@ -49,9 +53,11 @@ internal fun QuickSettingsRows(
     )
     VideoRows(
         uiState = uiState,
+        recordingAudio = recordingAudio,
         enabled = enabled,
         rowHighlight = rowHighlight,
         onAction = onAction,
+        onRecordingMutedChange = onRecordingMutedChange,
     )
 }
 
@@ -99,6 +105,7 @@ private fun PhotoRows(
             onSelect = { duration -> onAction(RequiresIdleRecorder.SelfTimerSelected(duration)) },
             onLimitClick = { limit -> onAction(Action.LimitClicked(limit)) },
             valueLabel = { duration -> selfTimerLabel(duration) },
+            icon = { duration -> selfTimerIcon(duration) },
             highlight = { rowHighlight.alphaOf(QuickSetting.SELF_TIMER) },
         )
     }
@@ -114,6 +121,7 @@ private fun PhotoRows(
             onSelect = { ratio -> onAction(RequiresIdleRecorder.AspectRatioSelected(ratio)) },
             onLimitClick = { limit -> onAction(Action.LimitClicked(limit)) },
             valueLabel = { ratio -> aspectRatioLabel(ratio) },
+            icon = { ratio -> aspectRatioIcon(ratio) },
         )
     }
 }
@@ -121,9 +129,11 @@ private fun PhotoRows(
 @Composable
 private fun VideoRows(
     uiState: QuickSettingsUiState,
+    recordingAudio: RecordingAudio,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
     AnimatedSettingRow(
         setting = uiState.videoQuality,
@@ -137,7 +147,7 @@ private fun VideoRows(
             onSelect = { quality -> onAction(RequiresIdleRecorder.VideoQualitySelected(quality)) },
             onLimitClick = { limit -> onAction(Action.LimitClicked(limit)) },
             valueLabel = { quality -> stringResource(videoQualityTitleId(quality)) },
-            optionLabel = { quality -> videoQualityLabel(quality) },
+            icon = { quality -> videoQualityIcon(quality) },
             highlight = { rowHighlight.alphaOf(QuickSetting.VIDEO_QUALITY) },
         )
     }
@@ -154,21 +164,58 @@ private fun VideoRows(
                 onAction(RequiresIdleRecorder.VideoFrameRateSelected(frameRate))
             },
             onLimitClick = { limit -> onAction(Action.LimitClicked(limit)) },
-            valueLabel = { frameRate ->
-                stringResource(R.string.quick_settings_fps, frameRate.framesPerSecond)
-            },
+            valueLabel = { frameRate -> frameRateLabel(frameRate) },
             icon = { frameRate -> frameRateIcon(frameRate) },
         )
     }
-    AnimatedSettingRow(
-        setting = uiState.audio,
+    AudioRow(
+        includeAudio = uiState.includeAudio,
+        recordingAudio = recordingAudio,
         enabled = enabled,
-    ) { audio, rowEnabled ->
+        onAction = onAction,
+        onRecordingMutedChange = onRecordingMutedChange,
+    )
+}
+
+@Composable
+private fun AudioRow(
+    includeAudio: Boolean?,
+    recordingAudio: RecordingAudio,
+    enabled: Boolean,
+    onAction: (Action) -> Unit,
+    onRecordingMutedChange: (muted: Boolean) -> Unit,
+) {
+    val setting = when {
+        recordingAudio != RecordingAudio.NONE -> AudioRowState(
+            checked = recordingAudio == RecordingAudio.ON,
+            isRecording = true,
+        )
+        includeAudio != null -> AudioRowState(
+            checked = includeAudio,
+            isRecording = false,
+        )
+        else -> null
+    }
+
+    AnimatedSettingRow(
+        setting = setting,
+        enabled = enabled,
+    ) { shownSetting, rowEnabled ->
         QuickSettingsRow(
             enabled = rowEnabled,
-            label = stringResource(R.string.include_audio),
-            checked = audio,
-            onToggle = { onAction(RequiresIdleRecorder.AudioToggled(enabled = it)) },
+            label = stringResource(
+                when {
+                    shownSetting.isRecording -> R.string.recording_audio
+                    else -> R.string.include_audio
+                },
+            ),
+            checked = shownSetting.checked,
+            onToggle = { checked ->
+                when {
+                    shownSetting.isRecording -> onRecordingMutedChange(!checked)
+                    else -> onAction(RequiresIdleRecorder.AudioToggled(enabled = checked))
+                }
+            },
             offIcon = Icons.Outlined.MicOff,
             onIcon = Icons.Outlined.Mic,
         )
@@ -179,7 +226,7 @@ private fun VideoRows(
 private fun <T> AnimatedSettingRow(
     setting: T?,
     enabled: Boolean,
-    layoutKey: (T) -> Any = { Unit },
+    layoutKey: (T) -> Any = {},
     row: @Composable (setting: T, enabled: Boolean) -> Unit,
 ) {
     val currentLayoutKey by rememberUpdatedState(setting?.let(layoutKey))
@@ -199,17 +246,8 @@ private fun <T> AnimatedSettingRow(
     }
 }
 
-private fun frameRateIcon(frameRate: VideoFrameRate): ImageVector {
-    return when (frameRate) {
-        VideoFrameRate.FPS_30 -> Icons.Outlined._30fpsSelect
-        VideoFrameRate.FPS_60 -> Icons.Outlined._60fpsSelect
-    }
-}
-
-@Composable
-private fun aspectRatioLabel(ratio: AspectRatio): String {
-    return when (ratio) {
-        AspectRatio.RATIO_4_3 -> stringResource(R.string.aspect_ratio_4_3)
-        AspectRatio.RATIO_16_9 -> stringResource(R.string.aspect_ratio_16_9)
-    }
-}
+@Immutable
+private data class AudioRowState(
+    val checked: Boolean,
+    val isRecording: Boolean,
+)

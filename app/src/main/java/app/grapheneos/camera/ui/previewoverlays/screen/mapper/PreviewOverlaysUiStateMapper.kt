@@ -35,6 +35,7 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
             focus = focus(state),
             control = control(state),
             gridPattern = gridPattern(state),
+            isExposureAvailable = state.adjustments().isExposureAdjustable,
             selfTimerRemaining = state.visibleSelfTimerRemaining(),
         )
     }
@@ -57,14 +58,11 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
     }
 
     override fun mapZoomRatio(state: PreviewOverlaysState): Float {
-        val zoom = state.zoom.value
+        val ratio = state.zoom.targetRatio()
 
         return when {
-            zoom == null || !zoom.isAdjustable() -> DEFAULT_ZOOM_RATIO
-            else -> zoom.zoomRatio.coerceIn(
-                minimumValue = zoom.minZoomRatio,
-                maximumValue = zoom.maxZoomRatio,
-            )
+            ratio == null || !state.zoom.isAdjustable() -> DEFAULT_ZOOM_RATIO
+            else -> ratio
         }
     }
 
@@ -97,12 +95,12 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
                 FocusPhase.Focused -> FocusIndicatorAppearance.Focused
                 FocusPhase.Locked -> FocusIndicatorAppearance.Locked
             },
-            visible = selection.visible && state.isPreviewInputAvailable(),
+            visible = state.isFocusVisible(),
         )
     }
 
     private fun control(state: PreviewOverlaysState): PreviewControlUiModel? {
-        return when (state.visibleControl()) {
+        return when (state.activeControl()) {
             PreviewControl.Zoom -> zoom(state)
             PreviewControl.Exposure -> exposure(state)
             null -> null
@@ -123,9 +121,9 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
         return PreviewControlUiModel.Zoom(
             range = range,
             presets = presets.toImmutableList(),
-            isCurrentValueVisible = state.zoom.pendingPreset == null,
             isExpanded = state.zoom.isExpanded,
-            isPinching = state.zoom.isPreviewPinching,
+            animatesValueChanges = !state.zoom.isContinuouslyAdjusted(),
+            holdsAtStops = !content.isRecording,
         )
     }
 
@@ -140,7 +138,7 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
             range = range.first * step..range.last * step,
             steps = range.last - range.first - 1,
             majorTickInterval = (1f / step).roundToInt().coerceAtLeast(1),
-            isResetVisible = state.exposure.isAdjusted,
+            isResetVisible = state.exposure.isResetVisible(),
         )
     }
 

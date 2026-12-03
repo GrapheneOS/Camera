@@ -10,13 +10,33 @@ internal data class ZoomState(
     val isExpanded: Boolean = false,
     val isControlPressed: Boolean = false,
     val isPreviewPinching: Boolean = false,
+    val shutterZoom: ShutterZoomState? = null,
     val interactionId: Long = 0,
     val pendingPreset: Preset? = null,
-    val keyStepDirection: ZoomDirection? = null,
+    val keyPress: ZoomKeyPress? = null,
 ) {
 
     fun isAdjustable(): Boolean {
         return value?.isAdjustable() == true
+    }
+
+    fun targetRatio(): Float? {
+        return pendingPreset?.ratio ?: value?.zoomRatio
+    }
+
+    fun isContinuouslyAdjusted(): Boolean {
+        return isPreviewPinching || keyPress?.isHeld == true
+    }
+
+    fun isBeingAdjusted(): Boolean {
+        return isControlPressed || isPreviewPinching || keyPress != null || pendingPreset != null
+    }
+
+    fun heldKeyDirection(): ZoomDirection? {
+        return when (keyPress?.isHeld) {
+            true -> keyPress.key.direction
+            else -> null
+        }
     }
 
     fun withPerFrameValuesOf(other: ZoomState): ZoomState {
@@ -30,6 +50,7 @@ internal data class ZoomState(
                     linearZoom = otherValue.linearZoom,
                 )
             },
+            shutterZoom = other.shutterZoom,
             interactionId = other.interactionId,
         )
     }

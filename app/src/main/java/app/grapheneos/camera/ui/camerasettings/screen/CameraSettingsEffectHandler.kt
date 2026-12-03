@@ -54,6 +54,7 @@ internal class CameraSettingsEffectHandlerImpl(
     private fun openAppSettings() {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             .setData(Uri.fromParts("package", activity.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         activity.startActivity(intent)
     }

@@ -1,5 +1,7 @@
 package app.grapheneos.camera.di.camera
 
+import app.grapheneos.camera.data.camera.mapper.CameraAdjustmentsMapper
+import app.grapheneos.camera.data.camera.mapper.CameraAdjustmentsMapperImpl
 import app.grapheneos.camera.data.camera.mapper.CameraFlashMapper
 import app.grapheneos.camera.data.camera.mapper.CameraFlashMapperImpl
 import app.grapheneos.camera.data.camera.mapper.CameraXConstantsMapper
@@ -12,12 +14,20 @@ import app.grapheneos.camera.data.camera.mapper.VideoQualityFeatureMapper
 import app.grapheneos.camera.data.camera.mapper.VideoQualityFeatureMapperImpl
 import app.grapheneos.camera.data.camera.mapper.VideoQualityMapper
 import app.grapheneos.camera.data.camera.mapper.VideoQualityMapperImpl
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepositoryImpl
 import app.grapheneos.camera.data.camera.repository.CameraProviderSource
 import app.grapheneos.camera.data.camera.repository.CameraProviderSourceImpl
 import app.grapheneos.camera.data.camera.repository.ExtensionAvailabilityRepository
 import app.grapheneos.camera.data.camera.repository.ExtensionAvailabilityRepositoryImpl
+import app.grapheneos.camera.data.camera.session.BoundCameraFactory
+import app.grapheneos.camera.data.camera.session.BoundCameraFactoryImpl
+import app.grapheneos.camera.data.camera.session.CameraAdjustmentSupport
+import app.grapheneos.camera.data.camera.session.CameraAdjustmentSupportImpl
 import app.grapheneos.camera.data.camera.session.CameraFeatureSupport
 import app.grapheneos.camera.data.camera.session.CameraFeatureSupportImpl
+import app.grapheneos.camera.data.camera.session.CameraProbeCache
+import app.grapheneos.camera.data.camera.session.CameraProbeCacheImpl
 import app.grapheneos.camera.data.camera.session.CameraSessionPlanFactory
 import app.grapheneos.camera.data.camera.session.CameraSessionPlanFactoryImpl
 import app.grapheneos.camera.data.camera.session.ExtensionProbe
@@ -32,12 +42,14 @@ import app.grapheneos.camera.data.camera.session.InVideoSnapshotSupportResolver
 import app.grapheneos.camera.data.camera.session.InVideoSnapshotSupportResolverImpl
 import app.grapheneos.camera.data.camera.session.JpegExtractor
 import app.grapheneos.camera.data.camera.session.JpegExtractorImpl
+import app.grapheneos.camera.data.camera.session.LensZoomRatioReader
+import app.grapheneos.camera.data.camera.session.LensZoomRatioReaderImpl
 import app.grapheneos.camera.data.camera.session.LowLightBoostSupport
 import app.grapheneos.camera.data.camera.session.LowLightBoostSupportImpl
 import app.grapheneos.camera.data.camera.session.PhotoResolutionSupport
 import app.grapheneos.camera.data.camera.session.PhotoResolutionSupportImpl
-import app.grapheneos.camera.data.camera.session.SnapshotProbeCache
-import app.grapheneos.camera.data.camera.session.SnapshotProbeCacheImpl
+import app.grapheneos.camera.data.camera.session.QuickVideoSupportProbe
+import app.grapheneos.camera.data.camera.session.QuickVideoSupportProbeImpl
 import app.grapheneos.camera.data.camera.session.SnapshotSupportProbe
 import app.grapheneos.camera.data.camera.session.SnapshotSupportProbeImpl
 import app.grapheneos.camera.data.camera.session.VideoBitrateSupport
@@ -66,6 +78,12 @@ internal abstract class CameraBindsModule {
     ): ExtensionAvailabilityRepository
 
     @Binds
+    @Singleton
+    abstract fun bindCameraAdjustmentRepository(
+        impl: CameraAdjustmentRepositoryImpl,
+    ): CameraAdjustmentRepository
+
+    @Binds
     @Reusable
     abstract fun bindCameraProviderSource(
         impl: CameraProviderSourceImpl,
@@ -85,6 +103,12 @@ internal abstract class CameraBindsModule {
 
     @Binds
     @Reusable
+    abstract fun bindLensZoomRatioReader(
+        impl: LensZoomRatioReaderImpl,
+    ): LensZoomRatioReader
+
+    @Binds
+    @Reusable
     abstract fun bindLowLightBoostSupport(
         impl: LowLightBoostSupportImpl,
     ): LowLightBoostSupport
@@ -97,9 +121,21 @@ internal abstract class CameraBindsModule {
 
     @Binds
     @Reusable
+    abstract fun bindCameraAdjustmentSupport(
+        impl: CameraAdjustmentSupportImpl,
+    ): CameraAdjustmentSupport
+
+    @Binds
+    @Reusable
     abstract fun bindCameraFeatureSupport(
         impl: CameraFeatureSupportImpl,
     ): CameraFeatureSupport
+
+    @Binds
+    @Reusable
+    abstract fun bindCameraAdjustmentsMapper(
+        impl: CameraAdjustmentsMapperImpl,
+    ): CameraAdjustmentsMapper
 
     @Binds
     @Reusable
@@ -145,6 +181,12 @@ internal abstract class CameraBindsModule {
 
     @Binds
     @Reusable
+    abstract fun bindBoundCameraFactory(
+        impl: BoundCameraFactoryImpl,
+    ): BoundCameraFactory
+
+    @Binds
+    @Reusable
     abstract fun bindCameraSessionPlanFactory(
         impl: CameraSessionPlanFactoryImpl,
     ): CameraSessionPlanFactory
@@ -187,9 +229,15 @@ internal abstract class CameraBindsModule {
 
     @Binds
     @Singleton
-    abstract fun bindSnapshotProbeCache(
-        impl: SnapshotProbeCacheImpl,
-    ): SnapshotProbeCache
+    abstract fun bindCameraProbeCache(
+        impl: CameraProbeCacheImpl,
+    ): CameraProbeCache
+
+    @Binds
+    @Reusable
+    abstract fun bindQuickVideoSupportProbe(
+        impl: QuickVideoSupportProbeImpl,
+    ): QuickVideoSupportProbe
 
     @Binds
     @Reusable
@@ -198,7 +246,7 @@ internal abstract class CameraBindsModule {
     ): FeatureGroupRequestResolver
 
     @Binds
-    @Singleton
+    @Reusable
     abstract fun bindHighFrameRateSupportResolver(
         impl: HighFrameRateSupportResolverImpl,
     ): HighFrameRateSupportResolver

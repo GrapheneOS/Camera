@@ -13,7 +13,7 @@ fun cameraModeLabel(mode: CameraMode): Int {
         CameraMode.PORTRAIT -> R.string.portrait_mode
         CameraMode.NIGHT -> R.string.night_mode
         CameraMode.HDR -> R.string.hdr_mode
-        CameraMode.CAMERA -> R.string.camera
+        CameraMode.PHOTO -> R.string.photo
         CameraMode.VIDEO -> R.string.video
     }
 }
