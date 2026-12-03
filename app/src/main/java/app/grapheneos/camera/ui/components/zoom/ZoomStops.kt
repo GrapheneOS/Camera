@@ -48,10 +48,10 @@ private const val SELECTED_LABEL_SCALE = 1.15f
 
 /**
  * The selected stop is the last one at or below [value], or the first one below all of them. It
- * shows [value] followed by [valueSuffix], or its preset when [showCurrentValue] is false.
- * The others show only their number. [onStopClick] reports a tapped stop, and [value] changes
- * only when the caller sets it. A first stop below 1× keeps its slot when its ratio changes, with
- * its label crossfading; other stops that come or go grow in or shrink away.
+ * shows [value] followed by [valueSuffix]; the others show only their number. [onStopClick]
+ * reports a tapped stop, and [value] changes only when the caller sets it. A first stop below 1×
+ * keeps its slot when its ratio changes, with its label crossfading; other stops that come or go
+ * grow in or shrink away.
  */
 @Composable
 internal fun ZoomStops(
@@ -61,7 +61,6 @@ internal fun ZoomStops(
     onStopClick: (Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    showCurrentValue: Boolean = true,
     customActions: List<CustomAccessibilityAction> = emptyList(),
     colors: PillSelectorColors = PillSelectorColors.fromTheme(),
     selectedStopFocusRequester: FocusRequester? = null,
@@ -92,7 +91,6 @@ internal fun ZoomStops(
             stop = stop,
             isSelected = stop == selectedStop,
             currentValue = { currentValue.value },
-            showCurrentValue = showCurrentValue,
             valueSuffix = valueSuffix,
             customActions = customActions,
             format = format,
@@ -107,7 +105,6 @@ private fun ZoomStopContent(
     stop: Float,
     isSelected: Boolean,
     currentValue: () -> Float,
-    showCurrentValue: Boolean,
     valueSuffix: String,
     customActions: List<CustomAccessibilityAction>,
     format: ZoomFormat,
@@ -120,7 +117,7 @@ private fun ZoomStopContent(
     ) { shownStop ->
         val number = format.format(
             value = when {
-                isSelected && showCurrentValue -> currentValue()
+                isSelected -> currentValue()
                 else -> shownStop
             },
         )

@@ -137,7 +137,7 @@ class PreviewOverlaysUiStateMapperTest {
     }
 
     @Test
-    fun zoom_currentValueIsShownExceptDuringAPresetTransition() {
+    fun zoomRatio_isThePresetDuringAPresetTransition() {
         val state = zoomState()
         val selecting = state.copy(
             zoom = state.zoom.copy(
@@ -148,8 +148,8 @@ class PreviewOverlaysUiStateMapperTest {
             ),
         )
 
-        assertTrue(requireNotNull(mapper.map(state).zoom).isCurrentValueVisible)
-        assertFalse(requireNotNull(mapper.map(selecting).zoom).isCurrentValueVisible)
+        assertEquals(1f, mapper.mapZoomRatio(state))
+        assertEquals(2f, mapper.mapZoomRatio(selecting))
     }
 
     @Test
@@ -199,7 +199,6 @@ class PreviewOverlaysUiStateMapperTest {
         val zoom = requireNotNull(mapper.map(switching).zoom)
 
         assertEquals(listOf(0.5f, 1f, 2f), zoom.presets)
-        assertTrue(zoom.isCurrentValueVisible)
     }
 
     @Test

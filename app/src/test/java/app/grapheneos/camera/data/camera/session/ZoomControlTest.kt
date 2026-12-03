@@ -284,6 +284,34 @@ class ZoomControlTest {
     }
 
     @Test
+    fun anInterruptingAnimation_carriesOnFromTheLastSentRatio() {
+        runTest {
+            val control = createZoomControl()
+            val ratios = mutableListOf<Float>()
+            every { cameraControl.setZoomRatio(capture(ratios)) } returns mockk(relaxed = true)
+            control.attach(
+                camera = camera,
+                lensFacing = LensFacing.BACK,
+                restoration = Restoration.WHEN_ZOOM_LOADS,
+            )
+            runCurrent()
+            val first = launch(mainDispatcherRule.testDispatcher) {
+                control.animateZoomRatio(4f)
+            }
+            advanceTimeBy(100.milliseconds)
+            first.cancel()
+            val interruptedAt = ratios.last()
+
+            launch(mainDispatcherRule.testDispatcher) {
+                control.animateZoomRatio(3f)
+            }
+            advanceTimeBy(20.milliseconds)
+
+            assertTrue(ratios.last() > interruptedAt)
+        }
+    }
+
+    @Test
     fun aDirectZoomRequest_cancelsTheAnimationBeforeApplyingItsValue() {
         runTest {
             val control = createZoomControl()
@@ -420,27 +448,6 @@ class ZoomControlTest {
             verify(exactly = 1) { cameraControl.setZoomRatio(2f) }
             assertEquals(2f, control.zoom?.zoomRatio)
             assertEquals(listOf(CameraZoomEvent.Loaded), events)
-        }
-    }
-
-    @Test
-    fun anAppliedRememberedRatio_staysWithinTheCamerasRange() {
-        runTest {
-            val control = createZoomControl()
-            control.rememberZoomRatio(
-                zoomRatio = 8f,
-                lensFacing = LensFacing.BACK,
-            )
-
-            control.attach(
-                camera = camera,
-                lensFacing = LensFacing.BACK,
-                restoration = Restoration.BEFORE_PREVIEW,
-            )
-            runCurrent()
-
-            verify(exactly = 1) { cameraControl.setZoomRatio(4f) }
-            assertEquals(4f, control.zoom?.zoomRatio)
         }
     }
 

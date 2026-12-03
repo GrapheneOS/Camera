@@ -77,7 +77,6 @@ internal fun ZoomControl(
     zoomOutLabel: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    showCurrentValue: Boolean = true,
     showContainer: Boolean = true,
     animateValueChanges: Boolean = true,
     holdAtStops: Boolean = true,
@@ -126,7 +125,6 @@ internal fun ZoomControl(
         zoomInLabel = zoomInLabel,
         zoomOutLabel = zoomOutLabel,
         enabled = enabled,
-        showCurrentValue = showCurrentValue,
         showContainer = showContainer,
         alpha = { alpha },
         state = state,
@@ -157,7 +155,6 @@ private fun ZoomControlLayers(
     zoomInLabel: String,
     zoomOutLabel: String,
     enabled: Boolean,
-    showCurrentValue: Boolean,
     showContainer: Boolean,
     alpha: () -> Float,
     state: ZoomBarState,
@@ -221,7 +218,6 @@ private fun ZoomControlLayers(
                     stepActions = stepActions,
                     focusRequester = focusRequester,
                     enabled = enabled,
-                    showCurrentValue = showCurrentValue,
                     colors = stopsColors,
                 )
             }
@@ -252,7 +248,6 @@ private fun ZoomControlStops(
     stepActions: List<CustomAccessibilityAction>,
     focusRequester: FocusRequester,
     enabled: Boolean,
-    showCurrentValue: Boolean,
     colors: PillSelectorColors,
 ) {
     val customActions = remember(expander, expandLabel, stepActions) {
@@ -274,7 +269,6 @@ private fun ZoomControlStops(
             }
         },
         enabled = enabled,
-        showCurrentValue = showCurrentValue,
         customActions = customActions,
         colors = colors.copy(containerColor = Color.Transparent),
         selectedStopFocusRequester = focusRequester,

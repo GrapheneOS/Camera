@@ -8,6 +8,7 @@ import javax.inject.Inject
 /** What the camera answered to a probe, for as long as the camera stack that answered lasts. */
 interface CameraProbeCache {
 
+    @get:VisibleForTesting
     val probedKeys: List<CameraProbeKey<*>>
 
     fun isProbedThrough(provider: ProcessCameraProvider): Boolean
@@ -37,7 +38,7 @@ internal class CameraProbeCacheImpl @Inject constructor() : CameraProbeCache {
     private val verdicts = HashMap<CameraProbeKey<*>, Any>()
 
     // The provider the verdicts above were probed through. A different instance means the
-    // camera stack was reinitialized and none of them describe it any more.
+    // camera stack was reinitialized and none of them describe it anymore.
     private var probedProvider: ProcessCameraProvider? = null
 
     override fun isProbedThrough(provider: ProcessCameraProvider): Boolean {
@@ -46,6 +47,7 @@ internal class CameraProbeCacheImpl @Inject constructor() : CameraProbeCache {
 
     override fun adopt(provider: ProcessCameraProvider) {
         verdicts.clear()
+        probedKeys.clear()
         probedProvider = provider
     }
 
