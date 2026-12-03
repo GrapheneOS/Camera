@@ -211,7 +211,18 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             kind = captureButtonKind(state),
             enabled = interactions.captureControl != CaptureControl.NONE,
             recordsOnHold = interactions.canStartQuickVideo || state.recording.isHeldOnShutter(),
+            isProcessing = isCaptureProcessing(state),
         )
+    }
+
+    private fun isCaptureProcessing(state: ViewfinderState): Boolean {
+        return when (state.recording.operation) {
+            is VideoRecordingState.Starting -> true
+            is VideoRecordingState.Recording -> false
+            is VideoRecordingState.Idle -> {
+                state.capture.picture.isTaking && state.mode.extensionMode != null
+            }
+        }
     }
 
     private fun captureButtonKind(state: ViewfinderState): CaptureButtonKind {

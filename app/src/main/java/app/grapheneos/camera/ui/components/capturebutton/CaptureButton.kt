@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -84,7 +83,6 @@ internal fun CaptureButton(
     Box(
         modifier = modifier
             .size(size = size.diameter)
-            .graphicsLayer { this.alpha = alpha }
             .captureButtonInput(
                 enabled = enabled,
                 isHoldTurnedOff = holdState.isHeld && onHoldStart == null,
@@ -98,6 +96,7 @@ internal fun CaptureButton(
         CaptureButtonLayers(
             core = core,
             tone = tone,
+            contentAlpha = { alpha },
             progress = progress,
             icon = icon,
             holdTargets = holdTargets,
@@ -112,6 +111,7 @@ internal fun CaptureButton(
 private fun CaptureButtonLayers(
     core: ShutterCore,
     tone: ShutterTone,
+    contentAlpha: () -> Float,
     progress: RingProgress,
     icon: ImageVector?,
     holdTargets: List<CaptureButtonTarget>,
@@ -142,6 +142,7 @@ private fun CaptureButtonLayers(
         isFocused = isFocused,
         hasProgress = progress != RingProgress.None,
         coreColor = colors.coreColors.color(tone),
+        coreAlpha = contentAlpha,
         containerColor = colors.containerColor,
         focusColor = colors.focusColor,
         pull = pull,
@@ -163,6 +164,7 @@ private fun CaptureButtonLayers(
             core = core,
             tone = tone,
         ),
+        alpha = contentAlpha,
         pull = pull,
         rotation = rotation,
     )

@@ -47,6 +47,7 @@ class ViewfinderShutterRowTest {
     val composeRule = createComposeRule()
 
     private val isAwaitingThumbnail = mutableStateOf(true)
+    private val isProcessing = mutableStateOf(false)
     private val actions = mutableListOf<ViewfinderAction>()
     private val drags = mutableListOf<ShutterDrag>()
 
@@ -249,6 +250,20 @@ class ViewfinderShutterRowTest {
         gallery.assert(NO_PROGRESS)
     }
 
+    @Test
+    fun shutterProgress_forASlowCapture_showsLateAndHidesWithTheCapture() {
+        isProcessing.value = true
+        setShutterRow()
+
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.mainClock.advanceTimeByFrame()
+        shutter.assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
+        composeRule.runOnIdle { isProcessing.value = false }
+        composeRule.mainClock.advanceTimeBy(1000)
+
+        shutter.assert(NO_PROGRESS)
+    }
+
     private fun setHoldingShutterRow() {
         composeRule.setContent {
             CameraTheme {
@@ -292,6 +307,7 @@ class ViewfinderShutterRowTest {
                         startButton = StartButtonUiModel.Gallery(
                             isAwaitingThumbnail = isAwaitingThumbnail.value,
                         ),
+                        captureButton = CaptureButtonUiModel(isProcessing = isProcessing.value),
                     ),
                     lensFacing = LensFacing.BACK,
                     geometry = geometry(availableWidth = 411.dp),

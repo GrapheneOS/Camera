@@ -16,6 +16,7 @@ import app.grapheneos.camera.ui.components.capturebutton.gesture.CaptureButtonHo
 import app.grapheneos.camera.ui.components.capturebutton.gesture.rememberCaptureButtonHoldState
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonHoldEnd
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarget
+import app.grapheneos.camera.ui.components.progress.model.RingProgress
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
@@ -40,6 +41,7 @@ internal fun ViewfinderCaptureButton(
     val selfTimerProgress = rememberSelfTimerProgress(
         selfTimer = captureButton.kind as? CaptureButtonKind.SelfTimer,
     )
+    val waitingProgress = rememberWaitingProgress(isWaiting = captureButton.isProcessing)
 
     CaptureButton(
         onClick = onClick,
@@ -47,7 +49,10 @@ internal fun ViewfinderCaptureButton(
         modifier = modifier.semantics { contentDescription = description },
         tone = appearance.tone,
         enabled = captureButton.enabled,
-        progress = selfTimerProgress,
+        progress = when (selfTimerProgress) {
+            RingProgress.None -> waitingProgress
+            else -> selfTimerProgress
+        },
         trigger = appearance.trigger,
         icon = appearance.icon,
         onHoldStart = onHoldStart,
