@@ -11,6 +11,7 @@ import android.content.res.Resources
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraManager
 import android.location.LocationManager
+import android.view.accessibility.AccessibilityManager
 import app.grapheneos.camera.data.core.notification.NotificationBuilderFactory
 import dagger.Module
 import dagger.Provides
@@ -45,6 +46,14 @@ internal class SystemServicesProvidesModule {
         @ApplicationContext context: Context,
     ): AssetManager {
         return context.assets
+    }
+
+    @Provides
+    @Reusable
+    fun provideAccessibilityManager(
+        @ApplicationContext context: Context,
+    ): AccessibilityManager {
+        return context.getSystemService(AccessibilityManager::class.java)
     }
 
     @Provides

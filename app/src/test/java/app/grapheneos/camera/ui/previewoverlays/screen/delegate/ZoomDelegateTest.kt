@@ -6,13 +6,10 @@ import app.grapheneos.camera.data.camera.model.CameraZoomEvent
 import app.grapheneos.camera.data.camera.session.ZoomControl
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.LensFacing
-import app.grapheneos.camera.data.settings.model.CameraSettings
-import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
-import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ExposureState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewControl
@@ -23,6 +20,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
@@ -72,9 +70,13 @@ class ZoomDelegateTest {
             previewContent = PreviewContentState(isPreviewStreaming = true),
         ),
     )
+    private var accessibilityTimeout = Duration.ZERO
     private val delegate = ZoomDelegateImpl(
         zoomControl = control,
         zoomPresetsMapper = ZoomPresetsMapperImpl(),
+        recommendedTimeouts = { timeout ->
+            maxOf(timeout, accessibilityTimeout)
+        },
     )
 
     @Test
@@ -126,123 +128,18 @@ class ZoomDelegateTest {
     }
 
     @Test
-    fun zoomKey_stepsByOneExpandsAndCollapsesAfterTwoSeconds() {
+    fun aLongerAccessibilityTimeout_keepsThePanelOpenForIt() {
         runTest {
+            accessibilityTimeout = 10.seconds
             trackZoom()
-            delegate.onAction(ZoomAction.ZoomKeyPressed(ZoomDirection.IN))
+            delegate.onAction(ZoomAction.Expanded)
             runCurrent()
-            verify(exactly = 1) {
-                control.setZoomRatio(
-                    zoomRatio = 2f,
-                    lensFacing = LensFacing.BACK,
-                )
-            }
-            assertTrue(stateHolder.state.value.zoom.isExpanded)
 
-            advanceTimeBy(1999.milliseconds)
+            advanceTimeBy(10.seconds)
             assertTrue(stateHolder.state.value.zoom.isExpanded)
-            advanceTimeBy(1.milliseconds)
             runCurrent()
 
             assertFalse(stateHolder.state.value.zoom.isExpanded)
-        }
-    }
-
-    @Test
-    fun zoomKey_outOfTheWideAngleCamera_stopsAtThePrimaryOne() {
-        runTest {
-            trackZoom()
-            delegate.onAction(ZoomAction.RatioChanged(ratio = 0.6f))
-            delegate.onAction(ZoomAction.ZoomKeyPressed(ZoomDirection.IN))
-
-            verify(exactly = 1) {
-                control.setZoomRatio(
-                    zoomRatio = 1f,
-                    lensFacing = LensFacing.BACK,
-                )
-            }
-        }
-    }
-
-    @Test
-    fun volumeKey_walksPresetsAndRangeEndpointsWhileHeld() {
-        runTest {
-            trackZoom()
-            setVolumeKeyAction(VolumeKeyAction.ZOOM)
-
-            delegate.onAction(ZoomAction.VolumeKeyPressed(ZoomDirection.IN))
-            runCurrent()
-            verify(exactly = 1) {
-                control.setZoomRatio(
-                    zoomRatio = 2f,
-                    lensFacing = LensFacing.BACK,
-                )
-            }
-            advanceTimeBy(2.seconds)
-            runCurrent()
-            delegate.onAction(ZoomAction.VolumeKeyReleased)
-            delegate.onAction(ZoomAction.VolumeKeyPressed(ZoomDirection.OUT))
-            advanceTimeBy(2.seconds)
-            runCurrent()
-
-            verifyOrder {
-                control.setZoomRatio(
-                    zoomRatio = 2f,
-                    lensFacing = LensFacing.BACK,
-                )
-                control.setZoomRatio(
-                    zoomRatio = 8f,
-                    lensFacing = LensFacing.BACK,
-                )
-                control.setZoomRatio(
-                    zoomRatio = 2f,
-                    lensFacing = LensFacing.BACK,
-                )
-                control.setZoomRatio(
-                    zoomRatio = 1f,
-                    lensFacing = LensFacing.BACK,
-                )
-                control.setZoomRatio(
-                    zoomRatio = 0.5f,
-                    lensFacing = LensFacing.BACK,
-                )
-            }
-            assertTrue(stateHolder.state.value.zoom.isExpanded)
-        }
-    }
-
-    @Test
-    fun volumeKeyReleased_takesNoFurtherStep() {
-        runTest {
-            trackZoom()
-            setVolumeKeyAction(VolumeKeyAction.ZOOM)
-
-            delegate.onAction(ZoomAction.VolumeKeyPressed(ZoomDirection.IN))
-            runCurrent()
-            delegate.onAction(ZoomAction.VolumeKeyReleased)
-            advanceTimeBy(2.seconds)
-            runCurrent()
-
-            verify(exactly = 1) {
-                control.setZoomRatio(
-                    zoomRatio = any(),
-                    lensFacing = any(),
-                )
-            }
-        }
-    }
-
-    @Test
-    fun volumeKey_withAnotherSetting_leavesTheZoomAlone() {
-        runTest {
-            trackZoom()
-            setVolumeKeyAction(VolumeKeyAction.SHUTTER)
-
-            delegate.onAction(ZoomAction.VolumeKeyPressed(ZoomDirection.IN))
-            advanceTimeBy(2.seconds)
-            runCurrent()
-
-            verifyNoZoomRatioSet()
         }
     }
 
@@ -686,12 +583,6 @@ class ZoomDelegateTest {
                 zoomRatio = any(),
                 lensFacing = any(),
             )
-        }
-    }
-
-    private fun setVolumeKeyAction(action: VolumeKeyAction) {
-        stateHolder.update { state ->
-            state.copy(settings = CameraSettings(volumeKeyAction = action))
         }
     }
 

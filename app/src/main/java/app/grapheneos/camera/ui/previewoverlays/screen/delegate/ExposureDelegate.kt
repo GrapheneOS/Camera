@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.delegate
 
+import app.grapheneos.camera.data.accessibility.repository.RecommendedTimeouts
 import app.grapheneos.camera.data.camera.session.ExposureControl
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction
@@ -34,6 +35,7 @@ internal interface ExposureDelegate {
 
 internal class ExposureDelegateImpl @Inject constructor(
     private val exposureControl: ExposureControl,
+    private val recommendedTimeouts: RecommendedTimeouts,
 ) : ExposureDelegate {
 
     private lateinit var stateHolder: StateHolder<PreviewOverlaysState>
@@ -128,7 +130,7 @@ internal class ExposureDelegateImpl @Inject constructor(
             .distinctUntilChanged()
             .collectLatest { exposure ->
                 if (exposure != null) {
-                    delay(PANEL_VISIBILITY_DURATION)
+                    delay(recommendedTimeouts.forControls(PANEL_VISIBILITY_DURATION))
                     hidePanel(state.exposure.idle())
                 }
             }

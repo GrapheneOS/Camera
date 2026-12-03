@@ -30,9 +30,11 @@ internal fun PreviewZoom(
         expanded = zoom.isExpanded,
         showCurrentValue = zoom.isCurrentValueVisible,
         showContainer = showContainer,
-        animateValueChanges = !zoom.isPinching,
+        animateValueChanges = zoom.animatesValueChanges,
         holdAtStops = zoom.holdsAtStops,
         expandLabel = stringResource(R.string.zoom_expand),
+        zoomInLabel = stringResource(R.string.zoom_in),
+        zoomOutLabel = stringResource(R.string.zoom_out),
         onExpand = { onAction(Action.Expanded) },
         onStopClick = { ratio -> onAction(Action.PresetSelected(ratio)) },
         onPressChanged = { pressed ->

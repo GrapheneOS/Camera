@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.delegate
 
+import app.grapheneos.camera.data.accessibility.repository.RecommendedTimeouts
 import app.grapheneos.camera.data.camera.model.CameraZoom
 import app.grapheneos.camera.data.camera.model.CameraZoomEvent
 import app.grapheneos.camera.data.camera.session.ZoomControl
@@ -9,9 +10,11 @@ import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapper
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
+import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewControl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ShutterZoomState
+import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomKeyPress
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomState
 import javax.inject.Inject
 import kotlin.math.pow
@@ -44,6 +47,7 @@ internal interface ZoomDelegate {
 internal class ZoomDelegateImpl @Inject constructor(
     private val zoomControl: ZoomControl,
     private val zoomPresetsMapper: ZoomPresetsMapper,
+    private val recommendedTimeouts: RecommendedTimeouts,
 ) : ZoomDelegate {
 
     private lateinit var stateHolder: StateHolder<PreviewOverlaysState>
@@ -96,9 +100,9 @@ internal class ZoomDelegateImpl @Inject constructor(
             is ZoomAction.PreviewPinchScaleChanged -> onPreviewPinchScaleChanged(action.scaleFactor)
             is ZoomAction.PreviewPinchFinished -> onPreviewPinchFinished()
             is ZoomAction.ShutterDragged -> onShutterDragged(action)
-            is ZoomAction.ZoomKeyPressed -> onZoomKeyPressed(action.direction)
-            is ZoomAction.VolumeKeyPressed -> onVolumeKeyPressed(action.direction)
-            is ZoomAction.VolumeKeyReleased -> onVolumeKeyReleased()
+            is ZoomAction.ZoomKeyEvent.Pressed -> onKeyPressed(action.key)
+            is ZoomAction.ZoomKeyEvent.LongPressed -> onKeyLongPressed(action.key)
+            is ZoomAction.ZoomKeyEvent.Released -> onKeyReleased(action.key)
         }
     }
 
@@ -111,7 +115,7 @@ internal class ZoomDelegateImpl @Inject constructor(
             launch { trackCameraZoom() }
             launch { trackControlSelection() }
             launch { trackPresets() }
-            launch { trackKeySteps() }
+            launch { trackKeyHold() }
             trackPanel()
         }
     }
@@ -214,33 +218,37 @@ internal class ZoomDelegateImpl @Inject constructor(
         setCameraRatio(ratio)
     }
 
-    private fun onZoomKeyPressed(direction: ZoomDirection) {
-        val current = targetRatio() ?: return
-        val stepped = when (direction) {
-            ZoomDirection.IN -> current + ZOOM_KEY_STEP
-            ZoomDirection.OUT -> current - ZOOM_KEY_STEP
-        }
-        val ratio = when {
-            // The wide-angle camera hands over to the main one at 1×.
-            current < 1f && stepped > 1f -> 1f
-            else -> stepped
-        }
+    private fun onKeyPressed(key: ZoomKey) {
+        val zoomsWithKey = !key.isVolumeKey ||
+            state.settings.volumeKeyAction == VolumeKeyAction.ZOOM
+        if (!zoomsWithKey || !state.isZoomAvailable()) return
 
-        setKeyRatio(ratio)
-    }
-
-    private fun onVolumeKeyPressed(direction: ZoomDirection) {
-        if (state.settings.volumeKeyAction != VolumeKeyAction.ZOOM || !state.isZoomAvailable()) {
-            return
-        }
-
-        if (state.zoom.keyStepDirection != direction) {
-            updateZoom(requestsControl = true) { zoom -> zoom.copy(keyStepDirection = direction) }
+        updateZoom(requestsControl = true) { zoom ->
+            zoom.copy(keyPress = ZoomKeyPress(key = key))
         }
     }
 
-    private fun onVolumeKeyReleased() {
-        updateZoom { zoom -> zoom.copy(keyStepDirection = null) }
+    private fun onKeyLongPressed(key: ZoomKey) {
+        if (state.zoom.keyPress?.key != key) return
+
+        updateZoom { zoom ->
+            zoom.copy(
+                keyPress = ZoomKeyPress(
+                    key = key,
+                    isHeld = true,
+                ),
+            )
+        }
+    }
+
+    private fun onKeyReleased(key: ZoomKey) {
+        val press = state.zoom.keyPress
+        if (press?.key != key) return
+
+        updateZoom { zoom -> zoom.copy(keyPress = null) }
+        if (!press.isHeld) {
+            stepToNextStop(key.direction)
+        }
     }
 
     private suspend fun trackControlSelection() {
@@ -305,32 +313,40 @@ internal class ZoomDelegateImpl @Inject constructor(
             }
     }
 
-    private suspend fun trackKeySteps() {
+    private suspend fun trackKeyHold() {
         stateHolder.state
-            .map { state -> state.zoom.keyStepDirection }
+            .map { state -> state.zoom.heldKeyDirection() }
             .distinctUntilChanged()
             .collectLatest { direction ->
                 if (direction != null) {
-                    while (stepToNextStop(direction)) {
-                        delay(KEY_STEP_INTERVAL)
-                    }
+                    zoomWhileHeld(direction)
                 }
             }
+    }
+
+    private suspend fun zoomWhileHeld(direction: ZoomDirection) {
+        var ratio = state.zoom.value?.zoomRatio
+
+        while (ratio != null) {
+            ratio = stepHeldRatio(
+                from = ratio,
+                direction = direction,
+            )
+            delay(KEY_HOLD_STEP_INTERVAL)
+        }
     }
 
     private suspend fun trackPanel() {
         stateHolder.state
             .map { state ->
                 state.zoom.takeIf { zoom ->
-                    state.isZoomActive() && zoom.isExpanded && zoom.pendingPreset == null &&
-                        !zoom.isControlPressed && !zoom.isPreviewPinching &&
-                        zoom.keyStepDirection == null
+                    state.isZoomActive() && zoom.isExpanded && !zoom.isBeingAdjusted()
                 }
             }
             .distinctUntilChanged()
             .collectLatest { zoom ->
                 if (zoom != null) {
-                    delay(COLLAPSE_DELAY)
+                    delay(recommendedTimeouts.forControls(COLLAPSE_DELAY))
                     updateZoom { it.copy(isExpanded = false) }
                 }
             }
@@ -424,7 +440,7 @@ internal class ZoomDelegateImpl @Inject constructor(
         }
     }
 
-    private fun stepToNextStop(direction: ZoomDirection): Boolean {
+    private fun stepToNextStop(direction: ZoomDirection) {
         val zoom = state.zoom.value
         val lensFacing = state.previewContent?.lensFacing
         val stop = when {
@@ -439,8 +455,26 @@ internal class ZoomDelegateImpl @Inject constructor(
         if (stop != null) {
             setKeyRatio(stop)
         }
+    }
 
-        return stop != null
+    private fun stepHeldRatio(
+        from: Float,
+        direction: ZoomDirection,
+    ): Float? {
+        val factor = when (direction) {
+            ZoomDirection.IN -> KEY_HOLD_STEP_FACTOR
+            ZoomDirection.OUT -> 1f / KEY_HOLD_STEP_FACTOR
+        }
+        val ratio = acceptRatio(from * factor)?.takeIf { ratio -> ratio != from }
+
+        if (ratio != null) {
+            setRatio(
+                ratio = ratio,
+                expands = true,
+            )
+        }
+
+        return ratio
     }
 
     private fun nextStop(
@@ -508,8 +542,11 @@ internal class ZoomDelegateImpl @Inject constructor(
 
     private companion object {
         private const val PINCH_ZOOM_EXPONENT = 2
-        private const val ZOOM_KEY_STEP = 1f
-        private val KEY_STEP_INTERVAL = 500.milliseconds
+        private val KEY_HOLD_STEP_INTERVAL = 16.milliseconds
+        private val KEY_HOLD_DOUBLING_TIME = 1.seconds
+        private val KEY_HOLD_STEP_FACTOR = 2f.pow(
+            (KEY_HOLD_STEP_INTERVAL / KEY_HOLD_DOUBLING_TIME).toFloat(),
+        )
         private val COLLAPSE_DELAY = 2.seconds
     }
 }

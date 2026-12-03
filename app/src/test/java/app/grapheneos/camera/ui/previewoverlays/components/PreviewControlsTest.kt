@@ -7,14 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import app.grapheneos.camera.ui.core.theme.CameraTheme
@@ -28,7 +24,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class PreviewControlsTest {
@@ -47,7 +42,6 @@ class PreviewControlsTest {
                         value = 0.5f,
                         range = -2f..2f,
                         steps = 23,
-                        compensationStep = 1f / 6,
                         majorTickInterval = 6,
                         isResetVisible = true,
                     ),
@@ -57,11 +51,7 @@ class PreviewControlsTest {
             }
         }
 
-        composeRule.onNodeWithText("+0.5 EV").assertDoesNotExist()
-        val bar = composeRule.onNodeWithContentDescription("Exposure compensation")
-        bar.assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "+0.5 EV"),
-        )
+        val bar = composeRule.onNodeWithContentDescription("Brightness")
         bar.assertRangeInfoEquals(
             ProgressBarRangeInfo(
                 current = 0.5f,
@@ -70,37 +60,12 @@ class PreviewControlsTest {
             ),
         )
         bar.performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(1f) }
-        composeRule.onNodeWithContentDescription("Reset exposure compensation").performClick()
+        composeRule.onNodeWithContentDescription("Reset brightness").performClick()
 
         verifyOrder {
             onAction(ExposureAction.ValueChanged(value = 1f))
             onAction(ExposureAction.ResetClicked)
         }
-    }
-
-    @Test
-    @Config(qualifiers = "de")
-    fun exposureDescription_usesTheCameraStepAndLocale() {
-        composeRule.setContent {
-            CameraTheme {
-                PreviewControls(
-                    control = PreviewControlUiModel.Exposure(
-                        value = 1f / 128,
-                        range = -1f..2f,
-                        steps = 383,
-                        compensationStep = 1f / 128,
-                        majorTickInterval = 128,
-                        isResetVisible = true,
-                    ),
-                    zoomRatio = { 1f },
-                    onAction = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithContentDescription("Exposure compensation").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "+0,0078 EV"),
-        )
     }
 
     @Test
@@ -113,7 +78,6 @@ class PreviewControlsTest {
                         value = 0f,
                         range = 0f..1f,
                         steps = 0,
-                        compensationStep = 1f,
                         majorTickInterval = 1,
                         isResetVisible = isResetVisible,
                     ),
@@ -123,20 +87,20 @@ class PreviewControlsTest {
                 )
             }
         }
-        val bar = composeRule.onNodeWithContentDescription("Exposure compensation")
+        val bar = composeRule.onNodeWithContentDescription("Brightness")
         val before = bar.fetchSemanticsNode().boundsInRoot
-        composeRule.onNodeWithContentDescription("Reset exposure compensation").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Reset brightness").assertDoesNotExist()
 
         composeRule.runOnIdle { isResetVisible = true }
 
         val container = composeRule.onNodeWithTag("controls").fetchSemanticsNode().boundsInRoot
         assertEquals(before, bar.fetchSemanticsNode().boundsInRoot)
         assertEquals(container.center.x, before.center.x)
-        composeRule.onNodeWithContentDescription("Reset exposure compensation").assertExists()
+        composeRule.onNodeWithContentDescription("Reset brightness").assertExists()
 
         composeRule.runOnIdle { isResetVisible = false }
 
-        composeRule.onNodeWithContentDescription("Reset exposure compensation").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Reset brightness").assertDoesNotExist()
         assertEquals(before, bar.fetchSemanticsNode().boundsInRoot)
     }
 }

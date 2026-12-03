@@ -93,18 +93,17 @@ class PreviewOverlaysScreenTest {
                     value = 0f,
                     range = -2f..2f,
                     steps = 23,
-                    compensationStep = 1f / 6,
                     majorTickInterval = 6,
                 ),
             )
         }
 
-        composeRule.onNodeWithContentDescription("Exposure compensation").assertExists()
+        composeRule.onNodeWithContentDescription("Brightness").assertExists()
         assertEquals(zoomBottom, ruler.fetchSemanticsNode().boundsInRoot.bottom)
 
         composeRule.runOnIdle { uiState.value = uiState.value.copy(control = zoom) }
 
-        composeRule.onNodeWithContentDescription("Exposure compensation").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Brightness").assertDoesNotExist()
         assertEquals(zoomBottom, ruler.fetchSemanticsNode().boundsInRoot.bottom)
     }
 

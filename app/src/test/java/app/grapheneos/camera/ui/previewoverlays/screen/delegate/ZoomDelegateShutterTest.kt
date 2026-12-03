@@ -10,7 +10,7 @@ import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
-import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
+import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
 import io.mockk.coEvery
@@ -64,6 +64,7 @@ class ZoomDelegateShutterTest {
     private val delegate = ZoomDelegateImpl(
         zoomControl = control,
         zoomPresetsMapper = ZoomPresetsMapperImpl(),
+        recommendedTimeouts = { timeout -> timeout },
     )
 
     @Test
@@ -135,12 +136,13 @@ class ZoomDelegateShutterTest {
             trackZoom()
             setHeld(isHeld = true)
             drag(offset = -120.dp)
-            delegate.onAction(ZoomAction.ZoomKeyPressed(direction = ZoomDirection.IN))
+            delegate.onAction(ZoomAction.ZoomKeyEvent.Pressed(ZoomKey.ZOOM_OUT))
+            delegate.onAction(ZoomAction.ZoomKeyEvent.Released(ZoomKey.ZOOM_OUT))
 
             drag(offset = -120.dp)
             drag(offset = -240.dp)
 
-            assertZoomedTo(8f, 9f, 9f, 64f)
+            assertZoomedTo(8f, 2f, 2f, 16f)
         }
     }
 

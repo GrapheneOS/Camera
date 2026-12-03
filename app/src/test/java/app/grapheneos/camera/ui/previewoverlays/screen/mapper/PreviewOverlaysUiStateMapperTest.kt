@@ -14,6 +14,7 @@ import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.ui.components.compositiongrid.model.CompositionGridPattern
 import app.grapheneos.camera.ui.components.focusindicator.model.FocusIndicatorAppearance
 import app.grapheneos.camera.ui.components.levelindicator.model.LevelIndicatorMode
+import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ExposureState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPhase
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPress
@@ -24,6 +25,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.state.LevelState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewControl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
+import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomKeyPress
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.FocusUiModel
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.LevelUiState
@@ -151,12 +153,25 @@ class PreviewOverlaysUiStateMapperTest {
     }
 
     @Test
-    fun zoom_previewPinchIsPassedToTheControl() {
+    fun zoom_continuousInputIsShownWithoutAnimation() {
         val state = zoomState()
         val pinching = state.copy(zoom = state.zoom.copy(isPreviewPinching = true))
+        val pressingKey = state.copy(
+            zoom = state.zoom.copy(keyPress = ZoomKeyPress(key = ZoomKey.VOLUME_UP)),
+        )
+        val holdingKey = state.copy(
+            zoom = state.zoom.copy(
+                keyPress = ZoomKeyPress(
+                    key = ZoomKey.VOLUME_UP,
+                    isHeld = true,
+                ),
+            ),
+        )
 
-        assertFalse(requireNotNull(mapper.map(state).zoom).isPinching)
-        assertTrue(requireNotNull(mapper.map(pinching).zoom).isPinching)
+        assertTrue(requireNotNull(mapper.map(state).zoom).animatesValueChanges)
+        assertTrue(requireNotNull(mapper.map(pressingKey).zoom).animatesValueChanges)
+        assertFalse(requireNotNull(mapper.map(pinching).zoom).animatesValueChanges)
+        assertFalse(requireNotNull(mapper.map(holdingKey).zoom).animatesValueChanges)
     }
 
     @Test

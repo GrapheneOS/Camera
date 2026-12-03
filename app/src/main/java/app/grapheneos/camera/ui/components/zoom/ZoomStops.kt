@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -63,6 +64,7 @@ internal fun ZoomStops(
     showCurrentValue: Boolean = true,
     customActions: List<CustomAccessibilityAction> = emptyList(),
     colors: PillSelectorColors = PillSelectorColors.fromTheme(),
+    selectedStopFocusRequester: FocusRequester? = null,
 ) {
     val stopList = remember(stops) { ZoomStopList(stops = stops) }
     val selectedIndex = stopList.selectedIndex(value = value)
@@ -84,6 +86,7 @@ internal fun ZoomStops(
         modifier = modifier,
         enabled = enabled,
         colors = colors,
+        selectedItemFocusRequester = selectedStopFocusRequester,
     ) { stop ->
         ZoomStopContent(
             stop = stop,
