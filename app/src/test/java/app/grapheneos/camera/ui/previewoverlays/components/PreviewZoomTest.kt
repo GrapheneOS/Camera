@@ -25,34 +25,6 @@ class PreviewZoomTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun currentValue_isShownAfterThePresetTransitionEnds() {
-        var zoom by mutableStateOf(
-            PreviewControlUiModel.Zoom(
-                range = 0.5f..8f,
-                presets = persistentListOf(0.5f, 1f, 2f),
-                isCurrentValueVisible = false,
-            ),
-        )
-        composeRule.setContent {
-            CameraTheme {
-                PreviewZoom(
-                    zoom = zoom,
-                    zoomRatio = { 1.8f },
-                    onAction = {},
-                )
-            }
-        }
-        composeRule.onNodeWithContentDescription("1×").assertIsSelected()
-        composeRule.onNodeWithContentDescription("1.8×").assertDoesNotExist()
-
-        composeRule.runOnIdle { zoom = zoom.copy(isCurrentValueVisible = true) }
-
-        composeRule.onNodeWithContentDescription("1.8×").assertIsSelected()
-        composeRule.onNodeWithContentDescription(".5×").assertExists()
-        composeRule.onNodeWithContentDescription("2×").assertExists()
-    }
-
-    @Test
     fun aQuickTap_reportsThePressBeforeSelectingThePreset() {
         val actions = mutableListOf<Action>()
         composeRule.setContent {

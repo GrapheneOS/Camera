@@ -28,7 +28,6 @@ internal fun PreviewZoom(
         stops = zoom.presets,
         valueSuffix = stringResource(R.string.zoom_value_suffix),
         expanded = zoom.isExpanded,
-        showCurrentValue = zoom.isCurrentValueVisible,
         showContainer = showContainer,
         animateValueChanges = zoom.animatesValueChanges,
         holdAtStops = zoom.holdsAtStops,

@@ -1,11 +1,12 @@
 package app.grapheneos.camera.ui.viewfinder.components
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.grapheneos.camera.R
@@ -34,7 +35,7 @@ internal fun ShutterRowEndButton(
             LensSwitchButton(
                 flipped = lensFacing == LensFacing.FRONT,
                 onClick = { onAction(CameraAction.LensSwitchClicked) },
-                icon = Icons.Rounded.Cached,
+                icon = ImageVector.vectorResource(R.drawable.flip_camera),
                 modifier = Modifier.semantics { contentDescription = description },
                 enabled = button.enabled,
                 colors = colors,

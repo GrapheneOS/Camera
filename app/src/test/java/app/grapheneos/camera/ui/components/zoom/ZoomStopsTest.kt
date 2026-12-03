@@ -27,7 +27,6 @@ class ZoomStopsTest {
     private var value by mutableFloatStateOf(1f)
     private var stops by mutableStateOf(listOf(0.5f, 1f, 2f))
     private var enabled by mutableStateOf(true)
-    private var showCurrentValue by mutableStateOf(true)
     private val clicks = mutableListOf<Float>()
 
     @Test
@@ -68,17 +67,6 @@ class ZoomStopsTest {
         stop(description = "2.3×").assertIsSelected()
         stop(description = "1×").assertIsNotSelected()
         stop(description = "1.9×").assertDoesNotExist()
-    }
-
-    @Test
-    fun zoomStops_currentValueHidden_keepsThePresetLabelDuringATransition() {
-        value = 1.8f
-        showCurrentValue = false
-        setContent()
-
-        stop(description = "1×").assertIsSelected()
-        stop(description = "1.8×").assertDoesNotExist()
-        stop(description = "2×").assertIsNotSelected()
     }
 
     @Test
@@ -134,7 +122,6 @@ class ZoomStopsTest {
                     valueSuffix = "×",
                     onStopClick = { stop -> clicks += stop },
                     enabled = enabled,
-                    showCurrentValue = showCurrentValue,
                 )
             }
         }

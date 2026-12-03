@@ -58,14 +58,11 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
     }
 
     override fun mapZoomRatio(state: PreviewOverlaysState): Float {
-        val zoom = state.zoom.value
+        val ratio = state.zoom.targetRatio()
 
         return when {
-            zoom == null || !zoom.isAdjustable() -> DEFAULT_ZOOM_RATIO
-            else -> zoom.zoomRatio.coerceIn(
-                minimumValue = zoom.minZoomRatio,
-                maximumValue = zoom.maxZoomRatio,
-            )
+            ratio == null || !state.zoom.isAdjustable() -> DEFAULT_ZOOM_RATIO
+            else -> ratio
         }
     }
 
@@ -124,7 +121,6 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
         return PreviewControlUiModel.Zoom(
             range = range,
             presets = presets.toImmutableList(),
-            isCurrentValueVisible = state.zoom.pendingPreset == null,
             isExpanded = state.zoom.isExpanded,
             animatesValueChanges = !state.zoom.isContinuouslyAdjusted(),
             holdsAtStops = !content.isRecording,

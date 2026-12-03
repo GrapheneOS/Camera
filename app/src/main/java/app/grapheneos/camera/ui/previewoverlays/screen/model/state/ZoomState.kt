@@ -20,6 +20,10 @@ internal data class ZoomState(
         return value?.isAdjustable() == true
     }
 
+    fun targetRatio(): Float? {
+        return pendingPreset?.ratio ?: value?.zoomRatio
+    }
+
     fun isContinuouslyAdjusted(): Boolean {
         return isPreviewPinching || keyPress?.isHeld == true
     }

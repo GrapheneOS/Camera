@@ -10,7 +10,6 @@ internal sealed interface PreviewControlUiModel {
     data class Zoom(
         val range: ClosedFloatingPointRange<Float>,
         val presets: ImmutableList<Float>,
-        val isCurrentValueVisible: Boolean = true,
         val isExpanded: Boolean = false,
         val animatesValueChanges: Boolean = true,
         val holdsAtStops: Boolean = true,

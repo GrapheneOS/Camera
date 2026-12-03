@@ -103,6 +103,9 @@ internal class ZoomControlImpl @Inject constructor(
     private var trackJob: Job? = null
     private var zoomAnimation: Job? = null
 
+    // CameraX reports a ratio a few frames late, so an interrupted animation resumes from here.
+    private var animatedRatio: Float? = null
+
     override fun attach(
         camera: Camera,
         lensFacing: LensFacing,
@@ -139,6 +142,7 @@ internal class ZoomControlImpl @Inject constructor(
         trackJob?.cancel()
         trackJob = null
         pendingRatio = null
+        animatedRatio = null
         control = null
         zoom = null
         lensFacing = null
@@ -160,6 +164,8 @@ internal class ZoomControlImpl @Inject constructor(
         if (!isAttached) return
 
         stopZoomAnimation()
+        animatedRatio = null
+
         val current = zoom
         when {
             current == null && !remembersZoom -> pendingRatio = zoomRatio
@@ -203,7 +209,7 @@ internal class ZoomControlImpl @Inject constructor(
         rememberForAttachedLens(target)
         interpolateZoom(
             cameraControl = cameraControl,
-            start = state.zoomRatio,
+            start = animatedRatio ?: state.zoomRatio,
             target = target,
         )
 
@@ -212,6 +218,7 @@ internal class ZoomControlImpl @Inject constructor(
                 events.first { zoom?.zoomRatio == target }
             }
         }
+        animatedRatio = null
     }
 
     private suspend fun interpolateZoom(
@@ -231,6 +238,7 @@ internal class ZoomControlImpl @Inject constructor(
                 else -> start * (target / start).pow(fraction)
             }
             cameraControl.setZoomRatio(ratio)
+            animatedRatio = ratio
             elapsed = next
         }
     }

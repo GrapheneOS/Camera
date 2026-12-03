@@ -487,16 +487,12 @@ internal class ZoomDelegateImpl @Inject constructor(
             lensFacing = lensFacing,
         )
         val stops = presets + zoom.minZoomRatio + zoom.maxZoomRatio
-        val current = targetRatio() ?: zoom.zoomRatio
+        val current = state.zoom.targetRatio() ?: zoom.zoomRatio
 
         return when (direction) {
             ZoomDirection.IN -> stops.filter { stop -> stop > current }.minOrNull()
             ZoomDirection.OUT -> stops.filter { stop -> stop < current }.maxOrNull()
         }
-    }
-
-    private fun targetRatio(): Float? {
-        return state.zoom.pendingPreset?.ratio ?: state.zoom.value?.zoomRatio
     }
 
     private fun acceptRatio(ratio: Float): Float? {

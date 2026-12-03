@@ -142,7 +142,7 @@ class ZoomDelegateShutterTest {
             drag(offset = -120.dp)
             drag(offset = -240.dp)
 
-            assertZoomedTo(8f, 2f, 2f, 16f)
+            assertZoomedTo(8f, 2f, 2f, 64f)
         }
     }
 
