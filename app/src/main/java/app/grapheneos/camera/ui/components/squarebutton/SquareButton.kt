@@ -48,9 +48,9 @@ internal fun SquareButton(
     Box(
         modifier = modifier
             .size(size = SQUARE_BUTTON_SIZE)
-            .graphicsLayer { this.alpha = alpha }
             .clip(shape = SQUARE_BUTTON_SHAPE)
             .background(color = colors.containerColor)
+            .graphicsLayer { this.alpha = alpha }
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = colors.contentColor),

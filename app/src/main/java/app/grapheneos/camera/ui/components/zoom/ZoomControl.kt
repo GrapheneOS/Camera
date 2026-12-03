@@ -184,7 +184,6 @@ private fun ZoomControlLayers(
         if (showContainer) {
             ZoomControlContainer(
                 color = barColors.containerColor,
-                alpha = alpha,
             )
         }
         AnimatedContent(
@@ -231,14 +230,10 @@ private fun ZoomControlLayers(
 }
 
 @Composable
-private fun BoxScope.ZoomControlContainer(
-    color: Color,
-    alpha: () -> Float,
-) {
+private fun BoxScope.ZoomControlContainer(color: Color) {
     Spacer(
         modifier = Modifier
             .matchParentSize()
-            .graphicsLayer { this.alpha = alpha() }
             .background(
                 color = color,
                 shape = CircleShape,
@@ -306,7 +301,7 @@ private fun ZoomControlBar(
         state = state,
         scale = scale,
         metrics = metrics,
-        colors = colors.copy(containerColor = Color.Transparent),
+        colors = colors,
         interactionSource = interactionSource,
         modifier = Modifier
             .size(size = RULER_SIZE)

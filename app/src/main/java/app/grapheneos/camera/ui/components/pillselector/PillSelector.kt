@@ -154,11 +154,11 @@ private fun <Item> PillSelectorLayers(
 
     Row(
         modifier = modifier
-            .graphicsLayer { this.alpha = alpha }
             .background(
                 color = colors.containerColor,
                 shape = CircleShape,
             )
+            .graphicsLayer { this.alpha = alpha }
             .padding(
                 horizontal = CONTAINER_PADDING - halfGap,
                 vertical = CONTAINER_PADDING,
