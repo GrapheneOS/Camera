@@ -535,10 +535,11 @@ class ViewfinderUiStateMapperTest {
     }
 
     @Test
-    fun startingRecording_hidesTheMuteToggleUntilItStarts() {
+    fun startingRecordingWithoutAudio_saysSoAndHidesTheMuteToggle() {
         val state = map(
             mode = CameraMode.VIDEO,
             operation = VideoRecordingState.Starting(),
+            settings = CameraSettings(includeAudio = false),
         )
 
         assertEquals(RecordingAudio.NONE, state.recording.audio)

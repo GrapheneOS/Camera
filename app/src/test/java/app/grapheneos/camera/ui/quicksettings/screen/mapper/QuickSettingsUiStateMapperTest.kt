@@ -221,7 +221,6 @@ class QuickSettingsUiStateMapperTest {
         assertNotNull(state.flash)
         assertNull(state.videoQuality)
         assertNull(state.videoFrameRate)
-        assertNull(state.includeAudio)
         assertFalse(map(camera = null, isRecording = true).settingsButtonVisible)
         assertFalse(state.settingsButtonVisible)
         assertTrue(map(camera = VIDEO_CAMERA).settingsButtonVisible)
@@ -269,7 +268,7 @@ class QuickSettingsUiStateMapperTest {
     }
 
     @Test
-    fun includeAudio_isOnlyOfferedBeforeRecording() {
+    fun includeAudio_followsTheSettingWhetherRecordingOrNot() {
         for (includeAudio in listOf(false, true)) {
             val settings = CameraSettings(includeAudio = includeAudio)
 
@@ -284,7 +283,7 @@ class QuickSettingsUiStateMapperTest {
             )
 
             assertEquals(includeAudio, idle.includeAudio)
-            assertNull(recording.includeAudio)
+            assertEquals(includeAudio, recording.includeAudio)
         }
     }
 

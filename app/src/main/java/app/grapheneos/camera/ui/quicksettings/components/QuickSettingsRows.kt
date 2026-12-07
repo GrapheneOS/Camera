@@ -33,7 +33,7 @@ import app.grapheneos.camera.ui.settingvalues.videoQualityTitleId
 @Composable
 internal fun QuickSettingsRows(
     uiState: QuickSettingsUiState,
-    recordingAudio: RecordingAudio,
+    recordingAudio: RecordingAudio?,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
@@ -129,7 +129,7 @@ private fun PhotoRows(
 @Composable
 private fun VideoRows(
     uiState: QuickSettingsUiState,
-    recordingAudio: RecordingAudio,
+    recordingAudio: RecordingAudio?,
     enabled: Boolean,
     rowHighlight: RowHighlightState,
     onAction: (Action) -> Unit,
@@ -180,21 +180,25 @@ private fun VideoRows(
 @Composable
 private fun AudioRow(
     includeAudio: Boolean?,
-    recordingAudio: RecordingAudio,
+    recordingAudio: RecordingAudio?,
     enabled: Boolean,
     onAction: (Action) -> Unit,
     onRecordingMutedChange: (muted: Boolean) -> Unit,
 ) {
-    val setting = when {
-        recordingAudio != RecordingAudio.NONE -> AudioRowState(
+    val setting = when (recordingAudio) {
+        null -> includeAudio?.let { included ->
+            AudioRowState(
+                checked = included,
+                isRecording = false,
+            )
+        }
+
+        RecordingAudio.NONE -> null
+
+        else -> AudioRowState(
             checked = recordingAudio == RecordingAudio.ON,
             isRecording = true,
         )
-        includeAudio != null -> AudioRowState(
-            checked = includeAudio,
-            isRecording = false,
-        )
-        else -> null
     }
 
     AnimatedSettingRow(

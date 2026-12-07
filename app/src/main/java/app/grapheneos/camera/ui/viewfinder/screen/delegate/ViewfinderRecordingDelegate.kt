@@ -3,7 +3,6 @@ package app.grapheneos.camera.ui.viewfinder.screen.delegate
 import android.net.Uri
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.RecordingOutcome
-import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorder
 import app.grapheneos.camera.domain.capture.model.RecordVideoRequest
 import app.grapheneos.camera.domain.capture.model.RecordedVideoEvent
@@ -113,9 +112,7 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     // Without the microphone a recording is made silent rather than asked about: only one that
     // starts from a tap waits for the permission before it is prepared.
     override fun startPreparedRecording() {
-        val includeAudio = state.settings.includeAudio &&
-            AppPermission.MICROPHONE !in state.missingPermissions
-        val recordingId = videoRecorder.startPaused(includeAudio = includeAudio)
+        val recordingId = videoRecorder.startPaused(includeAudio = state.includesAudio())
 
         syncWithRecorder()
 

@@ -93,6 +93,10 @@ data class ViewfinderState(
         return settings.geoTagging && AppPermission.LOCATION !in missingPermissions
     }
 
+    fun includesAudio(): Boolean {
+        return settings.includeAudio && AppPermission.MICROPHONE !in missingPermissions
+    }
+
     fun lacksMicrophone(): Boolean {
         return settings.includeAudio && AppPermission.MICROPHONE in missingPermissions
     }

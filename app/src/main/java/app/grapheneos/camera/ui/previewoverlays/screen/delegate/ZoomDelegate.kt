@@ -149,17 +149,9 @@ internal class ZoomDelegateImpl @Inject constructor(
         if (isPressed == state.zoom.isControlPressed) return
         if (isPressed && !state.isZoomAvailable()) return
 
-        if (isPressed) {
-            zoomControl.stopZoomAnimation()
-        }
-
         updateZoom(requestsControl = isPressed) { zoom ->
             zoom.copy(
                 isControlPressed = isPressed,
-                pendingPreset = when {
-                    isPressed -> null
-                    else -> zoom.pendingPreset
-                },
                 interactionId = zoom.interactionId + 1,
             )
         }
@@ -224,7 +216,10 @@ internal class ZoomDelegateImpl @Inject constructor(
         if (!zoomsWithKey || !state.isZoomAvailable()) return
 
         updateZoom(requestsControl = true) { zoom ->
-            zoom.copy(keyPress = ZoomKeyPress(key = key))
+            zoom.copy(
+                isExpanded = true,
+                keyPress = ZoomKeyPress(key = key),
+            )
         }
     }
 

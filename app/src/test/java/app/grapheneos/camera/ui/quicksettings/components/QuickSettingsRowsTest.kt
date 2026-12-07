@@ -201,40 +201,42 @@ class QuickSettingsRowsTest {
     }
 
     @Test
-    fun audioRow_switchesFromIncludeAudioToRecordingAudio() {
+    fun audioRow_switchesInPlaceFromIncludeAudioToRecordingAudio() {
         val actions = mutableListOf<QuickSettingsAction>()
         val mutes = mutableListOf<Boolean>()
         val includeAudioAction = RequiresIdleRecorder.AudioToggled(enabled = true)
-        var includeAudio by mutableStateOf<Boolean?>(false)
-        var recordingAudio by mutableStateOf(RecordingAudio.NONE)
+        var recordingAudio by mutableStateOf<RecordingAudio?>(null)
         composeRule.setContent {
             CameraTheme {
                 Column(modifier = Modifier.width(400.dp)) {
                     QuickSettingsRows(
-                        uiState = QuickSettingsUiState(includeAudio = includeAudio),
+                        uiState = QuickSettingsUiState(includeAudio = false),
                         recordingAudio = recordingAudio,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = { action -> actions += action },
                         onRecordingMutedChange = { muted ->
                             mutes += muted
-                            recordingAudio = recordingAudio.withMuted(muted)
+                            recordingAudio = recordingAudio?.withMuted(muted)
                         },
                     )
                 }
             }
         }
 
-        composeRule.onNodeWithContentDescription("Include Audio, On").performClick()
+        val includeAudioOn = composeRule.onNodeWithContentDescription("Include Audio, On")
+        val idleBounds = includeAudioOn.fetchSemanticsNode().boundsInRoot
+        includeAudioOn.performClick()
         composeRule.onNodeWithContentDescription("Audio, On").assertDoesNotExist()
 
         composeRule.runOnIdle {
             assertEquals(listOf(includeAudioAction), actions)
             assertTrue(mutes.isEmpty())
-            includeAudio = null
             recordingAudio = RecordingAudio.ON
         }
 
+        val audioOn = composeRule.onNodeWithContentDescription("Audio, On")
+        assertEquals(idleBounds, audioOn.fetchSemanticsNode().boundsInRoot)
         composeRule.onNodeWithContentDescription("Audio, Off").performClick()
         composeRule.onNodeWithContentDescription("Audio, On").performClick()
         composeRule.onNodeWithContentDescription("Include Audio, Off").assertDoesNotExist()

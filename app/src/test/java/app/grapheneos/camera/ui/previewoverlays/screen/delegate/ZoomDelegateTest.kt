@@ -197,6 +197,22 @@ class ZoomDelegateTest {
     }
 
     @Test
+    fun theNextTapsPress_keepsThePresetUnderWay() {
+        runTest {
+            coEvery { control.animateZoomRatio(any()) } coAnswers { awaitCancellation() }
+            trackZoom()
+            delegate.onAction(ZoomAction.PresetSelected(ratio = 2f))
+            runCurrent()
+
+            delegate.onAction(ZoomAction.ControlPressChanged(isPressed = true))
+            runCurrent()
+
+            assertEquals(2f, stateHolder.state.value.zoom.pendingPreset?.ratio)
+            verify(exactly = 1) { control.stopZoomAnimation() }
+        }
+    }
+
+    @Test
     fun pausingDuringAPresetChange_doesNotCancelANewRequestAfterResume() {
         runTest {
             coEvery { control.animateZoomRatio(any()) } coAnswers { awaitCancellation() }

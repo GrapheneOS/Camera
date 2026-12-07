@@ -77,6 +77,7 @@ class ZoomDelegateKeyTest {
             delegate.onAction(ZoomAction.ZoomKeyEvent.Pressed(ZoomKey.VOLUME_UP))
             runCurrent()
             assertEquals(emptyList<Float>(), ratios)
+            assertTrue(stateHolder.state.value.zoom.isExpanded)
 
             release(ZoomKey.VOLUME_UP)
             press(ZoomKey.VOLUME_UP)

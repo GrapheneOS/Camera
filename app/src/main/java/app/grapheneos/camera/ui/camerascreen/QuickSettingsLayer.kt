@@ -17,7 +17,7 @@ internal fun QuickSettingsLayer(
     sheet: QuickSettingsNavKey?,
     insets: CameraOverlayInsets,
     layout: CaptureControlsLayout,
-    recordingAudio: RecordingAudio,
+    recordingAudio: RecordingAudio?,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onNavigate: (QuickSettingsNavEvent) -> Unit,

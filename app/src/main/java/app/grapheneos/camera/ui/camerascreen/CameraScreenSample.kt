@@ -46,7 +46,6 @@ import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
-import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.ui.components.capturebutton.CaptureButton
 import app.grapheneos.camera.ui.components.lensswitchbutton.LensSwitchButton
 import app.grapheneos.camera.ui.components.modeselector.ModeSelector
@@ -253,7 +252,7 @@ private fun SampleSheet(
         sheetState = sheetState,
         rowHighlight = rowHighlight,
         insets = insets,
-        recordingAudio = RecordingAudio.NONE,
+        recordingAudio = null,
         onSettle = state::settleSheet,
         onAction = state::onQuickSettingsAction,
         onRecordingMutedChange = {},
