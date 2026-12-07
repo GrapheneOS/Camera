@@ -272,6 +272,7 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
             is VideoRecordingState.Starting -> RecordingUiModel(
                 isActive = true,
                 isPaused = operation.isPaused,
+                audio = recordingAudio(state),
                 isHeldOnShutter = state.recording.isHeldOnShutter(),
             )
 
@@ -287,20 +288,23 @@ internal class ViewfinderUiStateMapperImpl @Inject constructor() : ViewfinderUiS
     }
 
     private fun subSetting(state: ViewfinderState): SubSettingUiModel? {
+        if (state.recording.operation !is VideoRecordingState.Recording) return null
+
         return when (recordingAudio(state)) {
-            RecordingAudio.NONE -> null
             RecordingAudio.ON -> SubSettingUiModel.Audio(isMuted = false)
             RecordingAudio.MUTED -> SubSettingUiModel.Audio(isMuted = true)
+            RecordingAudio.NONE, null -> null
         }
     }
 
-    private fun recordingAudio(state: ViewfinderState): RecordingAudio {
-        val recording = state.recording.operation as? VideoRecordingState.Recording
+    private fun recordingAudio(state: ViewfinderState): RecordingAudio? {
+        val activeRecording = state.recording.operation as? VideoRecordingState.Active
         val isQuickVideoReleased = state.recording.quickVideo == QuickVideoPhase.Released
 
         return when {
-            recording == null || isQuickVideoReleased -> RecordingAudio.NONE
-            else -> recording.audio
+            activeRecording == null -> null
+            isQuickVideoReleased || !state.includesAudio() -> RecordingAudio.NONE
+            else -> activeRecording.audio
         }
     }
 

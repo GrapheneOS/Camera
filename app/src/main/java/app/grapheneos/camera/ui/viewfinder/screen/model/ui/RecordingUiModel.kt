@@ -8,7 +8,7 @@ import kotlin.time.Duration
 data class RecordingUiModel(
     val isActive: Boolean = false,
     val isPaused: Boolean = false,
-    val audio: RecordingAudio = RecordingAudio.NONE,
+    val audio: RecordingAudio? = null,
     val isHeldOnShutter: Boolean = false,
     val timerVisible: Boolean = false,
     val duration: Duration = Duration.ZERO,

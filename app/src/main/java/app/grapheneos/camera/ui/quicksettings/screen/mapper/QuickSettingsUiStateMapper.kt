@@ -80,10 +80,9 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
                 state = state,
                 camera = camera,
             ),
-            includeAudio = includeAudio(
-                state = state,
-                camera = camera,
-            ),
+            includeAudio = state.settings.includeAudio.takeIf {
+                camera.mode.category == CameraModeCategory.VIDEO
+            },
             dialog = state.shownLimit?.let(QuickSettingsDialog::OptionUnavailable),
         )
     }
@@ -203,16 +202,6 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
                 limit = OptionLimit.HighFrameRate(limit = highFrameRate.limit),
             )
         }
-    }
-
-    private fun includeAudio(
-        state: QuickSettingsState,
-        camera: BoundCamera,
-    ): Boolean? {
-        val isIncludeAudioAvailable = camera.mode.category == CameraModeCategory.VIDEO &&
-            !state.isRecording
-
-        return state.settings.includeAudio.takeIf { isIncludeAudioAvailable }
     }
 
     private companion object {
