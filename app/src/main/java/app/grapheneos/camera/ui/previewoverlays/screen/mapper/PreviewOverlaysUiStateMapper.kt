@@ -28,12 +28,17 @@ internal interface PreviewOverlaysUiStateMapper {
 
 internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
     private val zoomPresetsMapper: ZoomPresetsMapper,
+    private val manualUiStateMapper: ManualUiStateMapper,
 ) : PreviewOverlaysUiStateMapper {
 
     override fun map(state: PreviewOverlaysState): PreviewOverlaysUiState {
         return PreviewOverlaysUiState(
             focus = focus(state),
             control = control(state),
+            manual = when {
+                state.isManualVisible() -> manualUiStateMapper.map(state.manual)
+                else -> null
+            },
             gridPattern = gridPattern(state),
             selfTimerRemaining = state.visibleSelfTimerRemaining(),
         )

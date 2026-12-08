@@ -7,10 +7,12 @@ import app.grapheneos.camera.data.orientation.model.DeviceMotion
 import app.grapheneos.camera.data.orientation.repository.DeviceOrientationRepository
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
+import app.grapheneos.camera.domain.camera.mapper.ManualStopsMapperImpl
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.ui.components.levelindicator.model.LevelIndicatorMode
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.LevelStateMapperImpl
+import app.grapheneos.camera.ui.previewoverlays.screen.mapper.ManualUiStateMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.PreviewOverlaysUiStateMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.LevelPose
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.LevelState
@@ -425,6 +427,7 @@ class LevelDelegateTest {
         runTest {
             val mapper = PreviewOverlaysUiStateMapperImpl(
                 zoomPresetsMapper = ZoomPresetsMapperImpl(),
+                manualUiStateMapper = ManualUiStateMapperImpl(ManualStopsMapperImpl()),
             )
             val levelUiState = stateHolder.derive { mapper.mapLevel(it) }
             startTracking()

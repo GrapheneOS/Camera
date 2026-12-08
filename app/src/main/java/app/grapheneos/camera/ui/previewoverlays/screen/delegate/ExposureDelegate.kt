@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.delegate
 
 import app.grapheneos.camera.data.camera.session.ExposureControl
+import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ExposureState
@@ -155,6 +156,8 @@ internal class ExposureDelegateImpl @Inject constructor(
     private fun showPanel() {
         val value = exposureControl.exposure.value
         if (value == null || !value.isAdjustable() || !state.isPreviewInputAvailable()) return
+        // Manual mode has compensation among its own controls.
+        if (state.previewContent?.mode == CameraMode.MANUAL) return
 
         stateHolder.update { state ->
             state.copy(

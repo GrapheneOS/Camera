@@ -2,6 +2,8 @@ package app.grapheneos.camera.di.previewoverlays
 
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.LevelStateMapper
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.LevelStateMapperImpl
+import app.grapheneos.camera.ui.previewoverlays.screen.mapper.ManualUiStateMapper
+import app.grapheneos.camera.ui.previewoverlays.screen.mapper.ManualUiStateMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.PreviewOverlaysUiStateMapper
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.PreviewOverlaysUiStateMapperImpl
 import dagger.Binds
@@ -25,4 +27,10 @@ internal abstract class PreviewOverlaysBindsModule {
     abstract fun bindPreviewOverlaysUiStateMapper(
         impl: PreviewOverlaysUiStateMapperImpl,
     ): PreviewOverlaysUiStateMapper
+
+    @Binds
+    @Reusable
+    abstract fun bindManualUiStateMapper(
+        impl: ManualUiStateMapperImpl,
+    ): ManualUiStateMapper
 }

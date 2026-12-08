@@ -1,7 +1,9 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.model
 
+import app.grapheneos.camera.data.camera.model.WhiteBalance
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
+import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ManualParameter
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 
 internal sealed interface PreviewOverlaysAction {
@@ -56,6 +58,25 @@ internal sealed interface PreviewOverlaysAction {
         data class PressChanged(
             val isPressed: Boolean,
         ) : ExposureAction
+    }
+
+    sealed interface ManualAction : PreviewOverlaysAction {
+
+        data object SliderPressed : ManualAction
+
+        data object AutoClicked : ManualAction
+
+        data class ParameterSelected(
+            val parameter: ManualParameter,
+        ) : ManualAction
+
+        data class StopSelected(
+            val index: Int,
+        ) : ManualAction
+
+        data class WhiteBalanceSelected(
+            val whiteBalance: WhiteBalance,
+        ) : ManualAction
     }
 
     sealed interface ZoomAction : PreviewOverlaysAction {

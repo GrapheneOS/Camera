@@ -6,10 +6,12 @@ import app.grapheneos.camera.data.camera.session.FocusControl
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.sound.model.CameraSound
+import app.grapheneos.camera.domain.camera.mapper.ManualStopsMapperImpl
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.domain.sound.usecase.PlayCameraSound
 import app.grapheneos.camera.ui.components.focusindicator.model.FocusIndicatorAppearance
 import app.grapheneos.camera.ui.core.screen.StateHolder
+import app.grapheneos.camera.ui.previewoverlays.screen.mapper.ManualUiStateMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.PreviewOverlaysUiStateMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.FocusAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPhase
@@ -54,6 +56,7 @@ class FocusDelegateTest {
     )
     private val mapper = PreviewOverlaysUiStateMapperImpl(
         zoomPresetsMapper = ZoomPresetsMapperImpl(),
+        manualUiStateMapper = ManualUiStateMapperImpl(ManualStopsMapperImpl()),
     )
     private val framing = PreviewOverlaysState(
         settings = CameraSettings(focusTimeoutSeconds = 3),

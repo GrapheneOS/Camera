@@ -17,6 +17,7 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -84,7 +85,7 @@ internal class FocusDelegateImpl @Inject constructor(
         y: Float,
         hitRadius: Float,
     ) {
-        if (!state.isPreviewInputAvailable()) return
+        if (!state.isPreviewInputAvailable() || state.isManualFocus()) return
 
         val selection = state.focus.selection
         val isOnRing = selection != null && selection.visible &&
@@ -145,6 +146,7 @@ internal class FocusDelegateImpl @Inject constructor(
     override suspend fun trackFocus() {
         coroutineScope {
             launch { trackHiddenSelection() }
+            launch { trackManualFocus() }
             focusControl.events.collect { event ->
                 when (event) {
                     is CameraFocusEvent.Started -> {
@@ -193,6 +195,14 @@ internal class FocusDelegateImpl @Inject constructor(
             }
     }
 
+    private suspend fun trackManualFocus() {
+        stateHolder.state
+            .map { state -> state.isManualFocus() }
+            .distinctUntilChanged()
+            .filter { isManualFocus -> isManualFocus }
+            .collect { cancelFocus() }
+    }
+
     private fun cancelMetering() {
         activeRequestId = null
         focusControl.cancel()
@@ -238,6 +248,7 @@ internal class FocusDelegateImpl @Inject constructor(
                 y = press.y,
                 autoCancelAfter = state.settings.focusTimeoutSeconds.seconds,
                 isLocked = isLocked,
+                isAutoFocusOnly = state.isTapForFocusOnly(),
             ),
         )
     }
