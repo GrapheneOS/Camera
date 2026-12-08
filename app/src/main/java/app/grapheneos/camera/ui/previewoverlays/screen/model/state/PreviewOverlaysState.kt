@@ -60,6 +60,7 @@ internal data class PreviewOverlaysState(
             CameraMode.NIGHT,
             CameraMode.HDR,
             CameraMode.CAMERA,
+            CameraMode.MANUAL,
             -> true
         }
 

@@ -177,7 +177,13 @@ class ViewfinderCameraDelegateTest {
         every { session.probeUnknownExtensions(onRestart = any(), onSettled = any()) } answers {
             secondArg<() -> Unit>().invoke()
         }
-        every { resolveAvailableModes(allowsQrScanning = any(), extensionsAvailable = any()) }
+        every {
+            resolveAvailableModes(
+                allowsQrScanning = any(),
+                extensionsAvailable = any(),
+                manualSensorSupported = any(),
+            )
+        }
             .returns(modes)
 
         val delegate = createAttachedDelegate()

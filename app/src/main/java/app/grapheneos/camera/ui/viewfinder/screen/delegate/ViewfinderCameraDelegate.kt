@@ -353,6 +353,7 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
         val availableModes = resolveAvailableModes(
             allowsQrScanning = entryPoint.allowsQrScanning,
             extensionsAvailable = session.extensionsAvailable,
+            manualSensorSupported = session.isManualSensorSupported,
         )
 
         stateHolder.update {

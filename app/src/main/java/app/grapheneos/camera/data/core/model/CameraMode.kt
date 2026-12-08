@@ -11,6 +11,7 @@ enum class CameraMode(
     HDR(ExtensionMode.HDR),
     CAMERA(null),
     VIDEO(null),
+    MANUAL(null),
     ;
 
     val isQr: Boolean

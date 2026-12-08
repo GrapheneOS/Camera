@@ -21,10 +21,13 @@ interface CameraFeatureSupport {
      * camera the settings were opened from, and is applied wherever the camera supports it.
      */
     fun featuresByLens(provider: ProcessCameraProvider): Map<LensFacing, LensFeatures>
+
+    fun hasManualSensor(provider: ProcessCameraProvider): Boolean
 }
 
 internal class CameraFeatureSupportImpl @Inject constructor(
     private val featureCombinationSupport: FeatureCombinationSupport,
+    private val manualSupport: ManualSupport,
 ) : CameraFeatureSupport {
 
     // Stabilization, HDR video and 60 fps are only ever requested through the feature group (see bind),
@@ -53,6 +56,13 @@ internal class CameraFeatureSupportImpl @Inject constructor(
             .associateWith { lensFacing ->
                 features(provider.getCameraInfo(cameraSelectorFor(lensFacing)))
             }
+    }
+
+    override fun hasManualSensor(provider: ProcessCameraProvider): Boolean {
+        return LensFacing.entries
+            .map(::cameraSelectorFor)
+            .filter(provider::hasCamera)
+            .any { manualSupport.isManualSensorSupported(provider.getCameraInfo(it)) }
     }
 
     // The toggle asks for both kinds of stabilization (see the preferred feature group in

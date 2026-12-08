@@ -33,6 +33,31 @@
     <string name="exposure_compensation">Exposure compensation</string>
     <string name="exposure_reset">Reset exposure compensation</string>
     <string name="exposure_value">%1$s EV</string>
+
+    <string name="manual_mode">MANUAL</string>
+    <string name="manual_iso" translatable="false">ISO</string>
+    <string name="manual_shutter_speed" translatable="false">S</string>
+    <string name="manual_shutter_speed_description">Shutter speed</string>
+    <string name="manual_exposure_compensation" translatable="false">EV</string>
+    <string name="manual_white_balance" translatable="false">WB</string>
+    <string name="manual_white_balance_description">White balance</string>
+    <string name="manual_auto_focus" translatable="false">AF</string>
+    <string name="manual_manual_focus" translatable="false">MF</string>
+    <string name="manual_focus_description">Focus distance</string>
+    <string name="manual_focus_infinity" translatable="false">∞</string>
+    <string name="manual_focus_percent">%1$d%%</string>
+    <string name="manual_shutter_fraction">1/%1$d</string>
+    <string name="manual_shutter_seconds">%1$ss</string>
+    <string name="manual_auto">Auto</string>
+    <string name="manual_reset_to_auto">Back to auto</string>
+    <string name="manual_compensation_unavailable">EV needs auto ISO and shutter speed</string>
+    <string name="white_balance_incandescent">Incandescent</string>
+    <string name="white_balance_fluorescent">Fluorescent</string>
+    <string name="white_balance_warm_fluorescent">Warm fluorescent</string>
+    <string name="white_balance_daylight">Daylight</string>
+    <string name="white_balance_cloudy">Cloudy</string>
+    <string name="white_balance_twilight">Twilight</string>
+    <string name="white_balance_shade">Shade</string>
     <string name="flip_camera">Flip Camera</string>
     <string name="loading_camera">Loading camera</string>
     <string name="mute_audio">Mute audio</string>

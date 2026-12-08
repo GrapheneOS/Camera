@@ -3,6 +3,8 @@ package app.grapheneos.camera.data.camera.session
 import android.annotation.SuppressLint
 import android.util.Size
 import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.ExperimentalZeroShutterLag
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -55,6 +57,7 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
             imageCapture = request.photo?.let { photo ->
                 buildImageCapture(
                     photo = photo,
+                    isManual = request.manualCaptureCallback != null,
                     ultraHdr = photo.ultraHdr && request.lensFeatures.isUltraHdrSupported,
                     targetRotation = request.imageCaptureTargetRotation,
                     aspectRatioStrategy = aspectRatioStrategy,
@@ -150,6 +153,7 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
 
     private fun buildImageCapture(
         photo: PhotoBindSettings,
+        isManual: Boolean,
         ultraHdr: Boolean,
         targetRotation: Int,
         aspectRatioStrategy: AspectRatioStrategy,
@@ -164,7 +168,7 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
         }
 
         val imageCaptureBuilder = ImageCapture.Builder()
-            .setCaptureMode(cameraXCaptureMode(photo.captureMode))
+            .setCaptureMode(cameraXCaptureMode(photo.captureMode, isManual))
             .setTargetRotation(targetRotation)
             .setResolutionSelector(resolutionSelectorBuilder.build())
             .setFlashMode(cameraXConstantsMapper.map(photo.flashMode))
@@ -178,14 +182,16 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
     }
 
     @OptIn(ExperimentalZeroShutterLag::class)
-    private fun cameraXCaptureMode(captureMode: CaptureMode): Int {
+    private fun cameraXCaptureMode(captureMode: CaptureMode, isManual: Boolean): Int {
         return when (captureMode) {
             CaptureMode.SPEED -> ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
             CaptureMode.QUALITY -> ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+            CaptureMode.ZERO_SHUTTER_LAG if isManual -> ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
             CaptureMode.ZERO_SHUTTER_LAG -> ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG
         }
     }
 
+    @OptIn(ExperimentalCamera2Interop::class)
     private fun buildPreview(
         request: CameraBindRequest,
         aspectRatioStrategy: AspectRatioStrategy,
@@ -210,6 +216,10 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
         when (request.featureGroup) {
             is FeatureGroupRequest.Requested -> {}
             FeatureGroupRequest.Unused -> previewBuilder.setPreviewStabilizationEnabled(false)
+        }
+
+        request.manualCaptureCallback?.let { callback ->
+            Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(callback)
         }
 
         return previewBuilder.build()
