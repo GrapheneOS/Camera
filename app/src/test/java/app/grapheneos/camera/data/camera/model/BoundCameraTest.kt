@@ -41,6 +41,13 @@ class BoundCameraTest {
         )
     }
 
+    @Test
+    fun flashModes_inManualMode_leaveOutWhatAutoExposureMeters() {
+        val camera = PHOTO_CAMERA.copy(mode = CameraMode.MANUAL, isLowLightBoostSupported = true)
+
+        assertEquals(listOf(FlashMode.OFF), camera.flashModes())
+    }
+
     private companion object {
         val PHOTO_CAMERA = BoundCamera(
             mode = CameraMode.CAMERA,

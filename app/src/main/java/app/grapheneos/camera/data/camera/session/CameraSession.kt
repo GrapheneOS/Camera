@@ -41,6 +41,7 @@ import app.grapheneos.camera.data.camera.model.VideoFeatureGroup
 import app.grapheneos.camera.data.camera.repository.CameraProviderSource
 import app.grapheneos.camera.data.camera.repository.ExtensionAvailabilityRepository
 import app.grapheneos.camera.data.camera.session.ZoomControl.Restoration
+import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.data.core.model.FlashMode
@@ -74,6 +75,7 @@ interface CameraSession {
 
     val cameraProvider: ProcessCameraProvider?
     val extensionsAvailable: Boolean
+    val isManualSensorSupported: Boolean
     val isActive: Boolean
 
     var lensFacing: LensFacing
@@ -121,6 +123,7 @@ internal class CameraSessionImpl @Inject constructor(
     private val zoomControl: ZoomControl,
     private val focusControl: FocusControl,
     private val exposureControl: ExposureControl,
+    private val manualControl: ManualControl,
     private val sceneLightControl: SceneLightControl,
     @QrAnalysisDispatcher qrAnalysisDispatcher: CoroutineDispatcher,
     @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
@@ -140,6 +143,12 @@ internal class CameraSessionImpl @Inject constructor(
     override val extensionsAvailable: Boolean
         get() {
             return extensionsManager != null && cameraProvider != null
+        }
+
+    override val isManualSensorSupported: Boolean
+        get() {
+            val provider = cameraProvider ?: return false
+            return cameraFeatureSupport.hasManualSensor(provider)
         }
 
     override val isActive: Boolean
@@ -501,6 +510,8 @@ internal class CameraSessionImpl @Inject constructor(
                 video = settings.video,
                 lensFeatures = features,
                 featureGroup = featureGroup,
+                manualCaptureCallback = manualControl.captureCallback
+                    .takeIf { settings.mode == CameraMode.MANUAL }
             ),
         )
     }
@@ -780,6 +791,11 @@ internal class CameraSessionImpl @Inject constructor(
             restoration = zoomRestoration,
         )
         exposureControl.attach(attachedCamera)
+        manualControl.attach(
+            camera = attachedCamera,
+            mode = boundCamera.mode,
+            lensFacing = boundCamera.lensFacing,
+        )
         sceneLightControl.attach(
             control = attachedCamera.cameraControl,
             boundCamera = boundCamera,
@@ -790,6 +806,7 @@ internal class CameraSessionImpl @Inject constructor(
         focusControl.detach()
         zoomControl.detach()
         exposureControl.detach()
+        manualControl.detach()
         sceneLightControl.detach()
     }
 

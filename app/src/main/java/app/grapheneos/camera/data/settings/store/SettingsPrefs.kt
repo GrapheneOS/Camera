@@ -29,6 +29,7 @@ internal data class SettingsPrefs(
                 CameraMode.HDR -> "HDR"
                 CameraMode.CAMERA -> "CAMERA"
                 CameraMode.VIDEO -> "VIDEO"
+                CameraMode.MANUAL -> "MANUAL"
             }
         }
     }

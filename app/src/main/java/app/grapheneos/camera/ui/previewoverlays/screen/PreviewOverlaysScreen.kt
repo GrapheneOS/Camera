@@ -1,7 +1,9 @@
 package app.grapheneos.camera.ui.previewoverlays.screen
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +24,7 @@ import app.grapheneos.camera.ui.components.compositiongrid.CompositionGrid
 import app.grapheneos.camera.ui.components.compositiongrid.model.CompositionGridPattern
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
+import app.grapheneos.camera.ui.previewoverlays.components.ManualControls
 import app.grapheneos.camera.ui.previewoverlays.components.PreviewControls
 import app.grapheneos.camera.ui.previewoverlays.components.PreviewFocus
 import app.grapheneos.camera.ui.previewoverlays.components.PreviewLayer
@@ -36,6 +39,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val CONTROLS_GAP = 24.dp
+private val MANUAL_GAP = 12.dp
 
 @Composable
 internal fun PreviewOverlaysScreen(
@@ -82,14 +86,24 @@ private fun PreviewOverlaysContent(
             level = level,
             previewBounds = previewBounds,
         )
-        PreviewControls(
-            control = uiState.control,
-            zoomRatio = zoomRatio,
-            onAction = onAction,
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = shutterRowInset + CONTROLS_GAP),
-        )
+            verticalArrangement = Arrangement.spacedBy(space = MANUAL_GAP),
+        ) {
+            uiState.manual?.let { manual ->
+                ManualControls(
+                    manual = manual,
+                    onAction = onAction,
+                )
+            }
+            PreviewControls(
+                control = uiState.control,
+                zoomRatio = zoomRatio,
+                onAction = onAction,
+            )
+        }
     }
 }
 

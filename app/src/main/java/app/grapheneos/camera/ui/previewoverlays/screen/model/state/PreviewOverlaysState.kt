@@ -17,7 +17,27 @@ internal data class PreviewOverlaysState(
     val activeControl: PreviewControl = PreviewControl.Zoom,
     val zoom: ZoomState = ZoomState(),
     val exposure: ExposureState = ExposureState(),
+    val manual: ManualState = ManualState(),
 ) {
+
+    fun isManualVisible(): Boolean {
+        return previewContent?.mode == CameraMode.MANUAL && manual.camera != null &&
+            isPreviewInputAvailable()
+    }
+
+    /**
+     * Manual mode meters through its own controls, not through taps. A lens that cannot be
+     * moved has nothing else to meter, so its taps stay as they are.
+     */
+    fun isTapForFocusOnly(): Boolean {
+        return previewContent?.mode == CameraMode.MANUAL &&
+            manual.camera?.capabilities?.minimumFocusDistance != null
+    }
+
+    fun isManualFocus(): Boolean {
+        return previewContent?.mode == CameraMode.MANUAL &&
+            manual.camera?.settings?.focusDistance != null
+    }
 
     fun isPreviewInteractive(): Boolean {
         val content = previewContent ?: return false
@@ -60,6 +80,7 @@ internal data class PreviewOverlaysState(
             CameraMode.NIGHT,
             CameraMode.HDR,
             CameraMode.CAMERA,
+            CameraMode.MANUAL,
             -> true
         }
 

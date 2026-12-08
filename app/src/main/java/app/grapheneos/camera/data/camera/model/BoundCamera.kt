@@ -24,6 +24,14 @@ data class BoundCamera(
     }
 
     fun flashModes(): List<FlashMode> {
+        // The flash and low light boost are metered by auto exposure, which manual mode can turn
+        // off at any moment.
+        if (mode == CameraMode.MANUAL) {
+            return listOfNotNull(
+                FlashMode.OFF,
+                FlashMode.SELF_ILLUMINATION.takeIf { lensFacing == LensFacing.FRONT },
+            )
+        }
         return buildList {
             add(FlashMode.OFF)
             if (hasFlashUnit && !isVideoMode) {

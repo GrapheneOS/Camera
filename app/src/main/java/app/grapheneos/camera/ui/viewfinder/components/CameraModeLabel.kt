@@ -15,5 +15,6 @@ fun cameraModeLabel(mode: CameraMode): Int {
         CameraMode.HDR -> R.string.hdr_mode
         CameraMode.CAMERA -> R.string.camera
         CameraMode.VIDEO -> R.string.video
+        CameraMode.MANUAL -> R.string.manual_mode
     }
 }

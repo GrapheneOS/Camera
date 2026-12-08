@@ -8,6 +8,7 @@ import kotlin.time.Duration
 internal data class PreviewOverlaysUiState(
     val focus: FocusUiModel? = null,
     val control: PreviewControlUiModel? = null,
+    val manual: ManualUiModel? = null,
     val gridPattern: CompositionGridPattern? = null,
     val selfTimerRemaining: Duration? = null,
 )

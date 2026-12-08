@@ -15,6 +15,7 @@ interface ResolveAvailableModes {
     operator fun invoke(
         allowsQrScanning: Boolean,
         extensionsAvailable: Boolean,
+        manualSensorSupported: Boolean,
     ): Set<CameraMode>
 }
 
@@ -25,11 +26,13 @@ internal class ResolveAvailableModesImpl @Inject constructor(
     override fun invoke(
         allowsQrScanning: Boolean,
         extensionsAvailable: Boolean,
+        manualSensorSupported: Boolean,
     ): Set<CameraMode> {
         return CameraMode.entries.filter { mode ->
             when (mode) {
                 CameraMode.CAMERA, CameraMode.VIDEO -> true
                 CameraMode.QR_SCAN -> allowsQrScanning
+                CameraMode.MANUAL -> manualSensorSupported
                 else -> {
                     val extensionMode = checkNotNull(mode.extensionMode)
                     extensionsAvailable && isUsableOnEitherLens(extensionMode)

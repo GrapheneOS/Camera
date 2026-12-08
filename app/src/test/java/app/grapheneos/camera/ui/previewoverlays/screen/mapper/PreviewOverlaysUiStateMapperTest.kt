@@ -7,10 +7,12 @@ import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
+import app.grapheneos.camera.domain.camera.mapper.ManualStopsMapperImpl
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.ui.components.compositiongrid.model.CompositionGridPattern
 import app.grapheneos.camera.ui.components.focusindicator.model.FocusIndicatorAppearance
 import app.grapheneos.camera.ui.components.levelindicator.model.LevelIndicatorMode
+import app.grapheneos.camera.ui.previewoverlays.screen.mapper.ManualUiStateMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ExposureState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPhase
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPress
@@ -42,6 +44,7 @@ class PreviewOverlaysUiStateMapperTest {
 
     private val mapper: PreviewOverlaysUiStateMapper = PreviewOverlaysUiStateMapperImpl(
         zoomPresetsMapper = ZoomPresetsMapperImpl(),
+        manualUiStateMapper = ManualUiStateMapperImpl(ManualStopsMapperImpl()),
     )
 
     @Test

@@ -401,6 +401,7 @@ class PreviewOverlaysViewModelTest {
             zoomDelegate = zoomDelegate,
             exposureDelegate = exposureDelegate,
             focusDelegate = focusDelegate,
+            manualDelegate = mockk(relaxed = true),
         )
 
         viewModels += viewModel

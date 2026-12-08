@@ -300,9 +300,8 @@ class VideoCapturerRegressionTest {
     }
 
     /**
-     * A fling used to rebind the camera out from under a running recorder. VIDEO is the last mode
-     * in the strip, so the reachable direction out of it is the one onSwipeRight() serves; that is
-     * where the guard has to hold.
+     * A fling used to rebind the camera out from under a running recorder. The guard is the same
+     * in both directions; this drives the one onSwipeRight() serves, which every device can reach.
      */
     @Test
     fun flingWhileRecording_leavesTheRecordingAlone() {
