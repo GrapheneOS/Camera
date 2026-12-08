@@ -8,4 +8,5 @@ data class CameraFocusRequest(
     val y: Float,
     val autoCancelAfter: Duration,
     val isLocked: Boolean = false,
+    val isAutoFocusOnly: Boolean = false,
 )
