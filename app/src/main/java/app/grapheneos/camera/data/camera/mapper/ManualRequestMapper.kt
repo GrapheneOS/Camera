@@ -16,7 +16,7 @@ interface ManualRequestMapper {
 internal class ManualRequestMapperImpl @Inject constructor(
     private val whiteBalanceMapper: WhiteBalanceMapper,
 ) : ManualRequestMapper {
-    @OptIn(ExperimentalCamera2Interop::class)
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
     override fun map(settings: ManualSettings): CaptureRequestOptions {
         val builder = CaptureRequestOptions.Builder()
 
