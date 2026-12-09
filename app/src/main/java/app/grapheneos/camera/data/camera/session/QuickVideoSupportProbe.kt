@@ -86,8 +86,6 @@ internal class QuickVideoSupportProbeImpl @Inject constructor(
         cameraProbeCache[binding.probeKey] = QuickVideoSupport.Unsupported
     }
 
-    // CameraX turns zero shutter lag off whenever a VideoCapture is bound, so a camera using it
-    // has nothing to keep.
     private fun probe(
         cameraInfo: CameraInfo,
         key: QuickVideoProbeKey,
@@ -97,6 +95,9 @@ internal class QuickVideoSupportProbeImpl @Inject constructor(
         val videoQuality = videoQualitySupport.supported(cameraInfo).firstOrNull { quality ->
             quality.ordinal >= key.videoQuality.ordinal
         }
+
+        // CameraX disables zero shutter lag when VideoCapture is bound. Preserve it when
+        // the user selects it on a camera that supports it.
         val usesZeroShutterLag = photo.captureMode == CaptureMode.ZERO_SHUTTER_LAG &&
             features.isZslSupported
 
@@ -140,8 +141,8 @@ internal class QuickVideoSupportProbeImpl @Inject constructor(
         }
     }
 
-    // The largest resolution the photo binds at beside the preview alone, which is the one CameraX
-    // gives it without a video.
+    // Use the largest photo resolution CameraX can bind alongside preview alone as the baseline
+    // for checking whether quick video fits.
     private fun photoResolution(
         cameraInfo: CameraInfo,
         key: QuickVideoProbeKey,

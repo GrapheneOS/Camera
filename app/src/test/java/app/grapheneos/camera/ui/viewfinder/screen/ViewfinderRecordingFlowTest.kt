@@ -36,6 +36,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderModeDelegat
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderRecordingDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderSettingsDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
@@ -151,10 +152,13 @@ class ViewfinderRecordingFlowTest {
     fun videoOnlySession_anUnusableExtension_fallsBackToVideo() {
         runTest {
             prepareVideoOnlyCamera()
-            every { cameraSession.bind(any()) } returnsMany listOf(
-                BindOutcome.EXTENSION_UNUSABLE,
-                BindOutcome.BOUND,
-            )
+            val settingsMapper = CameraBindSettingsMapperImpl()
+            every { cameraBindSettingsMapper.map(state = any(), target = any()) } answers {
+                settingsMapper.map(state = firstArg(), target = secondArg())
+            }
+            every {
+                cameraSession.bind(match { it.mode == CameraMode.NIGHT })
+            } returns BindOutcome.EXTENSION_UNUSABLE
             val viewModel = createViewModel(
                 entryPoint = cameraEntryPoint(
                     isVideoOnlySession = true,
@@ -166,14 +170,10 @@ class ViewfinderRecordingFlowTest {
 
             viewModel.onAction(CameraAction.ModeSelected(CameraMode.NIGHT))
 
+            val requests = mutableListOf<CameraBindSettings>()
+            verify(exactly = 2) { cameraSession.bind(capture(requests)) }
+            assertEquals(listOf(CameraMode.NIGHT, CameraMode.VIDEO), requests.map { it.mode })
             assertEquals(CameraMode.VIDEO, state().mode)
-            verify(exactly = 1) {
-                cameraBindSettingsMapper.map(match { it.mode == CameraMode.NIGHT }, any())
-            }
-            verify(exactly = 1) {
-                cameraBindSettingsMapper.map(match { it.mode == CameraMode.VIDEO }, any())
-            }
-            verify(exactly = 2) { cameraSession.bind(bindSettings) }
         }
     }
 
@@ -205,6 +205,7 @@ class ViewfinderRecordingFlowTest {
                 recordingSession.start(request = any(), onEvent = any())
                 recordingSession.setPaused(true)
             }
+            verify(exactly = 0) { recordingSession.setPaused(false) }
 
             finishStartSound(viewModel = viewModel, effects = effects)
 
@@ -241,14 +242,13 @@ class ViewfinderRecordingFlowTest {
             viewModel.onAction(RecordingAction.RecordingRequested)
             viewModel.onAction(RecordingAction.RecordingPauseToggled(paused = true))
             viewModel.onAction(RecordingAction.MuteToggled(muted = true))
+            verify(exactly = 0) { recordingSession.setMuted(any()) }
+
             finishStartSound(viewModel = viewModel, effects = effects)
 
             verify(exactly = 1) { recordingSession.start(request = any(), onEvent = any()) }
             verify(exactly = 0) { recordingSession.setPaused(false) }
-            verifyOrder {
-                recordingSession.start(request = any(), onEvent = any())
-                recordingSession.setMuted(true)
-            }
+            verify(exactly = 1) { recordingSession.setMuted(true) }
         }
     }
 

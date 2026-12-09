@@ -2,12 +2,14 @@ package app.grapheneos.camera.ui.viewfinder.screen
 
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.BindOutcome
+import app.grapheneos.camera.data.camera.model.CameraBindSettings
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
@@ -24,10 +26,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -155,13 +155,22 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
             every { cameraDelegate.canBeginBind(forced = any()) } returns true
             every { cameraDelegate.selectLens(isQrMode = any(), extensionMode = any()) } returns
                 ViewfinderBindTarget(qrLensFacing = null)
-            every { cameraDelegate.bindCamera(any()) } returnsMany listOf(
-                BindOutcome.EXTENSION_UNUSABLE,
-                BindOutcome.BOUND,
-            )
+            val settingsMapper = CameraBindSettingsMapperImpl()
+            every { cameraBindSettingsMapper.map(state = any(), target = any()) } answers {
+                settingsMapper.map(state = firstArg(), target = secondArg())
+            }
+            every {
+                cameraDelegate.bindCamera(match { it.mode == CameraMode.NIGHT })
+            } returns BindOutcome.EXTENSION_UNUSABLE
+            every {
+                cameraDelegate.bindCamera(match { it.mode == CameraMode.PHOTO })
+            } returns BindOutcome.BOUND
 
             viewModel.onAction(CameraAction.ModeSelected(CameraMode.NIGHT))
 
+            val requests = mutableListOf<CameraBindSettings>()
+            verify(exactly = 2) { cameraDelegate.bindCamera(capture(requests)) }
+            assertEquals(listOf(CameraMode.NIGHT, CameraMode.PHOTO), requests.map { it.mode })
             assertEquals(CameraMode.PHOTO, stateHolder.state.value.mode)
             assertEquals(
                 listOf(ViewfinderScreenEffect.ShowMessage(R.string.extension_mode_unavailable)),
