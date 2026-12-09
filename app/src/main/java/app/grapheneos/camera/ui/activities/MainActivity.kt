@@ -705,8 +705,15 @@ open class MainActivity : AppCompatActivity(),
         return super.onKeyDown(keyCode, event)
     }
 
+    internal fun applyRecentsSnapshotSetting() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(this !is SecureActivity && !camConfig.hidePreviewInRecents)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        applyRecentsSnapshotSetting()
         resumeOrientationSensor()
         // Check camera permission again if the user switches back to the app (maybe
         // after enabling/disabling the camera permission in Settings)
@@ -772,10 +779,6 @@ open class MainActivity : AppCompatActivity(),
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep the camera preview out of the recents task snapshot.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setRecentsScreenshotEnabled(false)
-        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         snackBar = Snackbar.make(binding.root, "", Snackbar.LENGTH_LONG)
 

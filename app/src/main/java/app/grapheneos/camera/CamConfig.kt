@@ -129,6 +129,8 @@ class CamConfig(private val mActivity: MainActivity) {
 
             const val CAMERA_SOUNDS = "camera_sounds"
 
+            const val HIDE_PREVIEW_IN_RECENTS = "hide_preview_in_recents"
+
             const val ENABLE_ZSL = "enable_zsl"
 
             const val SELECT_HIGHEST_RESOLUTION = "select_highest_resolution"
@@ -174,6 +176,8 @@ class CamConfig(private val mActivity: MainActivity) {
             const val GYROSCOPE_SUGGESTIONS = false
 
             const val CAMERA_SOUNDS = true
+
+            const val HIDE_PREVIEW_IN_RECENTS = true
 
             const val ENABLE_ZSL = false
 
@@ -504,6 +508,20 @@ class CamConfig(private val mActivity: MainActivity) {
             val editor = commonPref.edit()
             editor.putBoolean(SettingValues.Key.CAMERA_SOUNDS, value)
             editor.apply()
+        }
+
+    var hidePreviewInRecents: Boolean
+        get() {
+            return commonPref.getBoolean(
+                SettingValues.Key.HIDE_PREVIEW_IN_RECENTS,
+                SettingValues.Default.HIDE_PREVIEW_IN_RECENTS
+            )
+        }
+        set(value) {
+            commonPref.edit {
+                putBoolean(SettingValues.Key.HIDE_PREVIEW_IN_RECENTS, value)
+            }
+            mActivity.applyRecentsSnapshotSetting()
         }
 
     var scanAllCodes: Boolean
