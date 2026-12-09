@@ -177,7 +177,7 @@ class CamConfig(private val mActivity: MainActivity) {
 
             const val CAMERA_SOUNDS = true
 
-            const val HIDE_PREVIEW_IN_RECENTS = true
+            const val HIDE_PREVIEW_IN_RECENTS = false
 
             const val ENABLE_ZSL = false
 
