@@ -101,6 +101,9 @@
     <string name="camera_sounds">Camera Sounds</string>
     <string name="camera_sounds_desc">Shutter sound and other audio cues</string>
 
+    <string name="hide_preview_in_recents">Hide preview in Recents</string>
+    <string name="hide_preview_in_recents_desc">Use the app background instead of a snapshot of the camera screen</string>
+
     <string name="storage">Storage</string>
     <string name="storage_location">Storage Location</string>
     <string name="revert_back_to_dcim">Revert back to DCIM</string>

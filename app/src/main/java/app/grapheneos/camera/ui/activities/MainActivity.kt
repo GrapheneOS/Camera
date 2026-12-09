@@ -705,8 +705,15 @@ open class MainActivity : AppCompatActivity(),
         return super.onKeyDown(keyCode, event)
     }
 
+    internal fun applyRecentsSnapshotSetting() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(this !is SecureActivity && !camConfig.hidePreviewInRecents)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        applyRecentsSnapshotSetting()
         resumeOrientationSensor()
         // Check camera permission again if the user switches back to the app (maybe
         // after enabling/disabling the camera permission in Settings)
