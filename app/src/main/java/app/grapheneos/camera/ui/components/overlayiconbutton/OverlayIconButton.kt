@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -36,6 +37,7 @@ internal fun OverlayIconButton(
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     colors: OverlayIconButtonColors = OverlayIconButtonColors.fromTheme(),
+    shape: Shape = IconButtonDefaults.filledShape,
     interactionSource: MutableInteractionSource? = null,
 ) {
     val rotation = LocalContentRotation.current
@@ -44,7 +46,7 @@ internal fun OverlayIconButton(
     Box(
         modifier = modifier
             .size(size = OVERLAY_ICON_BUTTON_SIZE)
-            .clip(shape = IconButtonDefaults.filledShape)
+            .clip(shape = shape)
             .background(color = colors.containerColor)
             .graphicsLayer { this.alpha = alpha }
             .combinedClickable(

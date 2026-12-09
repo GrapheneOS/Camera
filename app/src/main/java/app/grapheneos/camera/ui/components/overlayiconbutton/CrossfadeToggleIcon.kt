@@ -13,23 +13,37 @@ import app.grapheneos.camera.ui.components.motion.LocalContentRotation
 import app.grapheneos.camera.ui.components.motion.crossfade
 
 @Composable
-internal fun CrossfadeIcon(
+internal fun CrossfadeToggleIcon(
+    checked: Boolean,
     icon: ImageVector,
+    checkedIcon: ImageVector,
     modifier: Modifier = Modifier,
-    tint: Color = LocalContentColor.current,
+    contentColor: Color = LocalContentColor.current,
+    checkedContentColor: Color = contentColor,
 ) {
     val rotation = LocalContentRotation.current
 
+    fun iconForState(shownChecked: Boolean): ImageVector {
+        return when {
+            shownChecked -> checkedIcon
+            else -> icon
+        }
+    }
+
     AnimatedContent(
-        targetState = icon,
+        targetState = checked,
         modifier = modifier.graphicsLayer { rotationZ = rotation() },
         transitionSpec = { crossfade() },
         contentAlignment = Alignment.Center,
-    ) { shownIcon ->
+        contentKey = { shownChecked -> iconForState(shownChecked) },
+    ) { shownChecked ->
         Icon(
-            imageVector = shownIcon,
+            imageVector = iconForState(shownChecked),
             contentDescription = null,
-            tint = tint,
+            tint = when {
+                shownChecked -> checkedContentColor
+                else -> contentColor
+            },
         )
     }
 }

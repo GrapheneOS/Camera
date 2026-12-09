@@ -43,11 +43,10 @@ internal fun OverlayIconToggleButton(
         ),
         interactionSource = interactionSource,
     ) {
-        CrossfadeIcon(
-            icon = when {
-                checked -> checkedIcon
-                else -> icon
-            },
+        CrossfadeToggleIcon(
+            checked = checked,
+            icon = icon,
+            checkedIcon = checkedIcon,
         )
     }
 }
