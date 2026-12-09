@@ -113,7 +113,8 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
             }
             val shownItem = (state.gallery.thumbnail as? ViewfinderThumbnail.Shown)?.item
 
-            // Keep bitmap identity stable so resuming does not replay the new-shot animation.
+            // Reloading catches items that became unreadable while the camera was away. Reuse the
+            // displayed bitmap for the same item to avoid an unnecessary gallery button update.
             when {
                 item == null || bitmap == null -> setThumbnail(ViewfinderThumbnail.Empty)
                 item != shownItem -> setThumbnail(
