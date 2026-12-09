@@ -26,5 +26,22 @@ internal data class OverlayIconToggleButtonColors(
                 checkedContentColor = cameraColors.onOverlay,
             )
         }
+
+        @Composable
+        @ReadOnlyComposable
+        fun tonalFromTheme(
+            contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+        ): OverlayIconToggleButtonColors {
+            val colorScheme = MaterialTheme.colorScheme
+
+            return OverlayIconToggleButtonColors(
+                buttonColors = OverlayIconButtonColors(
+                    containerColor = colorScheme.secondaryContainer,
+                    contentColor = contentColor,
+                ),
+                checkedContainerColor = colorScheme.secondaryContainer,
+                checkedContentColor = colorScheme.onSecondaryContainer,
+            )
+        }
     }
 }
