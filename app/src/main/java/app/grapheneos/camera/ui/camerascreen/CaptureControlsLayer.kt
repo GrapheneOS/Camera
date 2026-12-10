@@ -50,9 +50,9 @@ internal fun BoxScope.CaptureControlsLayer(
         insets = insets,
         onPreviewOverlaysAction = onPreviewOverlaysAction,
     )
-    val buttonColors = animatePanelButtonColors(
-        onPanel = insets.previewBottomInset >= layout.shutterRowTopInset,
-    )
+    val onPanel = insets.previewBottomInset >= layout.shutterRowTopInset
+    val buttonColors = animatePanelButtonColors(onPanel = onPanel)
+    val progressColor = animatePanelAccentColor(onPanel = onPanel)
 
     ViewfinderShutterRow(
         shutterRow = uiState.shutterRow,
@@ -64,6 +64,7 @@ internal fun BoxScope.CaptureControlsLayer(
             .align(Alignment.BottomCenter)
             .padding(bottom = layout.shutterRowBottomInset),
         buttonColors = buttonColors,
+        progressColor = progressColor,
         geometry = layout.shutterRow,
     )
     ModeStripSlot(

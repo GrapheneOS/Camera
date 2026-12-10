@@ -21,7 +21,7 @@ internal data class ZoomBarColors(
         @ReadOnlyComposable
         fun fromTheme(): ZoomBarColors {
             val cameraColors = MaterialTheme.cameraColors
-            val accent = MaterialTheme.colorScheme.primaryFixedDim
+            val accent = cameraColors.overlayAccent
 
             return ZoomBarColors(
                 containerColor = cameraColors.overlayScrim,

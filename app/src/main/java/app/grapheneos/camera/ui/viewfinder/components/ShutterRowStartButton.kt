@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -32,12 +33,14 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThumbnailUiModel
 internal fun ShutterRowStartButton(
     button: StartButtonUiModel,
     colors: SquareButtonColors,
+    progressColor: Color,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     when (button) {
         is StartButtonUiModel.Gallery -> GalleryButton(
             gallery = button,
             colors = colors,
+            progressColor = progressColor,
             onAction = onAction,
         )
 
@@ -66,6 +69,7 @@ internal fun ShutterRowStartButton(
 private fun GalleryButton(
     gallery: StartButtonUiModel.Gallery,
     colors: SquareButtonColors,
+    progressColor: Color,
     onAction: (ViewfinderAction) -> Unit,
 ) {
     val shown = gallery.thumbnail as? ThumbnailUiModel.Shown
@@ -84,7 +88,10 @@ private fun GalleryButton(
         onLongClick = { onAction(CaptureAction.GalleryLongClicked) },
         onLongClickLabel = stringResource(R.string.share_last_capture),
         placeholderIcon = Icons.Rounded.PhotoLibrary.takeIf { isEmpty },
-        colors = ThumbnailButtonColors.fromTheme().copy(buttonColors = colors),
+        colors = ThumbnailButtonColors(
+            buttonColors = colors,
+            progressColor = progressColor,
+        ),
     )
 }
 

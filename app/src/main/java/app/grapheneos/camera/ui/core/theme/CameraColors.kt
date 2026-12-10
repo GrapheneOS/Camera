@@ -15,11 +15,13 @@ internal data class CameraColors(
     val overlay: Color,
     val onOverlay: Color,
     val overlayScrim: Color,
+    val overlayAccent: Color,
     val background: Color,
     val onBackground: Color,
     val selfIllumination: Color,
     val controlContainer: Color,
     val onControlContainer: Color,
+    val controlAccent: Color,
 ) {
 
     companion object {
@@ -34,6 +36,11 @@ internal data class CameraColors(
                 overlay = Color.White,
                 onOverlay = Color.Black,
                 overlayScrim = Color.Black.copy(alpha = 0.6f),
+                // Not primaryFixedDim: the monochrome palette makes the fixed roles dark.
+                overlayAccent = when {
+                    darkTheme -> colorScheme.primary
+                    else -> colorScheme.inversePrimary
+                },
                 background = when {
                     darkTheme -> Color.Black
                     else -> colorScheme.surface
@@ -45,6 +52,7 @@ internal data class CameraColors(
                 selfIllumination = Color(color = 0xFFFFE8CF),
                 controlContainer = colorScheme.surfaceContainerHighest,
                 onControlContainer = colorScheme.onSurface,
+                controlAccent = colorScheme.primary,
             )
         }
     }

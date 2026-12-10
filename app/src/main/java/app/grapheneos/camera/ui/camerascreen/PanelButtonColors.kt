@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import app.grapheneos.camera.ui.components.motion.SETTLE_COLOR_SPEC
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButtonColors
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
@@ -41,4 +42,18 @@ internal fun animatePanelIconButtonColors(onPanel: Boolean): OverlayIconButtonCo
         containerColor = colors.containerColor,
         contentColor = colors.contentColor,
     )
+}
+
+@Composable
+internal fun animatePanelAccentColor(onPanel: Boolean): Color {
+    val colors = MaterialTheme.cameraColors
+    val accentColor by animateColorAsState(
+        targetValue = when {
+            onPanel -> colors.controlAccent
+            else -> colors.overlayAccent
+        },
+        animationSpec = SETTLE_COLOR_SPEC,
+    )
+
+    return accentColor
 }

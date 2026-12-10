@@ -63,6 +63,11 @@ internal fun SelfIlluminationTheme(
             stop = baseColors.overlay,
             fraction = litFraction,
         ),
+        controlAccent = lerp(
+            start = baseColors.controlAccent,
+            stop = baseColors.overlayAccent,
+            fraction = litFraction,
+        ),
     )
 
     CompositionLocalProvider(LocalCameraColors provides controlColors) {
