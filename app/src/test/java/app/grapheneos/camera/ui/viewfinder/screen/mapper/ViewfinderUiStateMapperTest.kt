@@ -136,6 +136,7 @@ class ViewfinderUiStateMapperTest {
 
         assertFalse(starting.controlsHidden)
         assertTrue(starting.recording.isHeldOnShutter)
+        assertFalse(starting.shutterRow.captureButton.isProcessing)
         assertNull(starting.shutterRow.startButton)
         assertNull(starting.shutterRow.endButton)
     }
@@ -490,7 +491,6 @@ class ViewfinderUiStateMapperTest {
                 startButton = StartButtonUiModel.Gallery(enabled = false),
                 captureButton = CaptureButtonUiModel(
                     kind = CaptureButtonKind.Video(isRecording = true, includesAudio = true),
-                    isProcessing = true,
                 ),
                 endButton = EndButtonUiModel.LensSwitch(enabled = false),
             ),
