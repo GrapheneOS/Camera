@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -19,6 +21,7 @@ import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
 import app.grapheneos.camera.ui.core.animation.crossfade
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
+import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
@@ -41,6 +44,7 @@ internal fun ViewfinderShutterRow(
     onAction: (ViewfinderAction) -> Unit,
     modifier: Modifier = Modifier,
     buttonColors: SquareButtonColors = SquareButtonColors.fromTheme(),
+    progressColor: Color = MaterialTheme.cameraColors.overlayAccent,
     onShutterDrag: (ShutterDrag) -> Unit = {},
 ) {
     Box(
@@ -61,6 +65,7 @@ internal fun ViewfinderShutterRow(
                 ShutterRowStartButton(
                     button = button,
                     colors = buttonColors,
+                    progressColor = progressColor,
                     onAction = onAction,
                 )
             }
