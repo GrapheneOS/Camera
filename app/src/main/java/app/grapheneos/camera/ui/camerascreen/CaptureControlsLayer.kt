@@ -1,11 +1,12 @@
 package app.grapheneos.camera.ui.camerascreen
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,6 +16,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.camerascreen.gesture.rememberShutterDragZoom
+import app.grapheneos.camera.ui.components.motion.FADE_IN
+import app.grapheneos.camera.ui.components.motion.FADE_OUT
 import app.grapheneos.camera.ui.components.motion.SETTLE_COLOR_SPEC
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction
@@ -23,12 +26,12 @@ import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSh
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderCancelButton
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeGroupToggle
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeStrip
-import app.grapheneos.camera.ui.viewfinder.components.ViewfinderRecordingTimer
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderShutterRow
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ModeTabsUiModel
 
 private val CANCEL_BUTTON_PADDING = 16.dp
 
@@ -64,25 +67,20 @@ internal fun BoxScope.CaptureControlsLayer(
         geometry = layout.shutterRow,
     )
     ModeStripSlot(
-        uiState = uiState,
+        modeTabs = uiState.modeTabs,
         previewBottomInset = insets.previewBottomInset,
         layout = layout,
         sheetState = sheetState,
+        settingsPanelAvailable = uiState.isSettingsPanelAvailable,
         onSheetOpenChange = onSheetOpenChange,
         onAction = onAction,
     )
-    if (uiState.modeTabs.visible) {
-        ViewfinderModeGroupToggle(
-            selected = uiState.modeTabs.selectedGroup,
-            onSelected = { group -> onAction(CameraAction.ModeGroupSelected(group)) },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = layout.settingsRowBottomInset),
-            buttonColors = animatePanelIconButtonColors(
-                onPanel = insets.previewBottomInset >= layout.settingsRowTopInset,
-            ),
-        )
-    }
+    ModeGroupToggleSlot(
+        modeTabs = uiState.modeTabs,
+        previewBottomInset = insets.previewBottomInset,
+        layout = layout,
+        onAction = onAction,
+    )
     if (uiState.cancelButtonVisible) {
         ViewfinderCancelButton(
             onClick = { onAction(CaptureAction.CancelClicked) },
@@ -99,11 +97,41 @@ internal fun BoxScope.CaptureControlsLayer(
 }
 
 @Composable
+private fun BoxScope.ModeGroupToggleSlot(
+    modeTabs: ModeTabsUiModel,
+    previewBottomInset: Dp,
+    layout: CaptureControlsLayout,
+    onAction: (ViewfinderAction) -> Unit,
+) {
+    val visible = modeTabs.visible
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = layout.settingsRowBottomInset),
+        enter = FADE_IN,
+        exit = FADE_OUT,
+    ) {
+        ViewfinderModeGroupToggle(
+            selected = modeTabs.selectedGroup,
+            onSelected = { group ->
+                onAction(CameraAction.ModeGroupSelected(group))
+            },
+            buttonColors = animatePanelIconButtonColors(
+                onPanel = previewBottomInset >= layout.settingsRowTopInset,
+            ),
+            enabled = visible,
+        )
+    }
+}
+
+@Composable
 private fun BoxScope.ModeStripSlot(
-    uiState: ViewfinderUiState,
+    modeTabs: ModeTabsUiModel,
     previewBottomInset: Dp,
     layout: CaptureControlsLayout,
     sheetState: QuickSettingsSheetState,
+    settingsPanelAvailable: Boolean,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
 ) {
@@ -116,31 +144,30 @@ private fun BoxScope.ModeStripSlot(
         animationSpec = SETTLE_COLOR_SPEC,
     )
 
-    Box(
+    val visible = modeTabs.visible
+    AnimatedVisibility(
+        visible = visible,
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(bottom = layout.modeStripBottomInset)
-            .height(layout.modeStripHeight),
-        contentAlignment = Alignment.Center,
+            .height(layout.modeStripHeight)
+            .wrapContentHeight(align = Alignment.CenterVertically),
+        enter = FADE_IN,
+        exit = FADE_OUT,
     ) {
-        when {
-            uiState.recording.timerVisible -> ViewfinderRecordingTimer(
-                recording = uiState.recording,
-            )
-
-            uiState.modeTabs.visible -> ViewfinderModeStrip(
-                modeTabs = uiState.modeTabs,
-                contentColor = labelColor,
-                sheetFraction = sheetState::visibleFraction,
-                onAction = onAction,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .quickSettingsSheetDrag(
-                        state = sheetState,
-                        onSettle = onSheetOpenChange,
-                        enabled = uiState.isSettingsPanelAvailable,
-                    ),
-            )
-        }
+        ViewfinderModeStrip(
+            modeTabs = modeTabs,
+            contentColor = labelColor,
+            sheetFraction = sheetState::visibleFraction,
+            onAction = onAction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .quickSettingsSheetDrag(
+                    state = sheetState,
+                    onSettle = onSheetOpenChange,
+                    enabled = visible && settingsPanelAvailable,
+                ),
+            enabled = visible,
+        )
     }
 }

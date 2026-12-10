@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.camerascreen
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +17,8 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsNavEvent
 import app.grapheneos.camera.ui.statusbar.screen.StatusBarScreenModel
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderOverlay
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderScreenModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 
 @Composable
 internal fun CameraOverlay(
@@ -34,39 +37,28 @@ internal fun CameraOverlay(
 
     val modeStripHeight = maxOf(OVERLAY_ICON_BUTTON_SIZE, modeSelectorItemHeight())
     val layout = insets.captureControlsLayout(modeStripHeight)
-    val previewBounds = insets.visiblePreviewBounds
-    val previewOverlaysUiState by previewOverlaysScreenModel.uiState.collectAsStateWithLifecycle()
 
     ViewfinderOverlay(screenModel = viewfinderScreenModel) { uiState ->
-        val statusBarVisible = uiState.isSettingsPanelAvailable && !uiState.recording.isActive
-
         Box(modifier = Modifier.fillMaxSize()) {
             BackgroundLayer(
-                previewBounds = previewBounds,
+                previewBounds = insets.visiblePreviewBounds,
                 scrimBounds = insets.modeStripScrimBounds(layout.modeStripTopInset),
             )
-            SettingsButtonLayer(
+            PreviewControls(
                 uiState = uiState,
-                previewBottomInset = insets.previewBottomInset,
+                insets = insets,
                 layout = layout,
-                exposureButtonVisible = previewOverlaysUiState.isExposureAvailable,
+                previewOverlaysScreenModel = previewOverlaysScreenModel,
+                statusBarScreenModel = statusBarScreenModel,
                 sheetState = sheetState,
                 onSheetOpenChange = onSheetOpenChange,
                 onAction = viewfinderScreenModel::onAction,
-                onPreviewOverlaysAction = previewOverlaysScreenModel::onAction,
             )
-            PreviewOverlaysLayer(
-                screenModel = previewOverlaysScreenModel,
-                previewBounds = previewBounds,
-                controlsInset = layout.zoomControlsBottomInset,
-                sheetState = sheetState,
-            )
-            StatusBarLayer(
-                screenModel = statusBarScreenModel,
-                visible = statusBarVisible,
-                height = insets.previewBounds.top,
-                sheetState = sheetState,
-                onAction = viewfinderScreenModel::onAction,
+            RecordingTimerLayer(
+                recording = uiState.recording,
+                rotationDegrees = uiState.iconRotationDegrees,
+                insets = insets,
+                layout = layout,
             )
             QuickSettingsLayer(
                 screenModel = quickSettingsScreenModel,
@@ -91,4 +83,43 @@ internal fun CameraOverlay(
             )
         }
     }
+}
+
+@Composable
+private fun BoxScope.PreviewControls(
+    uiState: ViewfinderUiState,
+    insets: CameraOverlayInsets,
+    layout: CaptureControlsLayout,
+    previewOverlaysScreenModel: PreviewOverlaysScreenModel,
+    statusBarScreenModel: StatusBarScreenModel,
+    sheetState: QuickSettingsSheetState,
+    onSheetOpenChange: (open: Boolean) -> Unit,
+    onAction: (ViewfinderAction) -> Unit,
+) {
+    val previewOverlaysUiState by previewOverlaysScreenModel.uiState.collectAsStateWithLifecycle()
+    val statusBarVisible = uiState.isSettingsPanelAvailable && !uiState.recording.isActive
+
+    SettingsButtonLayer(
+        uiState = uiState,
+        previewBottomInset = insets.previewBottomInset,
+        layout = layout,
+        exposureButtonVisible = previewOverlaysUiState.isExposureAvailable,
+        sheetState = sheetState,
+        onSheetOpenChange = onSheetOpenChange,
+        onAction = onAction,
+        onPreviewOverlaysAction = previewOverlaysScreenModel::onAction,
+    )
+    PreviewOverlaysLayer(
+        screenModel = previewOverlaysScreenModel,
+        previewBounds = insets.visiblePreviewBounds,
+        controlsInset = layout.zoomControlsBottomInset,
+        sheetState = sheetState,
+    )
+    StatusBarLayer(
+        screenModel = statusBarScreenModel,
+        visible = statusBarVisible,
+        height = insets.previewBounds.top,
+        sheetState = sheetState,
+        onAction = onAction,
+    )
 }

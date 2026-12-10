@@ -28,6 +28,7 @@ internal fun ViewfinderModeStrip(
     sheetFraction: () -> Float,
     onAction: (ViewfinderAction) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val modes = modeTabs.modes
     val shownMode = modeTabs.selectedMode.takeIf { it in modes } ?: modeTabs.targetMode
@@ -38,7 +39,9 @@ internal fun ViewfinderModeStrip(
     val state = rememberModeSelectorState(initialIndex = selectedIndex)
     val currentOnAction = rememberUpdatedState(onAction)
 
-    LaunchedEffect(state, modes, modeTabs.selectionId) {
+    LaunchedEffect(state, modes, modeTabs.selectionId, enabled) {
+        if (!enabled) return@LaunchedEffect
+
         val target = modeTabs.targetMode
         val stripIndex = state.targetIndex ?: selectedIndex
 
@@ -59,9 +62,18 @@ internal fun ViewfinderModeStrip(
     ModeSelector(
         labels = modes.map { mode -> stringResource(cameraModeLabel(mode)) },
         selectedIndex = selectedIndex,
-        onModeSelected = { index -> onAction(CameraAction.ModeStrip.Settled(modes[index])) },
+        onModeSelected = { index ->
+            if (enabled) {
+                onAction(CameraAction.ModeStrip.Settled(modes[index]))
+            }
+        },
         modifier = modifier,
-        onSettleStarted = { index -> onAction(CameraAction.ModeStrip.Released(modes[index])) },
+        enabled = enabled,
+        onSettleStarted = { index ->
+            if (enabled) {
+                onAction(CameraAction.ModeStrip.Released(modes[index]))
+            }
+        },
         state = state,
         colors = modeStripColors(
             contentColor = contentColor,
