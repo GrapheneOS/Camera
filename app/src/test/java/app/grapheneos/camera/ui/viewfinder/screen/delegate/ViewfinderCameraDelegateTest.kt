@@ -28,12 +28,12 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +41,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderCameraDelegateTest {
 
@@ -58,7 +57,10 @@ class ViewfinderCameraDelegateTest {
         thumbnailSize = ThumbnailSize(width = 1, height = 1),
     )
     private val session = mockk<CameraSession>(relaxed = true)
-    private val torch = mockk<TorchControl>(relaxed = true)
+    private val torchEnabled = MutableStateFlow(false)
+    private val torch = mockk<TorchControl>(relaxed = true) {
+        every { isEnabled } returns torchEnabled
+    }
     private val resolveAvailableModes = mockk<ResolveAvailableModes>()
     private val resolveDroppedVideoQuality = mockk<ResolveDroppedVideoQuality>()
     private val sessionEvents = MutableSharedFlow<CameraSessionEvent>(extraBufferCapacity = 8)
@@ -256,13 +258,14 @@ class ViewfinderCameraDelegateTest {
     }
 
     @Test
-    fun bindCamera_leavesTheTorchOff() {
-        every { torch.isEnabled } returns true
+    fun torchState_followsWhatTheTorchReports() {
+        createAttachedDelegate()
 
-        val delegate = createAttachedDelegate()
-        delegate.toggleTorch()
-        delegate.bindCamera(mockk(relaxed = true))
+        torchEnabled.value = true
+        assertTrue(stateHolder.state.value.session.isTorchEnabled)
 
+        // A new binding starts with the torch off, and the torch reports it.
+        torchEnabled.value = false
         assertFalse(stateHolder.state.value.session.isTorchEnabled)
     }
 
@@ -291,15 +294,13 @@ class ViewfinderCameraDelegateTest {
     }
 
     @Test
-    fun toggleTorch_recordsWhatTheTorchReportsAfterwards() {
-        var torchEnabled = false
-        every { torch.isEnabled } answers { torchEnabled }
-        every { torch.enable(any()) } answers { torchEnabled = firstArg() }
+    fun toggleTorch_asksForTheOppositeOfWhatTheTorchReports() {
+        torchEnabled.value = true
 
         val delegate = createAttachedDelegate()
         delegate.toggleTorch()
 
-        assertTrue(stateHolder.state.value.session.isTorchEnabled)
+        verify(exactly = 1) { torch.enable(false) }
     }
 
     @Test

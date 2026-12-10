@@ -126,6 +126,7 @@ internal class CameraSessionImpl @Inject constructor(
     private val focusControl: FocusControl,
     private val exposureControl: ExposureControl,
     private val sceneLightControl: SceneLightControl,
+    private val torchControl: TorchControl,
     @QrAnalysisDispatcher qrAnalysisDispatcher: CoroutineDispatcher,
     @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
     @CameraSessionScope private val scope: CoroutineScope,
@@ -765,6 +766,7 @@ internal class CameraSessionImpl @Inject constructor(
             restoration = zoomRestoration,
         )
         exposureControl.attach(attachedCamera)
+        torchControl.attach(attachedCamera)
         sceneLightControl.attach(
             control = attachedCamera.cameraControl,
             boundCamera = boundCamera,
@@ -775,6 +777,7 @@ internal class CameraSessionImpl @Inject constructor(
         focusControl.detach()
         zoomControl.detach()
         exposureControl.detach()
+        torchControl.detach()
         sceneLightControl.detach()
     }
 

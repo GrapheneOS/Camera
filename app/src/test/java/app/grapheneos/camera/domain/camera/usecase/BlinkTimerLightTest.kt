@@ -7,6 +7,7 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -19,7 +20,7 @@ class BlinkTimerLightTest {
 
     private val torch = mockk<TorchControl>(relaxed = true) {
         every { isAvailable } returns true
-        every { isEnabled } returns false
+        every { isEnabled } returns MutableStateFlow(false)
         every { isStrengthSupported } returns true
         every { strengthLevel } returns USER_STRENGTH_LEVEL
     }
@@ -72,7 +73,7 @@ class BlinkTimerLightTest {
     @Test
     fun aTorchTheUserTurnedOn_isLeftAlone() {
         runTest {
-            every { torch.isEnabled } returns true
+            every { torch.isEnabled } returns MutableStateFlow(true)
 
             blinkTimerLight(flashes = 1)
 

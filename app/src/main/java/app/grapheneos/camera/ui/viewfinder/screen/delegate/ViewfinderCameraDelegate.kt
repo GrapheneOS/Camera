@@ -131,6 +131,12 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
             }
 
             launch {
+                torch.isEnabled.collect { isEnabled ->
+                    onTorchChanged(isEnabled)
+                }
+            }
+
+            launch {
                 stateHolder.state
                     .map { state -> state.barcodeFormats() }
                     .distinctUntilChanged()
@@ -258,11 +264,7 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
     }
 
     override fun toggleTorch() {
-        torch.enable(!torch.isEnabled)
-
-        stateHolder.update {
-            it.copy(session = it.session.copy(isTorchEnabled = torch.isEnabled))
-        }
+        torch.enable(!torch.isEnabled.value)
     }
 
     override fun dismissQrResult() {
@@ -325,6 +327,12 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
         postEffect(Effect.ShowQrResult(text))
     }
 
+    private fun onTorchChanged(isEnabled: Boolean) {
+        stateHolder.update { state ->
+            state.copy(session = state.session.copy(isTorchEnabled = isEnabled))
+        }
+    }
+
     private fun refreshSessionState() {
         stateHolder.update {
             it.copy(
@@ -332,7 +340,6 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
                     lensFacing = session.lensFacing,
                     canTakePicture = session.imageCapture != null,
                     canRecord = session.videoCapture != null,
-                    isTorchEnabled = false,
                     sensorOrientationDegrees = session.sensorOrientationDegrees,
                 ),
             )

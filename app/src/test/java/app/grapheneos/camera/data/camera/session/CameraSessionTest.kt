@@ -92,6 +92,7 @@ class CameraSessionTest {
 
     private val sceneLightControl = mockk<SceneLightControl>(relaxed = true)
     private val lowLightBoostSupport = mockk<LowLightBoostSupport>(relaxed = true)
+    private val torchControl = mockk<TorchControl>(relaxed = true)
 
     private val cameraInfo = mockk<CameraInfo>(relaxed = true) {
         every { zoomState } returns zoomStates
@@ -241,6 +242,7 @@ class CameraSessionTest {
                     restoration = Restoration.BEFORE_PREVIEW,
                 )
             }
+            verify(exactly = 1) { torchControl.attach(camera) }
         }
     }
 
@@ -248,12 +250,13 @@ class CameraSessionTest {
     fun unbind_detachesTheControls() {
         runTest {
             val session = boundSession(PHOTO_SETTINGS)
-            clearMocks(focusControl, zoomControl, answers = false)
+            clearMocks(focusControl, zoomControl, torchControl, answers = false)
 
             session.unbind()
 
             verify(exactly = 1) { focusControl.detach() }
             verify(exactly = 1) { zoomControl.detach() }
+            verify(exactly = 1) { torchControl.detach() }
         }
     }
 
@@ -261,12 +264,13 @@ class CameraSessionTest {
     fun previewGoingAway_detachesTheControls() {
         runTest {
             val session = boundSession(PHOTO_SETTINGS)
-            clearMocks(focusControl, zoomControl, answers = false)
+            clearMocks(focusControl, zoomControl, torchControl, answers = false)
 
             session.setPreviewTarget(null)
 
             verify(exactly = 1) { focusControl.detach() }
             verify(exactly = 1) { zoomControl.detach() }
+            verify(exactly = 1) { torchControl.detach() }
         }
     }
 
@@ -497,6 +501,7 @@ class CameraSessionTest {
             focusControl = focusControl,
             exposureControl = exposureControl,
             sceneLightControl = sceneLightControl,
+            torchControl = torchControl,
             mainDispatcher = dispatcher,
             qrAnalysisDispatcher = dispatcher,
             scope = backgroundScope,

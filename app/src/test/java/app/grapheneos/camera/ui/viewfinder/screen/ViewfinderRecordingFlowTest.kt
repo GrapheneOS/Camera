@@ -102,7 +102,9 @@ class ViewfinderRecordingFlowTest {
     private var outputCreated = CompletableDeferred(Unit)
     private var outputPublished = CompletableDeferred(Unit)
 
-    private val torch = mockk<TorchControl>(relaxed = true)
+    private val torch = mockk<TorchControl>(relaxed = true) {
+        every { isEnabled } returns MutableStateFlow(false)
+    }
     private val captureOutputRepository = mockk<CaptureOutputRepository>(relaxed = true) {
         coEvery { createVideo(any(), any(), any()) } coAnswers {
             outputCreated.await()
