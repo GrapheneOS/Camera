@@ -17,6 +17,7 @@ internal fun ViewfinderModeGroupToggle(
     onSelected: (ModeGroup) -> Unit,
     modifier: Modifier = Modifier,
     buttonColors: OverlayIconButtonColors = OverlayIconButtonColors.fromTheme(),
+    enabled: Boolean = true,
 ) {
     val options = ModeGroup.entries.map { group ->
         SegmentedIconToggleOption(
@@ -30,6 +31,7 @@ internal fun ViewfinderModeGroupToggle(
         selectedIndex = ModeGroup.entries.indexOf(selected),
         onOptionSelected = { index -> onSelected(ModeGroup.entries[index]) },
         modifier = modifier,
+        enabled = enabled,
         colors = PillSelectorColors.fromTheme().copy(
             containerColor = buttonColors.containerColor,
             contentColor = buttonColors.contentColor,
