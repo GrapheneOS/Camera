@@ -48,7 +48,12 @@ class RecordingTimerLayerTest {
         bottomWindowInset = 24.dp,
         previewBounds = DpRect(left = 18.dp, top = 60.dp, right = 330.dp, bottom = 740.dp),
     )
-    private val layout = insets.captureControlsLayout(modeStripHeight = 48.dp)
+    private val layout = CaptureControlsLayout(
+        windowSize = insets.windowSize,
+        topBarHeight = insets.topBarHeight,
+        bottomWindowInset = insets.bottomWindowInset,
+        modeStripHeight = 48.dp,
+    )
     private var timerVisible by mutableStateOf(true)
 
     @Test

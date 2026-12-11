@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.activities
 
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -14,6 +15,7 @@ import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -29,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -38,7 +41,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
-import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.PreviewTarget
 import app.grapheneos.camera.data.camera.session.ZoomControl
 import app.grapheneos.camera.data.core.model.DeviceOrientation
@@ -55,11 +57,11 @@ import app.grapheneos.camera.ui.camerascreen.CameraScreenKeyHandler
 import app.grapheneos.camera.ui.camerascreen.CameraScreenKeyHandlerImpl
 import app.grapheneos.camera.ui.camerascreen.CameraScreenNavigationHandler
 import app.grapheneos.camera.ui.camerascreen.CameraScreenNavigationHandlerImpl
+import app.grapheneos.camera.ui.camerascreen.CaptureControlsLayout
 import app.grapheneos.camera.ui.camerascreen.HiddenStatusBar
 import app.grapheneos.camera.ui.camerasettings.navigation.CameraSettingsIntents
 import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.components.focusindicator.FOCUS_INDICATOR_SIZE
-import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
 import app.grapheneos.camera.ui.core.gesture.MIN_FLING_DISTANCE
 import app.grapheneos.camera.ui.core.gesture.SETTLE_VELOCITY
@@ -474,14 +476,11 @@ open class MainActivity : AppCompatActivity() {
                 it
             }
 
-            val topBarBelowStatusBar = resources.getDimensionPixelSize(
-                R.dimen.top_bar_below_status_bar,
-            )
-            val minimumTopBarHeight = with(Density(context = this)) {
-                OVERLAY_ICON_BUTTON_SIZE.roundToPx()
-            }
             binding.mainFrame.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = maxOf(insets.top + topBarBelowStatusBar, minimumTopBarHeight)
+                topMargin = fittingTopBarHeight(
+                    view = view,
+                    insets = insets,
+                )
             }
             qrScanToggles.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = (16 * resources.displayMetrics.density.toInt()) + insets.top
@@ -490,7 +489,10 @@ open class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
-        enableEdgeToEdge()
+        rootView.addOnLayoutChangeListener(::reapplyInsetsOnResize)
+
+        // By default 3-button navigation gets a grey scrim; our black backdrop is already there.
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
 
         setUpNavigation()
         setUpSettingsPanel()
@@ -562,6 +564,43 @@ open class MainActivity : AppCompatActivity() {
                     ),
                 )
             }
+        }
+    }
+
+    // The first insets arrive before the view has a size, and the top bar needs that size.
+    private fun reapplyInsetsOnResize(
+        view: View,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        oldLeft: Int,
+        oldTop: Int,
+        oldRight: Int,
+        oldBottom: Int,
+    ) {
+        val resized = right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
+        if (resized) {
+            ViewCompat.requestApplyInsets(view)
+        }
+    }
+
+    // Rounded down: a taller top bar would push the 16:9 frame onto the settings row.
+    private fun fittingTopBarHeight(
+        view: View,
+        insets: Insets,
+    ): Int {
+        return with(Density(context = this)) {
+            val height = CaptureControlsLayout.fittingTopBarHeight(
+                windowSize = DpSize(
+                    width = view.width.toDp(),
+                    height = view.height.toDp(),
+                ),
+                statusBarHeight = insets.top.toDp(),
+                bottomWindowInset = insets.bottom.toDp(),
+            )
+
+            height.toPx().toInt()
         }
     }
 

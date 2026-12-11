@@ -75,7 +75,7 @@ internal fun BoxScope.SettingsButtonLayer(
                     .padding(bottom = layout.settingsRowBottomInset),
                 enabled = sheetState.isHidden,
                 buttonColors = animatePanelIconButtonColors(
-                    onPanel = previewBottomInset >= layout.settingsRowTopInset,
+                    onPanel = layout.isSettingsRowOnPanel(previewBottomInset),
                 ),
             )
         }

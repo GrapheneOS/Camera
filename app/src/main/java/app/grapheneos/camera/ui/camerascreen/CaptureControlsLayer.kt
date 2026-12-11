@@ -50,7 +50,7 @@ internal fun BoxScope.CaptureControlsLayer(
         insets = insets,
         onPreviewOverlaysAction = onPreviewOverlaysAction,
     )
-    val onPanel = insets.previewBottomInset >= layout.shutterRowTopInset
+    val onPanel = layout.isShutterRowOnPanel(insets.previewBottomInset)
     val buttonColors = animatePanelButtonColors(onPanel = onPanel)
     val progressColor = animatePanelAccentColor(onPanel = onPanel)
 
@@ -119,7 +119,7 @@ private fun BoxScope.ModeGroupToggleSlot(
                 onAction(CameraAction.ModeGroupSelected(group))
             },
             buttonColors = animatePanelIconButtonColors(
-                onPanel = previewBottomInset >= layout.settingsRowTopInset,
+                onPanel = layout.isSettingsRowOnPanel(previewBottomInset),
             ),
             enabled = visible,
         )
@@ -139,7 +139,7 @@ private fun BoxScope.ModeStripSlot(
     val colors = MaterialTheme.cameraColors
     val labelColor by animateColorAsState(
         targetValue = when {
-            previewBottomInset >= layout.modeStripTopInset -> colors.onBackground
+            layout.isModeStripOnPanel(previewBottomInset) -> colors.onBackground
             else -> colors.overlay
         },
         animationSpec = SETTLE_COLOR_SPEC,
