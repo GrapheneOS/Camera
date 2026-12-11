@@ -36,7 +36,12 @@ internal fun CameraOverlay(
     if (!insets.isMeasured) return
 
     val modeStripHeight = maxOf(OVERLAY_ICON_BUTTON_SIZE, modeSelectorItemHeight())
-    val layout = insets.captureControlsLayout(modeStripHeight)
+    val layout = CaptureControlsLayout(
+        windowSize = insets.windowSize,
+        topBarHeight = insets.topBarHeight,
+        bottomWindowInset = insets.bottomWindowInset,
+        modeStripHeight = modeStripHeight,
+    )
 
     ViewfinderOverlay(screenModel = viewfinderScreenModel) { uiState ->
         Box(modifier = Modifier.fillMaxSize()) {
