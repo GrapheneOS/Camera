@@ -113,10 +113,7 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
         if (content == null || zoom == null) return null
 
         val range = zoom.minZoomRatio..zoom.maxZoomRatio
-        val presets = zoomPresetsMapper.map(
-            zoom = zoom,
-            lensFacing = state.zoom.lensFacing,
-        )
+        val presets = zoomPresetsMapper.map(zoom)
 
         return PreviewControlUiModel.Zoom(
             range = range,

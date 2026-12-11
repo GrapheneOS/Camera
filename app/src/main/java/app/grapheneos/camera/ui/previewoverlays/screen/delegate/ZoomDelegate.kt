@@ -4,7 +4,6 @@ import app.grapheneos.camera.data.accessibility.repository.RecommendedTimeouts
 import app.grapheneos.camera.data.camera.model.CameraZoom
 import app.grapheneos.camera.data.camera.model.CameraZoomEvent
 import app.grapheneos.camera.data.camera.session.ZoomControl
-import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapper
 import app.grapheneos.camera.ui.core.screen.StateHolder
@@ -349,13 +348,11 @@ internal class ZoomDelegateImpl @Inject constructor(
 
     private fun refreshZoom(isNewCamera: Boolean) {
         val zoom = zoomControl.zoom ?: return
-        val lensFacing = zoomControl.lensFacing ?: return
 
         stateHolder.update { state ->
             val updated = state.copy(
                 zoom = state.zoom.copy(
                     value = zoom,
-                    lensFacing = lensFacing,
                     pendingPreset = when {
                         isNewCamera -> null
                         else -> state.zoom.pendingPreset
@@ -437,12 +434,10 @@ internal class ZoomDelegateImpl @Inject constructor(
 
     private fun stepToNextStop(direction: ZoomDirection) {
         val zoom = state.zoom.value
-        val lensFacing = state.previewContent?.lensFacing
         val stop = when {
-            zoom == null || lensFacing == null || !state.isZoomAvailable() -> null
+            zoom == null || !state.isZoomAvailable() -> null
             else -> nextStop(
                 zoom = zoom,
-                lensFacing = lensFacing,
                 direction = direction,
             )
         }
@@ -474,13 +469,9 @@ internal class ZoomDelegateImpl @Inject constructor(
 
     private fun nextStop(
         zoom: CameraZoom,
-        lensFacing: LensFacing,
         direction: ZoomDirection,
     ): Float? {
-        val presets = zoomPresetsMapper.map(
-            zoom = zoom,
-            lensFacing = lensFacing,
-        )
+        val presets = zoomPresetsMapper.map(zoom)
         val stops = presets + zoom.minZoomRatio + zoom.maxZoomRatio
         val current = state.zoom.targetRatio() ?: zoom.zoomRatio
 
@@ -512,8 +503,8 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun isSelectedCameraAttached(): Boolean {
-        return zoomControl.zoom != null &&
-            zoomControl.lensFacing == state.previewContent?.lensFacing
+        val selectedLens = state.previewContent?.lensFacing ?: return false
+        return zoomControl.zoom != null && zoomControl.lensFacing == selectedLens
     }
 
     private fun updateZoom(
