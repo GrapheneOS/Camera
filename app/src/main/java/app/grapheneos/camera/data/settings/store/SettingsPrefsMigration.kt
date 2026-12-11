@@ -20,8 +20,8 @@ internal class SettingsPrefsMigration(
     override suspend fun shouldMigrate(currentData: SettingsPrefs): Boolean {
         val ownsSomething = legacyCommonPreferences(files).all.keys.any(::owns)
 
-        return ownsSomething || CameraMode.entries.any {
-            preferences(SettingsPrefs.storedModeName(it)).all.isNotEmpty()
+        return ownsSomething || LEGACY_MODE_FILE_NAMES.values.any { name ->
+            preferences(name).all.isNotEmpty()
         }
     }
 
@@ -36,8 +36,8 @@ internal class SettingsPrefsMigration(
     }
 
     override suspend fun cleanUp() {
-        CameraMode.entries.forEach { mode ->
-            files.delete(SettingsPrefs.storedModeName(mode))
+        LEGACY_MODE_FILE_NAMES.values.forEach { name ->
+            files.delete(name)
         }
 
         removeLegacyCommonKeys(files, ::owns)
@@ -114,7 +114,7 @@ internal class SettingsPrefsMigration(
     // Geotagging used to be stored per mode; a photo or video mode that had it off keeps it off.
     private fun readGeoTagging(): Boolean? {
         val stored = GEO_TAGGING_MODES.mapNotNull { mode ->
-            booleanOrNull(preferences(SettingsPrefs.storedModeName(mode)), GEO_TAGGING)
+            booleanOrNull(preferences(LEGACY_MODE_FILE_NAMES.getValue(mode)), GEO_TAGGING)
         }
 
         return when {
@@ -138,8 +138,8 @@ internal class SettingsPrefsMigration(
     private fun readModeSettings(current: SettingsPrefs): Map<String, StoredModeSettings> {
         var migrated = current
 
-        CameraMode.entries.forEach { mode ->
-            val modePreferences = preferences(SettingsPrefs.storedModeName(mode))
+        LEGACY_MODE_FILE_NAMES.forEach { (mode, name) ->
+            val modePreferences = preferences(name)
 
             if (modePreferences.all.isNotEmpty()) {
                 migrated = migrated.withMode(
@@ -237,8 +237,19 @@ internal class SettingsPrefsMigration(
 
         val UNRECOGNISED_VIDEO_QUALITY = StoredVideoQuality.SD
 
+        val LEGACY_MODE_FILE_NAMES = mapOf(
+            CameraMode.QR_SCAN to "QR_SCAN",
+            CameraMode.AUTO to "AUTO",
+            CameraMode.FACE_RETOUCH to "FACE_RETOUCH",
+            CameraMode.PORTRAIT to "PORTRAIT",
+            CameraMode.NIGHT to "NIGHT",
+            CameraMode.HDR to "HDR",
+            CameraMode.PHOTO to "CAMERA",
+            CameraMode.VIDEO to "VIDEO",
+        )
+
         val GEO_TAGGING_MODES = listOf(
-            CameraMode.CAMERA,
+            CameraMode.PHOTO,
             CameraMode.VIDEO,
         )
 

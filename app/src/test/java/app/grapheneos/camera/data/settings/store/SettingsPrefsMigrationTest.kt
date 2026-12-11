@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
-import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.mapper.CameraSettingsMapper
 import app.grapheneos.camera.data.settings.mapper.CameraSettingsMapperImpl
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -52,7 +51,9 @@ class SettingsPrefsMigrationTest {
     @Test
     fun shouldMigrate_onlyAModeFileHoldsAnything_isTrue() {
         runTest {
-            modePreferences(MODE).edit(commit = true) { putBoolean(SELF_ILLUMINATION, true) }
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putBoolean(SELF_ILLUMINATION, true)
+            }
 
             assertTrue(migration.shouldMigrate(SettingsPrefs()))
         }
@@ -187,12 +188,12 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_videoQualityStoredAsItsLabel_becomesTheNamedQuality() {
         runTest {
-            modePreferences(MODE).edit(commit = true) {
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
                 putString(VIDEO_QUALITY_BACK, "1080p (FHD)")
                 putString(VIDEO_QUALITY_FRONT, "720p (HD)")
             }
 
-            val migrated = migrate().modes.getValue(MODE.name)
+            val migrated = migrate().modes.getValue(VIDEO_MODE_NAME)
 
             assertEquals(StoredVideoQuality.FHD, migrated.videoQualityBack)
             assertEquals(StoredVideoQuality.HD, migrated.videoQualityFront)
@@ -202,11 +203,13 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_unrecognisedVideoQualityLabel_keepsReadingAsItAlwaysHas() {
         runTest {
-            modePreferences(MODE).edit(commit = true) { putString(VIDEO_QUALITY_BACK, "Unknown") }
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putString(VIDEO_QUALITY_BACK, "Unknown")
+            }
 
             assertEquals(
                 StoredVideoQuality.SD,
-                migrate().modes.getValue(MODE.name).videoQualityBack,
+                migrate().modes.getValue(VIDEO_MODE_NAME).videoQualityBack,
             )
         }
     }
@@ -214,7 +217,7 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_photoModeGeoTagging_becomesTheAppWideSetting() {
         runTest {
-            modePreferences(CameraMode.CAMERA).edit(commit = true) {
+            modePreferences(LEGACY_PHOTO_MODE_NAME).edit(commit = true) {
                 putBoolean(GEO_TAGGING, true)
             }
 
@@ -225,10 +228,10 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_geoTaggingOnForPhotosAndVideos_staysOn() {
         runTest {
-            modePreferences(CameraMode.CAMERA).edit(commit = true) {
+            modePreferences(LEGACY_PHOTO_MODE_NAME).edit(commit = true) {
                 putBoolean(GEO_TAGGING, true)
             }
-            modePreferences(CameraMode.VIDEO).edit(commit = true) {
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
                 putBoolean(GEO_TAGGING, true)
             }
 
@@ -239,10 +242,10 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_geoTaggingOffForVideos_turnsItOffForPhotosToo() {
         runTest {
-            modePreferences(CameraMode.CAMERA).edit(commit = true) {
+            modePreferences(LEGACY_PHOTO_MODE_NAME).edit(commit = true) {
                 putBoolean(GEO_TAGGING, true)
             }
-            modePreferences(CameraMode.VIDEO).edit(commit = true) {
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
                 putBoolean(GEO_TAGGING, false)
             }
 
@@ -253,7 +256,7 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_otherModesGeoTagging_isLeftBehind() {
         runTest {
-            modePreferences(CameraMode.NIGHT).edit(commit = true) {
+            modePreferences("NIGHT").edit(commit = true) {
                 putBoolean(GEO_TAGGING, true)
             }
 
@@ -264,24 +267,25 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_perModeSettings_stayWithTheirOwnMode() {
         runTest {
-            modePreferences(MODE).edit(commit = true) { putInt(FLASH_MODE, LEGACY_FLASH_MODE_AUTO) }
-            modePreferences(OTHER_MODE).edit(commit = true) { putInt(FLASH_MODE, SOME_FLASH_MODE) }
-
-            val modes = migrate().modes
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putInt(FLASH_MODE, LEGACY_FLASH_MODE_AUTO)
+            }
+            modePreferences(LEGACY_PHOTO_MODE_NAME).edit(commit = true) {
+                putInt(FLASH_MODE, SOME_FLASH_MODE)
+            }
 
             assertEquals(
-                StoredModeSettings(
-                    flashModeFront = StoredFlashMode.AUTO,
-                    flashModeBack = StoredFlashMode.AUTO,
+                mapOf(
+                    VIDEO_MODE_NAME to StoredModeSettings(
+                        flashModeFront = StoredFlashMode.AUTO,
+                        flashModeBack = StoredFlashMode.AUTO,
+                    ),
+                    PHOTO_MODE_NAME to StoredModeSettings(
+                        flashModeFront = StoredFlashMode.ON,
+                        flashModeBack = StoredFlashMode.ON,
+                    ),
                 ),
-                modes.getValue(MODE.name),
-            )
-            assertEquals(
-                StoredModeSettings(
-                    flashModeFront = StoredFlashMode.ON,
-                    flashModeBack = StoredFlashMode.ON,
-                ),
-                modes.getValue(OTHER_MODE.name),
+                migrate().modes,
             )
         }
     }
@@ -289,9 +293,11 @@ class SettingsPrefsMigrationTest {
     @Test
     fun migrate_selfIllumination_isLeftOff() {
         runTest {
-            modePreferences(MODE).edit(commit = true) { putBoolean(SELF_ILLUMINATION, true) }
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putBoolean(SELF_ILLUMINATION, true)
+            }
 
-            assertEquals(StoredModeSettings(), migrate().modes.getValue(MODE.name))
+            assertEquals(StoredModeSettings(), migrate().modes.getValue(VIDEO_MODE_NAME))
         }
     }
 
@@ -305,19 +311,21 @@ class SettingsPrefsMigrationTest {
                     photoQuality = 55,
                 ),
                 modes = mapOf(
-                    MODE.name to StoredModeSettings(frameRateBack = SOME_FRAME_RATE),
+                    VIDEO_MODE_NAME to StoredModeSettings(frameRateBack = SOME_FRAME_RATE),
                     futureMode to StoredModeSettings(flashModeBack = StoredFlashMode.OFF),
                 ),
             )
             commons().edit(commit = true) { putInt(PHOTO_QUALITY, SOME_PHOTO_QUALITY) }
-            modePreferences(MODE).edit(commit = true) { putInt(FLASH_MODE, SOME_FLASH_MODE) }
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putInt(FLASH_MODE, SOME_FLASH_MODE)
+            }
 
             val migrated = migration.migrate(current)
 
             assertEquals(StoredAspectRatio.RATIO_16_9, migrated.common.aspectRatio)
             assertEquals(SOME_PHOTO_QUALITY, migrated.common.photoQuality)
-            assertEquals(SOME_FRAME_RATE, migrated.modes.getValue(MODE.name).frameRateBack)
-            assertEquals(StoredFlashMode.ON, migrated.modes.getValue(MODE.name).flashModeBack)
+            assertEquals(SOME_FRAME_RATE, migrated.modes.getValue(VIDEO_MODE_NAME).frameRateBack)
+            assertEquals(StoredFlashMode.ON, migrated.modes.getValue(VIDEO_MODE_NAME).flashModeBack)
             assertEquals(current.modes.getValue(futureMode), migrated.modes.getValue(futureMode))
         }
     }
@@ -326,21 +334,28 @@ class SettingsPrefsMigrationTest {
     fun migrate_legacyFlashModeAndAspectRatio_keepTheirMeaning() {
         runTest {
             commons().edit(commit = true) { putInt(ASPECT_RATIO, LEGACY_ASPECT_RATIO_16_9) }
-            modePreferences(MODE).edit(commit = true) { putInt(FLASH_MODE, LEGACY_FLASH_MODE_AUTO) }
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putInt(FLASH_MODE, LEGACY_FLASH_MODE_AUTO)
+            }
 
             val migrated = migrate()
 
             assertEquals(StoredAspectRatio.RATIO_16_9, migrated.common.aspectRatio)
-            assertEquals(StoredFlashMode.AUTO, migrated.modes.getValue(MODE.name).flashModeBack)
+            assertEquals(
+                StoredFlashMode.AUTO,
+                migrated.modes.getValue(VIDEO_MODE_NAME).flashModeBack,
+            )
         }
     }
 
     @Test
     fun migrate_modeWithNothingStored_isNotCarriedOver() {
         runTest {
-            modePreferences(MODE).edit(commit = true) { putBoolean(SELF_ILLUMINATION, true) }
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putBoolean(SELF_ILLUMINATION, true)
+            }
 
-            assertEquals(setOf(MODE.name), migrate().modes.keys)
+            assertEquals(setOf(VIDEO_MODE_NAME), migrate().modes.keys)
         }
     }
 
@@ -348,14 +363,16 @@ class SettingsPrefsMigrationTest {
     fun cleanUp_leavesNoLegacyFileBehind() {
         runTest {
             commons().edit(commit = true) { putInt(PHOTO_QUALITY, SOME_PHOTO_QUALITY) }
-            modePreferences(MODE).edit(commit = true) { putBoolean(SELF_ILLUMINATION, true) }
+            modePreferences(VIDEO_MODE_NAME).edit(commit = true) {
+                putBoolean(SELF_ILLUMINATION, true)
+            }
 
             migration.migrate(SettingsPrefs())
             migration.cleanUp()
 
             assertFalse(migration.shouldMigrate(SettingsPrefs()))
             assertTrue(commons().all.isEmpty())
-            assertTrue(modePreferences(MODE).all.isEmpty())
+            assertTrue(modePreferences(VIDEO_MODE_NAME).all.isEmpty())
             assertFalse(commonsFileExists())
         }
     }
@@ -377,8 +394,8 @@ class SettingsPrefsMigrationTest {
         return legacyCommonsFile(context)
     }
 
-    private fun modePreferences(mode: CameraMode): SharedPreferences {
-        return legacyModeFile(context, mode)
+    private fun modePreferences(name: String): SharedPreferences {
+        return legacyModeFile(context, name)
     }
 
     private fun commonsFileExists(): Boolean {
@@ -396,8 +413,9 @@ class SettingsPrefsMigrationTest {
     }
 
     private companion object {
-        val MODE = CameraMode.VIDEO
-        val OTHER_MODE = CameraMode.CAMERA
+        const val VIDEO_MODE_NAME = "VIDEO"
+        const val LEGACY_PHOTO_MODE_NAME = "CAMERA"
+        const val PHOTO_MODE_NAME = "PHOTO"
 
         const val ASPECT_RATIO = "aspect_ratio"
         const val EMPHASIS_ON_QUALITY = "emphasis_on_quality"

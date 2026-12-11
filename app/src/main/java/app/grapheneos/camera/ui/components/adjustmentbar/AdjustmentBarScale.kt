@@ -9,9 +9,8 @@ internal data class AdjustmentBarScale(
     val valueRange: ClosedFloatingPointRange<Float>,
     val steps: Int,
     val majorTickInterval: Int,
+    val defaultValue: Float? = null,
 ) : RulerScale {
-
-    private val zeroTick: Int = tickOf(value = 0f)
 
     init {
         require(steps >= 0) {
@@ -27,8 +26,13 @@ internal data class AdjustmentBarScale(
 
     override val lastTick: Int = steps + 1
 
+    val defaultTick: Int? = when {
+        defaultValue == null || defaultValue !in valueRange -> null
+        else -> tickOf(value = defaultValue)
+    }
+
     override fun isMajor(tick: Int): Boolean {
-        return (tick - zeroTick) % majorTickInterval == 0
+        return (tick - (defaultTick ?: 0)) % majorTickInterval == 0
     }
 
     override fun position(value: Float): Float {

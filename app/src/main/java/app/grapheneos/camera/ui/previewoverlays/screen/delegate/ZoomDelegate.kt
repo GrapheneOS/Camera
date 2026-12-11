@@ -1,16 +1,19 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.delegate
 
+import app.grapheneos.camera.data.accessibility.repository.RecommendedTimeouts
 import app.grapheneos.camera.data.camera.model.CameraZoom
 import app.grapheneos.camera.data.camera.model.CameraZoomEvent
 import app.grapheneos.camera.data.camera.session.ZoomControl
-import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapper
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomDirection
+import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewControl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
+import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ShutterZoomState
+import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomKeyPress
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomState
 import javax.inject.Inject
 import kotlin.math.pow
@@ -43,6 +46,7 @@ internal interface ZoomDelegate {
 internal class ZoomDelegateImpl @Inject constructor(
     private val zoomControl: ZoomControl,
     private val zoomPresetsMapper: ZoomPresetsMapper,
+    private val recommendedTimeouts: RecommendedTimeouts,
 ) : ZoomDelegate {
 
     private lateinit var stateHolder: StateHolder<PreviewOverlaysState>
@@ -62,9 +66,25 @@ internal class ZoomDelegateImpl @Inject constructor(
     ): ZoomState {
         val cameraChanged = previous.previewContent?.mode != current.previewContent?.mode ||
             previous.previewContent?.lensFacing != current.previewContent?.lensFacing
+        val isHeld = current.previewContent?.isRecordingHeldOnShutter == true
+        val wasHeld = previous.previewContent?.isRecordingHeldOnShutter == true
+        val startsShutterZoom = isHeld && (!wasHeld || !previous.isZoomAvailable())
+
         return when {
             !current.isZoomAvailable() -> current.zoom.idle()
-            cameraChanged -> current.zoom.copy(pendingPreset = null)
+
+            cameraChanged -> current.zoom.copy(
+                pendingPreset = null,
+                shutterZoom = null,
+            )
+
+            startsShutterZoom -> current.zoom.idle().copy(
+                shutterZoom = current.zoom.value?.let { value ->
+                    ShutterZoomState(initialRatio = value.zoomRatio)
+                },
+            )
+
+            !isHeld -> current.zoom.copy(shutterZoom = null)
             else -> current.zoom
         }
     }
@@ -78,9 +98,10 @@ internal class ZoomDelegateImpl @Inject constructor(
             is ZoomAction.PreviewPinchStarted -> onPreviewPinchStarted()
             is ZoomAction.PreviewPinchScaleChanged -> onPreviewPinchScaleChanged(action.scaleFactor)
             is ZoomAction.PreviewPinchFinished -> onPreviewPinchFinished()
-            is ZoomAction.ZoomKeyPressed -> onZoomKeyPressed(action.direction)
-            is ZoomAction.VolumeKeyPressed -> onVolumeKeyPressed(action.direction)
-            is ZoomAction.VolumeKeyReleased -> onVolumeKeyReleased()
+            is ZoomAction.ShutterDragged -> onShutterDragged(action)
+            is ZoomAction.ZoomKeyEvent.Pressed -> onKeyPressed(action.key)
+            is ZoomAction.ZoomKeyEvent.LongPressed -> onKeyLongPressed(action.key)
+            is ZoomAction.ZoomKeyEvent.Released -> onKeyReleased(action.key)
         }
     }
 
@@ -93,7 +114,7 @@ internal class ZoomDelegateImpl @Inject constructor(
             launch { trackCameraZoom() }
             launch { trackControlSelection() }
             launch { trackPresets() }
-            launch { trackKeySteps() }
+            launch { trackKeyHold() }
             trackPanel()
         }
     }
@@ -101,7 +122,7 @@ internal class ZoomDelegateImpl @Inject constructor(
     private fun onExpanded() {
         if (!state.isZoomAvailable()) return
 
-        updateZoom(selectsControl = true) { zoom ->
+        updateZoom(requestsControl = true) { zoom ->
             zoom.copy(
                 isExpanded = true,
                 interactionId = zoom.interactionId + 1,
@@ -117,49 +138,30 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun onPresetSelected(ratio: Float) {
-        val requested = acceptRatio(ratio) ?: return
-
-        zoomControl.stopZoomAnimation()
-        rememberForSelectedLens(requested)
-
-        lastPresetId += 1
-        updateZoom(selectsControl = true) { zoom ->
-            zoom.copy(
-                pendingPreset = ZoomState.Preset(
-                    ratio = requested,
-                    requestId = lastPresetId,
-                ),
-                interactionId = zoom.interactionId + 1,
-            )
-        }
+        animateRatio(
+            ratio = ratio,
+            expands = false,
+        )
     }
 
     private fun onControlPressChanged(isPressed: Boolean) {
         if (isPressed == state.zoom.isControlPressed) return
         if (isPressed && !state.isZoomAvailable()) return
 
-        if (isPressed) {
-            zoomControl.stopZoomAnimation()
-        }
-
-        updateZoom(selectsControl = isPressed) { zoom ->
+        updateZoom(requestsControl = isPressed) { zoom ->
             zoom.copy(
                 isControlPressed = isPressed,
-                pendingPreset = when {
-                    isPressed -> null
-                    else -> zoom.pendingPreset
-                },
                 interactionId = zoom.interactionId + 1,
             )
         }
     }
 
     private fun onPreviewPinchStarted() {
-        if (!state.isZoomAvailable()) return
+        if (!state.isZoomAvailable() || state.isPreviewCovered) return
 
         zoomControl.stopZoomAnimation()
 
-        updateZoom(selectsControl = true) { zoom ->
+        updateZoom(requestsControl = true) { zoom ->
             zoom.copy(
                 isExpanded = true,
                 isPreviewPinching = true,
@@ -170,8 +172,8 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun onPreviewPinchScaleChanged(scaleFactor: Float) {
+        if (!state.zoom.isPreviewPinching || !scaleFactor.isFinite() || scaleFactor <= 0f) return
         val ratio = state.zoom.value?.zoomRatio ?: return
-        if (!scaleFactor.isFinite() || scaleFactor <= 0f) return
 
         setRatio(
             ratio = ratio * scaleFactor.pow(PINCH_ZOOM_EXPONENT),
@@ -183,41 +185,69 @@ internal class ZoomDelegateImpl @Inject constructor(
         updateZoom { zoom -> zoom.copy(isPreviewPinching = false) }
     }
 
-    private fun onZoomKeyPressed(direction: ZoomDirection) {
-        val current = state.zoom.value?.zoomRatio ?: return
-        val stepped = when (direction) {
-            ZoomDirection.IN -> current + ZOOM_KEY_STEP
-            ZoomDirection.OUT -> current - ZOOM_KEY_STEP
-        }
-        val ratio = when {
-            // The wide-angle camera hands over to the main one at 1×.
-            current < 1f && stepped > 1f -> 1f
-            else -> stepped
-        }
+    private fun onShutterDragged(action: ZoomAction.ShutterDragged) {
+        val shutterZoom = state.zoom.shutterZoom
+        val zoom = state.zoom.value
 
-        setRatio(
-            ratio = ratio,
-            expands = true,
+        if (shutterZoom == null || zoom == null) return
+
+        val moved = shutterZoom.move(
+            offset = action.offset,
+            upwardTravel = action.upwardTravel,
+            downwardTravel = action.downwardTravel,
         )
+        val ratio = moved.zoomRatio(zoom)
+
+        updateZoom(requestsControl = true) { current ->
+            current.copy(
+                value = current.value?.copy(zoomRatio = ratio),
+                shutterZoom = moved,
+                pendingPreset = null,
+                interactionId = current.interactionId + 1,
+            )
+        }
+        setCameraRatio(ratio)
     }
 
-    private fun onVolumeKeyPressed(direction: ZoomDirection) {
-        if (state.settings.volumeKeyAction != VolumeKeyAction.ZOOM || !state.isZoomAvailable()) {
-            return
-        }
+    private fun onKeyPressed(key: ZoomKey) {
+        val zoomsWithKey = !key.isVolumeKey ||
+            state.settings.volumeKeyAction == VolumeKeyAction.ZOOM
+        if (!zoomsWithKey || !state.isZoomAvailable()) return
 
-        if (state.zoom.keyStepDirection != direction) {
-            updateZoom(selectsControl = true) { zoom -> zoom.copy(keyStepDirection = direction) }
+        updateZoom(requestsControl = true) { zoom ->
+            zoom.copy(
+                isExpanded = true,
+                keyPress = ZoomKeyPress(key = key),
+            )
         }
     }
 
-    private fun onVolumeKeyReleased() {
-        updateZoom { zoom -> zoom.copy(keyStepDirection = null) }
+    private fun onKeyLongPressed(key: ZoomKey) {
+        if (state.zoom.keyPress?.key != key) return
+
+        updateZoom { zoom ->
+            zoom.copy(
+                keyPress = ZoomKeyPress(
+                    key = key,
+                    isHeld = true,
+                ),
+            )
+        }
+    }
+
+    private fun onKeyReleased(key: ZoomKey) {
+        val press = state.zoom.keyPress
+        if (press?.key != key) return
+
+        updateZoom { zoom -> zoom.copy(keyPress = null) }
+        if (!press.isHeld) {
+            stepToNextStop(key.direction)
+        }
     }
 
     private suspend fun trackControlSelection() {
         stateHolder.state
-            .map { state -> state.activeControl }
+            .map { state -> state.requestedControl }
             .distinctUntilChanged()
             .collect { control ->
                 if (control != PreviewControl.Zoom) {
@@ -228,14 +258,8 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun finishPendingPreset() {
-        val preset = state.zoom.pendingPreset
-        val selectedLens = state.previewContent?.lensFacing
-
-        if (preset != null && selectedLens != null) {
-            zoomControl.setZoomRatio(
-                zoomRatio = preset.ratio,
-                lensFacing = selectedLens,
-            )
+        state.zoom.pendingPreset?.let { preset ->
+            setCameraRatio(preset.ratio)
         }
     }
 
@@ -260,7 +284,7 @@ internal class ZoomDelegateImpl @Inject constructor(
         stateHolder.state
             .map { state ->
                 state.zoom.pendingPreset?.takeIf {
-                    state.isZoomVisible() && isSelectedCameraAttached()
+                    state.isZoomActive() && isSelectedCameraAttached()
                 }
             }
             .distinctUntilChanged()
@@ -283,32 +307,40 @@ internal class ZoomDelegateImpl @Inject constructor(
             }
     }
 
-    private suspend fun trackKeySteps() {
+    private suspend fun trackKeyHold() {
         stateHolder.state
-            .map { state -> state.zoom.keyStepDirection }
+            .map { state -> state.zoom.heldKeyDirection() }
             .distinctUntilChanged()
             .collectLatest { direction ->
                 if (direction != null) {
-                    while (stepToNextStop(direction)) {
-                        delay(KEY_STEP_INTERVAL)
-                    }
+                    zoomWhileHeld(direction)
                 }
             }
+    }
+
+    private suspend fun zoomWhileHeld(direction: ZoomDirection) {
+        var ratio = state.zoom.value?.zoomRatio
+
+        while (ratio != null) {
+            ratio = stepHeldRatio(
+                from = ratio,
+                direction = direction,
+            )
+            delay(KEY_HOLD_STEP_INTERVAL)
+        }
     }
 
     private suspend fun trackPanel() {
         stateHolder.state
             .map { state ->
                 state.zoom.takeIf { zoom ->
-                    state.isZoomVisible() && zoom.isExpanded && zoom.pendingPreset == null &&
-                        !zoom.isControlPressed && !zoom.isPreviewPinching &&
-                        zoom.keyStepDirection == null
+                    state.isZoomActive() && zoom.isExpanded && !zoom.isBeingAdjusted()
                 }
             }
             .distinctUntilChanged()
             .collectLatest { zoom ->
                 if (zoom != null) {
-                    delay(COLLAPSE_DELAY)
+                    delay(recommendedTimeouts.forControls(COLLAPSE_DELAY))
                     updateZoom { it.copy(isExpanded = false) }
                 }
             }
@@ -316,13 +348,11 @@ internal class ZoomDelegateImpl @Inject constructor(
 
     private fun refreshZoom(isNewCamera: Boolean) {
         val zoom = zoomControl.zoom ?: return
-        val lensFacing = zoomControl.lensFacing ?: return
 
         stateHolder.update { state ->
             val updated = state.copy(
                 zoom = state.zoom.copy(
                     value = zoom,
-                    lensFacing = lensFacing,
                     pendingPreset = when {
                         isNewCamera -> null
                         else -> state.zoom.pendingPreset
@@ -344,59 +374,110 @@ internal class ZoomDelegateImpl @Inject constructor(
     ) {
         val requested = acceptRatio(ratio) ?: return
 
-        updateZoom(selectsControl = true) { zoom ->
+        updateZoom(requestsControl = true) { zoom ->
             zoom.copy(
                 value = zoom.value?.copy(zoomRatio = requested),
                 isExpanded = zoom.isExpanded || expands,
+                shutterZoom = zoom.shutterZoom?.restartedAt(requested),
                 pendingPreset = null,
                 interactionId = zoom.interactionId + 1,
             )
         }
+        setCameraRatio(requested)
+    }
 
+    // A jump in the zoom would show in the video being recorded.
+    private fun setKeyRatio(ratio: Float) {
+        when (state.previewContent?.isRecording) {
+            true -> animateRatio(
+                ratio = ratio,
+                expands = true,
+            )
+
+            else -> setRatio(
+                ratio = ratio,
+                expands = true,
+            )
+        }
+    }
+
+    private fun animateRatio(
+        ratio: Float,
+        expands: Boolean,
+    ) {
+        val requested = acceptRatio(ratio) ?: return
+
+        zoomControl.stopZoomAnimation()
+        rememberForSelectedLens(requested)
+
+        lastPresetId += 1
+        updateZoom(requestsControl = true) { zoom ->
+            zoom.copy(
+                isExpanded = zoom.isExpanded || expands,
+                pendingPreset = ZoomState.Preset(
+                    ratio = requested,
+                    requestId = lastPresetId,
+                ),
+                interactionId = zoom.interactionId + 1,
+            )
+        }
+    }
+
+    private fun setCameraRatio(ratio: Float) {
         state.previewContent?.lensFacing?.let { selectedLens ->
             zoomControl.setZoomRatio(
-                zoomRatio = requested,
+                zoomRatio = ratio,
                 lensFacing = selectedLens,
             )
         }
     }
 
-    private fun stepToNextStop(direction: ZoomDirection): Boolean {
+    private fun stepToNextStop(direction: ZoomDirection) {
         val zoom = state.zoom.value
-        val lensFacing = state.previewContent?.lensFacing
         val stop = when {
-            zoom == null || lensFacing == null || !state.isZoomAvailable() -> null
+            zoom == null || !state.isZoomAvailable() -> null
             else -> nextStop(
                 zoom = zoom,
-                lensFacing = lensFacing,
                 direction = direction,
             )
         }
 
         if (stop != null) {
+            setKeyRatio(stop)
+        }
+    }
+
+    private fun stepHeldRatio(
+        from: Float,
+        direction: ZoomDirection,
+    ): Float? {
+        val factor = when (direction) {
+            ZoomDirection.IN -> KEY_HOLD_STEP_FACTOR
+            ZoomDirection.OUT -> 1f / KEY_HOLD_STEP_FACTOR
+        }
+        val ratio = acceptRatio(from * factor)?.takeIf { ratio -> ratio != from }
+
+        if (ratio != null) {
             setRatio(
-                ratio = stop,
+                ratio = ratio,
                 expands = true,
             )
         }
 
-        return stop != null
+        return ratio
     }
 
     private fun nextStop(
         zoom: CameraZoom,
-        lensFacing: LensFacing,
         direction: ZoomDirection,
     ): Float? {
-        val presets = zoomPresetsMapper.map(
-            zoom = zoom,
-            lensFacing = lensFacing,
-        )
+        val presets = zoomPresetsMapper.map(zoom)
         val stops = presets + zoom.minZoomRatio + zoom.maxZoomRatio
+        val current = state.zoom.targetRatio() ?: zoom.zoomRatio
 
         return when (direction) {
-            ZoomDirection.IN -> stops.filter { stop -> stop > zoom.zoomRatio }.minOrNull()
-            ZoomDirection.OUT -> stops.filter { stop -> stop < zoom.zoomRatio }.maxOrNull()
+            ZoomDirection.IN -> stops.filter { stop -> stop > current }.minOrNull()
+            ZoomDirection.OUT -> stops.filter { stop -> stop < current }.maxOrNull()
         }
     }
 
@@ -422,19 +503,19 @@ internal class ZoomDelegateImpl @Inject constructor(
     }
 
     private fun isSelectedCameraAttached(): Boolean {
-        return zoomControl.zoom != null &&
-            zoomControl.lensFacing == state.previewContent?.lensFacing
+        val selectedLens = state.previewContent?.lensFacing ?: return false
+        return zoomControl.zoom != null && zoomControl.lensFacing == selectedLens
     }
 
     private fun updateZoom(
-        selectsControl: Boolean = false,
+        requestsControl: Boolean = false,
         transform: (ZoomState) -> ZoomState,
     ) {
         stateHolder.update { state ->
             state.copy(
-                activeControl = when {
-                    selectsControl -> PreviewControl.Zoom
-                    else -> state.activeControl
+                requestedControl = when {
+                    requestsControl -> PreviewControl.Zoom
+                    else -> state.requestedControl
                 },
                 zoom = transform(state.zoom),
             )
@@ -443,8 +524,11 @@ internal class ZoomDelegateImpl @Inject constructor(
 
     private companion object {
         private const val PINCH_ZOOM_EXPONENT = 2
-        private const val ZOOM_KEY_STEP = 1f
-        private val KEY_STEP_INTERVAL = 500.milliseconds
+        private val KEY_HOLD_STEP_INTERVAL = 16.milliseconds
+        private val KEY_HOLD_DOUBLING_TIME = 1.seconds
+        private val KEY_HOLD_STEP_FACTOR = 2f.pow(
+            (KEY_HOLD_STEP_INTERVAL / KEY_HOLD_DOUBLING_TIME).toFloat(),
+        )
         private val COLLAPSE_DELAY = 2.seconds
     }
 }

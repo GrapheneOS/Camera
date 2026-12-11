@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,16 +37,16 @@ import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
 import app.grapheneos.camera.ui.core.preview.PREVIEW_LOCK_ICON
 
-private val RING_WIDTH = 1.5.dp
-private val LOCK_ICON_SIZE = 26.dp
+private val RING_WIDTH = 1.4.dp
+private val LOCK_ICON_SIZE = 24.dp
 private val LOCK_ICON_GAP = 8.dp
 
 private const val SHOWN_SCALE_FROM = 1.3f
 private const val LOCK_SCALE_FROM = 0.5f
 private const val FOCUSED_ALPHA = 0.5f
 
-internal val FOCUS_INDICATOR_SIZE = 62.dp
-internal val FOCUS_RING_DIAMETER = 60.dp
+internal val FOCUS_INDICATOR_SIZE = 56.dp
+internal val FOCUS_RING_DIAMETER = 54.dp
 
 /**
  * The ring is as big as the indicator, so centering the indicator on the focus point centers the
@@ -58,13 +59,22 @@ internal fun FocusIndicator(
     appearance: FocusIndicatorAppearance,
     lockIcon: ImageVector,
     modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
     colors: FocusIndicatorColors = FocusIndicatorColors.fromTheme(),
 ) {
     val isInspecting = LocalInspectionMode.current
     val visibility = remember { MutableTransitionState(initialState = isInspecting && visible) }
     visibility.targetState = visible
 
-    Box(modifier = modifier.size(size = FOCUS_INDICATOR_SIZE)) {
+    Box(
+        modifier = modifier
+            .size(size = FOCUS_INDICATOR_SIZE)
+            .graphicsLayer {
+                this.alpha = alpha()
+                // The lock icon extends outside the ring's bounds.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            },
+    ) {
         AnimatedVisibility(
             visibleState = visibility,
             enter = scaleIn(

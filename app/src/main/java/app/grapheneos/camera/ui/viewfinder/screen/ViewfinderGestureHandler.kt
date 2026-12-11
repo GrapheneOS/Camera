@@ -282,15 +282,16 @@ internal class ViewfinderGestureHandler(
 
         when (val drag = dragTracker.move(x = event.x, y = event.y)) {
             null -> Unit
+            is PreviewDragTracker.VerticalDrag.Started -> startSettingsPanelDrag(drag.delta)
+            is PreviewDragTracker.VerticalDrag.Moved -> settingsPanelDrag.onDragged(drag.delta)
+        }
+    }
 
-            is PreviewDragTracker.VerticalDrag.Started -> {
-                settingsPanelDrag.onDragStarted()
-                settingsPanelDrag.onDragged(drag.delta)
-            }
+    private fun startSettingsPanelDrag(delta: Float) {
+        settingsPanelDrag.onDragged(delta)
 
-            is PreviewDragTracker.VerticalDrag.Moved -> {
-                settingsPanelDrag.onDragged(drag.delta)
-            }
+        if (!settingsPanelDrag.isShown()) {
+            dragTracker.reject()
         }
     }
 

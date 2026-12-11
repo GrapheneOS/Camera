@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderScreenWakeDelegateTest {
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     private val delegate = ViewfinderScreenWakeDelegateImpl()
 

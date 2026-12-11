@@ -9,6 +9,7 @@ import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -19,6 +20,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsDialog
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsState
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
@@ -47,22 +49,22 @@ class QuickSettingsUiStateMapperTest {
     fun photoMode_offersTheTimerAndTheAspectRatioButNotTheVideoSettings() {
         val state = map(camera = PHOTO_CAMERA)
 
-        assertFalse(state.isVideoMode)
+        assertEquals(ModeGroup.PHOTO, state.modeGroup)
         assertNotNull(state.selfTimer)
         assertNotNull(state.aspectRatio)
         assertNull(state.videoQuality)
-        assertNull(state.audio)
+        assertNull(state.includeAudio)
     }
 
     @Test
     fun videoMode_offersTheVideoSettingsButNotTheTimerOrTheAspectRatio() {
         val state = map(camera = VIDEO_CAMERA)
 
-        assertTrue(state.isVideoMode)
+        assertEquals(ModeGroup.VIDEO, state.modeGroup)
         assertNull(state.selfTimer)
         assertNull(state.aspectRatio)
         assertNotNull(state.videoQuality)
-        assertNotNull(state.audio)
+        assertNotNull(state.includeAudio)
     }
 
     @Test
@@ -90,7 +92,7 @@ class QuickSettingsUiStateMapperTest {
         val noFlashUnit = PHOTO_CAMERA.copy(hasFlashUnit = false)
 
         assertNull(map(camera = noFlashUnit).flash)
-        assertNull(map(camera = noFlashUnit.copy(isVideoMode = true)).flash)
+        assertNull(map(camera = noFlashUnit.copy(mode = CameraMode.VIDEO)).flash)
     }
 
     @Test
@@ -131,10 +133,8 @@ class QuickSettingsUiStateMapperTest {
         val back = map(modeSettings = modeSettings)
 
         assertEquals(FlashMode.SELF_ILLUMINATION, front.flash?.selected)
-        assertTrue(front.isSelfIlluminating)
         assertFalse(FlashMode.SELF_ILLUMINATION in back.flash?.options.orEmpty())
         assertEquals(FlashMode.OFF, back.flash?.selected)
-        assertFalse(back.isSelfIlluminating)
     }
 
     @Test
@@ -209,7 +209,7 @@ class QuickSettingsUiStateMapperTest {
     }
 
     @Test
-    fun whileRecording_offersOnlyTheLights() {
+    fun whileRecording_offersOnlyTheLightSetting() {
         val state = map(
             camera = BOOSTED_VIDEO_CAMERA.copy(
                 lensFacing = LensFacing.FRONT,
@@ -221,20 +221,70 @@ class QuickSettingsUiStateMapperTest {
         assertNotNull(state.flash)
         assertNull(state.videoQuality)
         assertNull(state.videoFrameRate)
-        assertNull(state.audio)
         assertFalse(map(camera = null, isRecording = true).settingsButtonVisible)
         assertFalse(state.settingsButtonVisible)
         assertTrue(map(camera = VIDEO_CAMERA).settingsButtonVisible)
     }
 
     @Test
-    fun audio_followsTheStoredSetting() {
+    fun aQuickVideo_offersItsOwnLightInsteadOfThePhotoFlash() {
         val state = map(
-            settings = CameraSettings(includeAudio = false),
-            camera = VIDEO_CAMERA,
+            modeSettings = ModeSettings(flashMode = FlashMode.AUTO),
+            isRecording = true,
+            isRecordingLightEnabled = true,
         )
 
-        assertEquals(false, state.audio)
+        assertEquals(ModeGroup.VIDEO, state.modeGroup)
+        assertEquals(
+            QuickChoiceUiModel(
+                selected = FlashMode.ON,
+                options = persistentListOf(FlashMode.OFF, FlashMode.ON),
+            ),
+            state.flash,
+        )
+    }
+
+    @Test
+    fun aQuickVideo_onTheFrontLens_offersTheScreenAsItsLight() {
+        val lit = map(
+            camera = FRONT_PHOTO_CAMERA,
+            isRecording = true,
+            isRecordingLightEnabled = true,
+        )
+        val unlit = map(
+            modeSettings = ModeSettings(flashMode = FlashMode.SELF_ILLUMINATION),
+            camera = FRONT_PHOTO_CAMERA,
+            isRecording = true,
+        )
+
+        assertEquals(
+            QuickChoiceUiModel(
+                selected = FlashMode.SELF_ILLUMINATION,
+                options = persistentListOf(FlashMode.OFF, FlashMode.SELF_ILLUMINATION),
+            ),
+            lit.flash,
+        )
+        assertEquals(FlashMode.OFF, unlit.flash?.selected)
+    }
+
+    @Test
+    fun includeAudio_followsTheSettingWhetherRecordingOrNot() {
+        for (includeAudio in listOf(false, true)) {
+            val settings = CameraSettings(includeAudio = includeAudio)
+
+            val idle = map(
+                settings = settings,
+                camera = VIDEO_CAMERA,
+            )
+            val recording = map(
+                settings = settings,
+                camera = VIDEO_CAMERA,
+                isRecording = true,
+            )
+
+            assertEquals(includeAudio, idle.includeAudio)
+            assertEquals(includeAudio, recording.includeAudio)
+        }
     }
 
     private fun map(
@@ -242,6 +292,7 @@ class QuickSettingsUiStateMapperTest {
         modeSettings: ModeSettings = ModeSettings(),
         camera: BoundCamera? = PHOTO_CAMERA,
         isRecording: Boolean = false,
+        isRecordingLightEnabled: Boolean = false,
     ): QuickSettingsUiState {
         return mapper.map(
             QuickSettingsState(
@@ -249,6 +300,7 @@ class QuickSettingsUiStateMapperTest {
                 modeSettings = modeSettings,
                 boundCamera = camera,
                 isRecording = isRecording,
+                isRecordingLightEnabled = isRecordingLightEnabled,
             ),
         )
     }
@@ -257,8 +309,7 @@ class QuickSettingsUiStateMapperTest {
         val OFFERED_QUALITIES = listOf(VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD)
 
         val PHOTO_CAMERA = BoundCamera(
-            mode = CameraMode.CAMERA,
-            isVideoMode = false,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
@@ -268,7 +319,6 @@ class QuickSettingsUiStateMapperTest {
 
         val VIDEO_CAMERA = PHOTO_CAMERA.copy(
             mode = CameraMode.VIDEO,
-            isVideoMode = true,
             videoQualities = OFFERED_QUALITIES,
         )
 

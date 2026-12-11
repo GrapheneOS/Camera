@@ -1,16 +1,20 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.mapper
 
+import app.grapheneos.camera.data.camera.model.CameraAdjustments
 import app.grapheneos.camera.data.camera.model.CameraExposure
 import app.grapheneos.camera.data.camera.model.CameraZoom
+import app.grapheneos.camera.data.camera.model.LensAdjustments
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.ui.components.compositiongrid.model.CompositionGridPattern
 import app.grapheneos.camera.ui.components.focusindicator.model.FocusIndicatorAppearance
 import app.grapheneos.camera.ui.components.levelindicator.model.LevelIndicatorMode
+import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ExposureState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPhase
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPress
@@ -21,6 +25,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.state.LevelState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewControl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
+import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomKeyPress
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ZoomState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.FocusUiModel
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.LevelUiState
@@ -47,7 +52,7 @@ class PreviewOverlaysUiStateMapperTest {
     @Test
     fun exposure_mapsCameraIndicesToEvAndTakesTheZoomSlot() {
         val state = zoomState().copy(
-            activeControl = PreviewControl.Exposure,
+            requestedControl = PreviewControl.Exposure,
             exposure = ExposureState(
                 value = CameraExposure(
                     compensationIndex = 3,
@@ -55,7 +60,6 @@ class PreviewOverlaysUiStateMapperTest {
                     compensationStep = 1f / 6f,
                     isCompensationSupported = true,
                 ),
-                isAdjusted = true,
             ),
         )
 
@@ -68,9 +72,29 @@ class PreviewOverlaysUiStateMapperTest {
         assertEquals(6, exposure.majorTickInterval)
         assertTrue(exposure.isResetVisible)
         assertNull(mapped.zoom)
-        val zoomSelected = mapper.map(state.copy(activeControl = PreviewControl.Zoom))
+        val zoomSelected = mapper.map(state.copy(requestedControl = PreviewControl.Zoom))
         assertNotNull(zoomSelected.zoom)
         assertNull(zoomSelected.exposure)
+    }
+
+    @Test
+    fun exposure_isAvailableWhereTheCameraShownOffersIt() {
+        val adjustments = CameraAdjustments(
+            byLens = mapOf(LensFacing.BACK to LensAdjustments(isExposureAdjustable = true)),
+            byExtensionMode = mapOf(
+                ModeSlot(
+                    mode = CameraMode.NIGHT,
+                    lensFacing = LensFacing.BACK,
+                ) to LensAdjustments(),
+            ),
+        )
+        val state = zoomState().copy(cameraAdjustments = adjustments)
+        val night = state.copy(
+            previewContent = state.previewContent?.copy(mode = CameraMode.NIGHT),
+        )
+
+        assertTrue(mapper.map(state).isExposureAvailable)
+        assertFalse(mapper.map(night).isExposureAvailable)
     }
 
     @Test
@@ -82,7 +106,7 @@ class PreviewOverlaysUiStateMapperTest {
             isCompensationSupported = false,
         )
         val state = zoomState().copy(
-            activeControl = PreviewControl.Exposure,
+            requestedControl = PreviewControl.Exposure,
             exposure = ExposureState(value = value),
         )
 
@@ -95,7 +119,7 @@ class PreviewOverlaysUiStateMapperTest {
     @Test
     fun exposure_twoSupportedIndices_haveNoIntermediateSteps() {
         val state = zoomState().copy(
-            activeControl = PreviewControl.Exposure,
+            requestedControl = PreviewControl.Exposure,
             exposure = ExposureState(
                 value = CameraExposure(
                     compensationIndex = 0,
@@ -113,7 +137,7 @@ class PreviewOverlaysUiStateMapperTest {
     }
 
     @Test
-    fun zoom_currentValueIsShownExceptDuringAPresetTransition() {
+    fun zoomRatio_isThePresetDuringAPresetTransition() {
         val state = zoomState()
         val selecting = state.copy(
             zoom = state.zoom.copy(
@@ -124,21 +148,34 @@ class PreviewOverlaysUiStateMapperTest {
             ),
         )
 
-        assertTrue(requireNotNull(mapper.map(state).zoom).isCurrentValueVisible)
-        assertFalse(requireNotNull(mapper.map(selecting).zoom).isCurrentValueVisible)
+        assertEquals(1f, mapper.mapZoomRatio(state))
+        assertEquals(2f, mapper.mapZoomRatio(selecting))
     }
 
     @Test
-    fun zoom_previewPinchIsPassedToTheControl() {
+    fun zoom_continuousInputIsShownWithoutAnimation() {
         val state = zoomState()
         val pinching = state.copy(zoom = state.zoom.copy(isPreviewPinching = true))
+        val pressingKey = state.copy(
+            zoom = state.zoom.copy(keyPress = ZoomKeyPress(key = ZoomKey.VOLUME_UP)),
+        )
+        val holdingKey = state.copy(
+            zoom = state.zoom.copy(
+                keyPress = ZoomKeyPress(
+                    key = ZoomKey.VOLUME_UP,
+                    isHeld = true,
+                ),
+            ),
+        )
 
-        assertFalse(requireNotNull(mapper.map(state).zoom).isPinching)
-        assertTrue(requireNotNull(mapper.map(pinching).zoom).isPinching)
+        assertTrue(requireNotNull(mapper.map(state).zoom).animatesValueChanges)
+        assertTrue(requireNotNull(mapper.map(pressingKey).zoom).animatesValueChanges)
+        assertFalse(requireNotNull(mapper.map(pinching).zoom).animatesValueChanges)
+        assertFalse(requireNotNull(mapper.map(holdingKey).zoom).animatesValueChanges)
     }
 
     @Test
-    fun zoom_mapsTheRatioRangeAndBackCameraPresets() {
+    fun zoom_mapsTheRatioRangeAndPresets() {
         val state = zoomState()
         val zoom = requireNotNull(mapper.map(state).zoom)
 
@@ -162,26 +199,6 @@ class PreviewOverlaysUiStateMapperTest {
         val zoom = requireNotNull(mapper.map(switching).zoom)
 
         assertEquals(listOf(0.5f, 1f, 2f), zoom.presets)
-        assertTrue(zoom.isCurrentValueVisible)
-    }
-
-    @Test
-    fun frontZoom_usesItsOwnPresetsAndTheEntireCameraRange() {
-        val state = zoomState()
-        val front = state.copy(
-            previewContent = state.previewContent?.copy(lensFacing = LensFacing.FRONT),
-            zoom = state.zoom.copy(
-                lensFacing = LensFacing.FRONT,
-                value = state.zoom.value?.copy(
-                    minZoomRatio = 1f,
-                    maxZoomRatio = 4f,
-                ),
-            ),
-        )
-        val zoom = requireNotNull(mapper.map(front).zoom)
-
-        assertEquals(listOf(1f, 2f), zoom.presets)
-        assertEquals(1f..4f, zoom.range)
     }
 
     @Test
@@ -207,17 +224,32 @@ class PreviewOverlaysUiStateMapperTest {
     }
 
     @Test
-    fun zoom_isHiddenWithoutContentAndBehindCaptureResultsOrFlash() {
+    fun zoom_isHiddenWithoutContentAndBehindCaptureResults() {
         val state = zoomState()
         val content = requireNotNull(state.previewContent)
         val unavailable = listOf(
             state.copy(previewContent = null),
-            state.copy(isPreviewFlashVisible = true),
             state.copy(previewContent = content.copy(mode = CameraMode.QR_SCAN)),
             state.copy(previewContent = content.copy(isCaptureResultVisible = true)),
         )
 
         unavailable.forEach { hidden -> assertNull(mapper.map(hidden).zoom) }
+    }
+
+    @Test
+    fun zoom_staysThroughThePreviewFlashOfAPicture() {
+        val flashing = zoomState().copy(isPreviewFlashVisible = true)
+
+        assertNotNull(mapper.map(flashing).zoom)
+    }
+
+    @Test
+    fun controlsHiddenByTheViewfinder_showNoControl() {
+        val state = zoomState()
+        val content = requireNotNull(state.previewContent)
+        val hidden = state.copy(previewContent = content.copy(controlsHidden = true))
+
+        assertNull(mapper.map(hidden).control)
     }
 
     @Test
@@ -328,7 +360,7 @@ class PreviewOverlaysUiStateMapperTest {
         )
 
         val modes = listOf(
-            CameraMode.CAMERA,
+            CameraMode.PHOTO,
             CameraMode.VIDEO,
             CameraMode.AUTO,
             CameraMode.FACE_RETOUCH,

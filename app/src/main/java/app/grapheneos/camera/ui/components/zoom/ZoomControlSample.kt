@@ -138,6 +138,8 @@ private fun SampleControls(
                 onExpand = state::expand,
                 onStopClick = state::change,
                 expandLabel = "Adjust zoom",
+                zoomInLabel = "Zoom in",
+                zoomOutLabel = "Zoom out",
                 interactionSource = interactionSource,
             )
         }

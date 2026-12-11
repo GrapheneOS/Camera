@@ -13,12 +13,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.LayoutDirection
 import app.grapheneos.camera.ui.components.ruler.rulerDrag
+import app.grapheneos.camera.ui.components.ruler.rulerKeySteps
 
 @Stable
 internal class ZoomControlExpander(
@@ -41,7 +45,7 @@ internal class ZoomControlExpander(
         onPressChanged.value(pressed)
     }
 
-    fun expandOnDrag() {
+    fun expandIfCollapsed() {
         if (isCollapsed()) {
             expand()
         }
@@ -92,13 +96,40 @@ internal fun Modifier.zoomControlInput(
             enabled = enabled,
             layoutDirection = layoutDirection,
             interactionSource = interactionSource,
-            onDragStarted = expander::expandOnDrag,
+            onDragStarted = expander::expandIfCollapsed,
         )
         .zoomControlPress(
             expander = expander,
             enabled = enabled,
             interactionSource = interactionSource,
         )
+        .zoomControlKeys(
+            state = state,
+            expander = expander,
+            enabled = enabled,
+            layoutDirection = layoutDirection,
+        )
+}
+
+private fun Modifier.zoomControlKeys(
+    state: ZoomBarState,
+    expander: ZoomControlExpander,
+    enabled: Boolean,
+    layoutDirection: LayoutDirection,
+): Modifier {
+    return onKeyEvent { event ->
+        val ticks = rulerKeySteps(
+            event = event,
+            isRtl = layoutDirection == LayoutDirection.Rtl,
+        )
+        val handles = enabled && ticks != 0
+
+        if (handles && event.type == KeyEventType.KeyDown) {
+            expander.expandIfCollapsed()
+            state.step(ticks = ticks)
+        }
+        handles
+    }
 }
 
 private fun Modifier.zoomControlPress(

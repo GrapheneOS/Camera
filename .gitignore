@@ -92,3 +92,6 @@ lint/tmp/
 lint/reports/
 
 *.salive
+
+# macOS
+.DS_Store

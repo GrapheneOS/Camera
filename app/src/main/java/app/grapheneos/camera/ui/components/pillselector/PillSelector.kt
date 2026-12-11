@@ -31,11 +31,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -77,6 +81,7 @@ internal fun <Item, Key> PillSelector(
     draggable: Boolean = false,
     spacing: PillSelectorSpacing = PillSelectorSpacing.Spaced,
     colors: PillSelectorColors = PillSelectorColors.fromTheme(),
+    selectedItemFocusRequester: FocusRequester? = null,
     item: @Composable PillSelectorItemScope.(item: Item) -> Unit,
 ) {
     val entries = rememberPillSelectorEntries(
@@ -110,6 +115,7 @@ internal fun <Item, Key> PillSelector(
         enabled = enabled,
         spacing = spacing,
         colors = colors,
+        selectedItemFocusRequester = selectedItemFocusRequester,
         item = item,
         modifier = modifier.pillSelectorInput(
             selection = selection,
@@ -128,6 +134,7 @@ private fun <Item> PillSelectorLayers(
     enabled: Boolean,
     spacing: PillSelectorSpacing,
     colors: PillSelectorColors,
+    selectedItemFocusRequester: FocusRequester?,
     item: @Composable PillSelectorItemScope.(item: Item) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -147,11 +154,11 @@ private fun <Item> PillSelectorLayers(
 
     Row(
         modifier = modifier
-            .graphicsLayer { this.alpha = alpha }
             .background(
                 color = colors.containerColor,
                 shape = CircleShape,
             )
+            .graphicsLayer { this.alpha = alpha }
             .padding(
                 horizontal = CONTAINER_PADDING - halfGap,
                 vertical = CONTAINER_PADDING,
@@ -181,6 +188,10 @@ private fun <Item> PillSelectorLayers(
                     },
                     colors = colors,
                     currentColors = currentColors,
+                    focusRequester = when (index) {
+                        selectedIndex -> selectedItemFocusRequester
+                        else -> null
+                    },
                     item = item,
                 )
             }
@@ -199,10 +210,12 @@ private fun <Item> RowScope.PillSelectorEntryItem(
     padding: PaddingValues,
     colors: PillSelectorColors,
     currentColors: State<PillSelectorColors>,
+    focusRequester: FocusRequester?,
     item: @Composable PillSelectorItemScope.(item: Item) -> Unit,
 ) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
+    val hapticFeedback = LocalHapticFeedback.current
     val leftPadding = with(density) { padding.calculateLeftPadding(layoutDirection).roundToPx() }
     val rightPadding = with(density) { padding.calculateRightPadding(layoutDirection).roundToPx() }
     var contentWidth by remember { mutableIntStateOf(0) }
@@ -212,6 +225,10 @@ private fun <Item> RowScope.PillSelectorEntryItem(
             selection = selection,
             colors = currentColors,
         )
+    }
+    val focus = when (focusRequester) {
+        null -> Modifier
+        else -> Modifier.focusRequester(focusRequester)
     }
 
     AnimatedVisibility(
@@ -238,13 +255,19 @@ private fun <Item> RowScope.PillSelectorEntryItem(
         PillSelectorItem(
             selected = selected,
             enabled = enabled && entry.isShown,
-            onClick = { onIndexSelected(index) },
+            onClick = {
+                if (!selected) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                onIndexSelected(index)
+            },
             selection = selection,
             index = index,
             colors = colors,
             modifier = Modifier
                 .onSizeChanged { size -> contentWidth = size.width }
-                .padding(padding),
+                .padding(padding)
+                .then(focus),
         ) {
             scope.item(entry.item)
         }

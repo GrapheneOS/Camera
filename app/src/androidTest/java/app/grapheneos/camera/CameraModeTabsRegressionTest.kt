@@ -3,7 +3,8 @@ package app.grapheneos.camera
 import android.Manifest
 import android.content.Intent
 import android.provider.MediaStore
-import android.view.ViewTreeObserver
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,10 +15,8 @@ import app.grapheneos.camera.ui.activities.MainActivity
 import app.grapheneos.camera.ui.activities.VideoCaptureActivity
 import app.grapheneos.camera.ui.activities.VideoOnlyActivity
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
-import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +32,9 @@ class CameraModeTabsRegressionTest {
     @get:Rule
     val screenAwake = ScreenAwakeRule()
 
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
+
     /**
      * The tab strip used to highlight whatever the user last touched, so a mode changed from code
      * (a failed extension bind, the QR tile) left it pointing at another mode.
@@ -42,46 +44,15 @@ class CameraModeTabsRegressionTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitModeTabs(scenario)
 
-            scenario.onActivity { activity ->
-                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
-                assertEquals(CameraMode.VIDEO, activity.tabLayout.selectedMode)
-
-                activity.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
-                assertEquals(CameraMode.CAMERA, activity.tabLayout.selectedMode)
-            }
-        }
-    }
-
-    /**
-     * Moving the highlight from within onLayout() made every pass request the next one, pinning the
-     * main thread at 100% for as long as the activity lived.
-     */
-    @Test
-    fun tabStrip_settlesAfterAModeChange() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            awaitModeTabs(scenario)
-
             scenario.onActivity {
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
             }
+            composeRule.onModeTab(CameraMode.VIDEO).assertIsSelected()
 
-            // Counting passes rather than reading isLayoutRequested: a request issued from inside a
-            // layout pass is parked for the next traversal and the flag is cleared on the way, so it
-            // reads false between frames -- exactly where a sample would land.
-            val passes = AtomicInteger()
-            val listener = ViewTreeObserver.OnGlobalLayoutListener { passes.incrementAndGet() }
             scenario.onActivity {
-                it.tabLayout.viewTreeObserver.addOnGlobalLayoutListener(listener)
+                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
             }
-            Thread.sleep(WINDOW_MS)
-            scenario.onActivity {
-                it.tabLayout.viewTreeObserver.removeOnGlobalLayoutListener(listener)
-            }
-
-            // Rebinding the camera behind the mode change costs one pass. The livelock cost one per
-            // frame, so anything near this window's 30-60 frames is the regression coming back.
-            val observed = passes.get()
-            assertTrue("The tab strip was laid out $observed times in ${WINDOW_MS}ms", observed < 5)
+            composeRule.onModeTab(CameraMode.PHOTO).assertIsSelected()
         }
     }
 
@@ -119,13 +90,14 @@ class CameraModeTabsRegressionTest {
 
             var nextMode: CameraMode? = null
             scenario.onActivity { activity ->
-                val tabs = activity.tabLayout
-                val next = tabs.modeAt(tabs.selectedTabPosition + 1)
-                val mode = activity.viewfinder.uiState.value.mode
-                assertNotNull("no mode to the left of $mode", next)
+                val uiState = activity.viewfinder.uiState.value
+                val modes = uiState.modeTabs.modes
+                val mode = uiState.mode
+                val next = modes.getOrNull(modes.indexOf(mode) - 1)
+                assertNotNull("no mode to the right of $mode", next)
                 nextMode = next
 
-                flingLeft(activity)
+                flingRight(activity)
             }
 
             // The strip slides to the new mode before the camera rebinds, so the switch lands a
@@ -144,7 +116,7 @@ class CameraModeTabsRegressionTest {
 
                 scenario.onActivity { activity ->
                     flingLeft(activity)
-                    assertEquals(CameraMode.CAMERA, activity.viewfinder.uiState.value.mode)
+                    assertEquals(CameraMode.PHOTO, activity.viewfinder.uiState.value.mode)
                 }
             }
     }
@@ -157,7 +129,11 @@ class CameraModeTabsRegressionTest {
         Thread.sleep(TAB_BUILD_DWELL_MS)
 
         scenario.onActivity {
-            assertEquals("${it.javaClass.simpleName} built mode tabs", 0, it.tabLayout.tabCount)
+            assertEquals(
+                "${it.javaClass.simpleName} built mode tabs",
+                emptyList<CameraMode>(),
+                it.viewfinder.uiState.value.modeTabs.modes,
+            )
         }
     }
 
@@ -170,7 +146,6 @@ class CameraModeTabsRegressionTest {
     }
 
     private companion object {
-        private const val WINDOW_MS = 500L
         private const val TAB_BUILD_DWELL_MS = 2000L
     }
 }

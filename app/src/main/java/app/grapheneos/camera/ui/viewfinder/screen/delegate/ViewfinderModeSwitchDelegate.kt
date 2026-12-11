@@ -1,11 +1,9 @@
 package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
-import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapper
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
 
@@ -13,9 +11,8 @@ interface ViewfinderModeSwitchDelegate {
 
     fun bind(stateHolder: ViewfinderStateHolder)
 
-    fun onPreviewSwiped(direction: SwipeDirection)
-    fun onStripDragged()
-    fun onStripTouchCancelled()
+    fun selectAdjacentMode(offset: Int)
+    fun selectGroup(group: ModeGroup)
     fun onStripReleased(mode: CameraMode)
 
     fun followCamera()
@@ -24,80 +21,51 @@ interface ViewfinderModeSwitchDelegate {
     fun onPreviewStreaming(streaming: Boolean)
 }
 
-internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
-    private val swipeOutcomeMapper: SwipeOutcomeMapper,
-) : ViewfinderModeSwitchDelegate {
+internal class ViewfinderModeSwitchDelegateImpl @Inject constructor() :
+    ViewfinderModeSwitchDelegate {
 
     private lateinit var stateHolder: ViewfinderStateHolder
 
     private val state: ViewfinderState
         get() = stateHolder.state.value
 
+    private val interactions: ViewfinderInteractions
+        get() = stateHolder.interactions.value
+
     override fun bind(stateHolder: ViewfinderStateHolder) {
         this.stateHolder = stateHolder
     }
 
-    override fun onPreviewSwiped(direction: SwipeDirection) {
-        val outcome = swipeOutcomeMapper.map(
-            direction = direction,
-            state = state,
-        )
+    override fun selectAdjacentMode(offset: Int) {
+        val modes = state.stripModes()
+        val index = modes.indexOf(state.modeStripTarget()).takeIf { it >= 0 } ?: return
+        val mode = modes.getOrNull(index + offset) ?: return
 
-        when (outcome) {
-            null -> Unit
-
-            is SwipeOutcome.ShowQrFormats -> {
-                stateHolder.postEffect(Effect.ShowQrFormats)
-            }
-
-            is SwipeOutcome.SelectAdjacentMode -> {
-                val cameraMode = adjacentMode(outcome.offset) ?: return
-                onStripReleased(cameraMode)
-            }
-        }
+        onStripReleased(mode)
     }
 
-    override fun onStripDragged() {
-        stateHolder.update { state ->
-            state.copy(modeStrip = state.modeStrip.copy(isDragged = true))
-        }
-    }
+    override fun selectGroup(group: ModeGroup) {
+        if (state.stripGroup() == group) return
 
-    override fun onStripTouchCancelled() {
-        stateHolder.update { state ->
-            state.copy(modeStrip = state.modeStrip.copy(isDragged = false))
-        }
+        onStripReleased(groupMode(group))
     }
 
     override fun onStripReleased(mode: CameraMode) {
-        // The strip is untouchable during a recording but not while its start sound still plays,
-        // and rebinding the camera there starts the queued recording on a dead recorder. The touch
-        // may already have dragged the strip, so put it back on the mode the camera is really in.
-        if (state.recording.isActive()) {
-            moveStrip(pendingMode = null)
-            return
-        }
-
-        val isSwitchPending = mode != state.mode
-
-        // Blurred while the strip is still gliding, not once the camera has gone: the rebind holds
-        // the main thread for half a second, so a frame left to the stream state would only
-        // reach the screen after the wait it is there to explain. Guarded on the mode really
-        // changing, since nothing would rebind to take it back down again.
-        stateHolder.update {
-            it.copy(
-                modeStrip = it.modeStrip
-                    .movedTo(pendingMode = mode)
-                    .copy(isSwitchPending = isSwitchPending),
-                preview = it.preview.copy(
-                    isLastFrameShown = it.preview.isLastFrameShown || isSwitchPending,
-                ),
-            )
+        when {
+            // The strip is untouchable during a recording but not while its start sound still
+            // plays, and rebinding the camera there starts the queued recording on a dead recorder.
+            // The touch may already have dragged the strip, so put it back on the camera's mode.
+            !interactions.canSwitchMode -> followCamera()
+            // Nothing rebinds for the mode the camera is in, and the strip reports no settle on it.
+            mode == state.mode -> cancelSwitch()
+            else -> headTo(mode)
         }
     }
 
     override fun followCamera() {
-        moveStrip(pendingMode = null)
+        stateHolder.update { state ->
+            state.copy(modeStrip = state.modeStrip.movedTo(pendingMode = null))
+        }
     }
 
     override fun cancelSwitch() {
@@ -107,10 +75,9 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
             val isLastFrameShown = state.preview.isLastFrameShown && !state.preview.isStreaming
 
             state.copy(
-                modeStrip = state.modeStrip.copy(
-                    pendingMode = null,
-                    isSwitchPending = false,
-                ),
+                modeStrip = state.modeStrip
+                    .movedTo(pendingMode = null)
+                    .copy(isSwitchPending = false),
                 preview = state.preview.copy(isLastFrameShown = isLastFrameShown),
             )
         }
@@ -130,16 +97,26 @@ internal class ViewfinderModeSwitchDelegateImpl @Inject constructor(
         }
     }
 
-    private fun adjacentMode(offset: Int): CameraMode? {
-        val modes = state.session.availableModes.toList()
-        val index = modes.indexOf(state.modeStripTarget()).takeIf { it >= 0 } ?: return null
+    private fun groupMode(group: ModeGroup): CameraMode {
+        val lastPhotoMode = state.lastPhotoMode.takeIf { it in state.session.availableModes }
 
-        return modes.getOrNull(index + offset)
+        return when (group) {
+            ModeGroup.PHOTO -> lastPhotoMode ?: CameraMode.PHOTO
+            ModeGroup.VIDEO -> CameraMode.VIDEO
+        }
     }
 
-    private fun moveStrip(pendingMode: CameraMode?) {
+    // Blurred while the strip is still gliding, not once the camera has gone: the rebind holds the
+    // main thread for half a second, so a frame left to the stream state would only reach the
+    // screen after the wait it is there to explain.
+    private fun headTo(mode: CameraMode) {
         stateHolder.update { state ->
-            state.copy(modeStrip = state.modeStrip.movedTo(pendingMode))
+            state.copy(
+                modeStrip = state.modeStrip
+                    .movedTo(pendingMode = mode)
+                    .copy(isSwitchPending = true),
+                preview = state.preview.copy(isLastFrameShown = true),
+            )
         }
     }
 }

@@ -2,14 +2,16 @@ package app.grapheneos.camera.ui.viewfinder.screen.model.ui
 
 import androidx.compose.runtime.Immutable
 import app.grapheneos.camera.data.core.model.CameraMode
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.collections.immutable.persistentSetOf
+import app.grapheneos.camera.data.core.model.ModeGroup
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Immutable
 data class ModeTabsUiModel(
     val visible: Boolean = false,
-    val availableModes: ImmutableSet<CameraMode> = persistentSetOf(),
-    val selectedMode: CameraMode = CameraMode.CAMERA,
+    val modes: ImmutableList<CameraMode> = persistentListOf(),
+    val selectedGroup: ModeGroup = ModeGroup.PHOTO,
+    val selectedMode: CameraMode = CameraMode.PHOTO,
+    val targetMode: CameraMode = CameraMode.PHOTO,
     val selectionId: Int = 0,
-    val isSwitching: Boolean = false,
 )

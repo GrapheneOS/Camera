@@ -22,6 +22,7 @@ internal fun CaptureButtonIcon(
     isPressed: Boolean,
     isHeld: Boolean,
     tint: Color,
+    alpha: () -> Float,
     pull: () -> Offset,
     rotation: () -> Float,
     modifier: Modifier = Modifier,
@@ -34,6 +35,7 @@ internal fun CaptureButtonIcon(
     Crossfade(
         targetState = CaptureButtonIconLook(icon = icon, tint = tint),
         modifier = modifier.graphicsLayer {
+            this.alpha = alpha()
             scaleX = pressedScale
             scaleY = pressedScale
             translationX = pull().x

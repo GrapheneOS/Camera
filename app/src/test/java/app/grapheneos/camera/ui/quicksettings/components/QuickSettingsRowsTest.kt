@@ -16,17 +16,23 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.data.core.model.FlashMode
+import app.grapheneos.camera.data.core.model.ModeGroup
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
 import app.grapheneos.camera.ui.core.theme.CameraTheme
 import app.grapheneos.camera.ui.quicksettings.screen.QuickSettingsContent
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickChoiceUiModel
+import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction
+import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.RequiresIdleRecorder
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsInsets
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,7 +54,7 @@ class QuickSettingsRowsTest {
         composeRule.setContent {
             CameraTheme {
                 QuickSettingsHeader(
-                    isVideoMode = true,
+                    modeGroup = ModeGroup.VIDEO,
                     settingsButtonVisible = visible,
                     modifier = Modifier.testTag("header"),
                     enabled = true,
@@ -81,9 +87,11 @@ class QuickSettingsRowsTest {
                                 options = options,
                             ),
                         ),
+                        recordingAudio = RecordingAudio.NONE,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = {},
+                        onRecordingMutedChange = {},
                     )
                 }
             }
@@ -122,8 +130,10 @@ class QuickSettingsRowsTest {
                         sheetState = state,
                         rowHighlight = remember { RowHighlightState() },
                         insets = QuickSettingsInsets(),
+                        recordingAudio = RecordingAudio.NONE,
                         onSettle = {},
                         onAction = {},
+                        onRecordingMutedChange = {},
                     )
                 }
             }
@@ -139,7 +149,7 @@ class QuickSettingsRowsTest {
             composeRule.onNodeWithContentDescription("Camera settings").assertIsNotEnabled()
             option.assertIsNotEnabled()
 
-            composeRule.runOnIdle { state.startDrag() }
+            composeRule.runOnIdle { state.drag(-1f) }
             composeRule.waitForIdle()
             composeRule.mainClock.advanceTimeByFrame()
             option.assertIsEnabled()
@@ -190,6 +200,57 @@ class QuickSettingsRowsTest {
         assertHorizontalBounds(expected = optionBounds(), actual = intermediateBounds)
     }
 
+    @Test
+    fun audioRow_switchesInPlaceFromIncludeAudioToRecordingAudio() {
+        val actions = mutableListOf<QuickSettingsAction>()
+        val mutes = mutableListOf<Boolean>()
+        val includeAudioAction = RequiresIdleRecorder.AudioToggled(enabled = true)
+        var recordingAudio by mutableStateOf<RecordingAudio?>(null)
+        composeRule.setContent {
+            CameraTheme {
+                Column(modifier = Modifier.width(400.dp)) {
+                    QuickSettingsRows(
+                        uiState = QuickSettingsUiState(includeAudio = false),
+                        recordingAudio = recordingAudio,
+                        enabled = true,
+                        rowHighlight = remember { RowHighlightState() },
+                        onAction = { action -> actions += action },
+                        onRecordingMutedChange = { muted ->
+                            mutes += muted
+                            recordingAudio = recordingAudio?.withMuted(muted)
+                        },
+                    )
+                }
+            }
+        }
+
+        val includeAudioOn = composeRule.onNodeWithContentDescription("Include Audio, On")
+        val idleBounds = includeAudioOn.fetchSemanticsNode().boundsInRoot
+        includeAudioOn.performClick()
+        composeRule.onNodeWithContentDescription("Audio, On").assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(includeAudioAction), actions)
+            assertTrue(mutes.isEmpty())
+            recordingAudio = RecordingAudio.ON
+        }
+
+        val audioOn = composeRule.onNodeWithContentDescription("Audio, On")
+        assertEquals(idleBounds, audioOn.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithContentDescription("Audio, Off").performClick()
+        composeRule.onNodeWithContentDescription("Audio, On").performClick()
+        composeRule.onNodeWithContentDescription("Include Audio, Off").assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(true, false), mutes)
+            assertEquals(listOf(includeAudioAction), actions)
+            recordingAudio = RecordingAudio.NONE
+        }
+
+        composeRule.onNodeWithContentDescription("Audio, Off").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Include Audio, Off").assertDoesNotExist()
+    }
+
     private fun optionBounds(): Rect {
         return composeRule.onNodeWithContentDescription(OPTION_DESCRIPTION)
             .fetchSemanticsNode().boundsInRoot
@@ -215,9 +276,11 @@ class QuickSettingsRowsTest {
                         uiState = QuickSettingsUiState(
                             selfTimer = TIMER.takeIf { showsTimer },
                         ),
+                        recordingAudio = RecordingAudio.NONE,
                         enabled = true,
                         rowHighlight = remember { RowHighlightState() },
                         onAction = {},
+                        onRecordingMutedChange = {},
                     )
                 }
             }

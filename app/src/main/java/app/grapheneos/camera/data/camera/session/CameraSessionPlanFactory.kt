@@ -22,10 +22,11 @@ import app.grapheneos.camera.data.camera.mapper.CameraXConstantsMapper
 import app.grapheneos.camera.data.camera.model.CameraBindRequest
 import app.grapheneos.camera.data.camera.model.CameraSessionPlan
 import app.grapheneos.camera.data.camera.model.FeatureGroupRequest
-import app.grapheneos.camera.data.camera.model.PhotoBindSettings
+import app.grapheneos.camera.data.camera.model.PhotoBindRequest
 import app.grapheneos.camera.data.camera.model.VideoBindSettings
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CaptureMode
+import app.grapheneos.camera.data.core.model.VideoQuality
 import javax.inject.Inject
 
 interface CameraSessionPlanFactory {
@@ -36,6 +37,13 @@ interface CameraSessionPlanFactory {
 
     /** Nothing in these is set through a non-groupable API, so a feature group can be probed. */
     fun createProbeUseCases(aspectRatio: AspectRatio): List<UseCase>
+
+    /** The photo alone where [videoQuality] is null. */
+    fun createQuickVideoProbeUseCases(
+        aspectRatio: AspectRatio,
+        photo: PhotoBindRequest,
+        videoQuality: VideoQuality?,
+    ): List<UseCase>
 }
 
 internal class CameraSessionPlanFactoryImpl @Inject constructor(
@@ -43,27 +51,15 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
 ) : CameraSessionPlanFactory {
 
     override fun create(request: CameraBindRequest): CameraSessionPlan {
-        val aspectRatioStrategy = aspectRatioStrategy(request.aspectRatio)
-
         return CameraSessionPlan(
-            videoCapture = request.video?.let { video ->
-                buildVideoCapture(
-                    video = video,
-                    featureGroup = request.featureGroup,
-                )
-            },
+            videoCapture = buildVideoOutput(request),
             imageCapture = request.photo?.let { photo ->
                 buildImageCapture(
                     photo = photo,
-                    ultraHdr = photo.ultraHdr && request.lensFeatures.isUltraHdrSupported,
-                    targetRotation = request.imageCaptureTargetRotation,
-                    aspectRatioStrategy = aspectRatioStrategy,
+                    aspectRatio = request.aspectRatio,
                 )
             },
-            preview = buildPreview(
-                request = request,
-                aspectRatioStrategy = aspectRatioStrategy,
-            ),
+            preview = buildPreview(request),
             preferredFeatures = preferredFeatures(request),
         )
     }
@@ -85,40 +81,80 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
     }
 
     override fun createProbeUseCases(aspectRatio: AspectRatio): List<UseCase> {
-        val preview = Preview.Builder()
+        return listOf(
+            buildProbePreview(aspectRatio),
+            VideoCapture.withOutput(Recorder.Builder().build()),
+        )
+    }
+
+    override fun createQuickVideoProbeUseCases(
+        aspectRatio: AspectRatio,
+        photo: PhotoBindRequest,
+        videoQuality: VideoQuality?,
+    ): List<UseCase> {
+        return listOfNotNull(
+            buildProbePreview(
+                aspectRatio = aspectRatio,
+            ),
+            buildImageCapture(
+                photo = photo,
+                aspectRatio = aspectRatio,
+            ),
+            videoQuality?.let { quality ->
+                buildQuickVideoCapture(
+                    quality = quality,
+                    aspectRatio = aspectRatio,
+                    mirrorOnFrontCamera = false,
+                )
+            },
+        )
+    }
+
+    private fun buildProbePreview(aspectRatio: AspectRatio): Preview {
+        return Preview.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder()
                     .setAspectRatioStrategy(aspectRatioStrategy(aspectRatio))
                     .build(),
             )
             .build()
-
-        return listOf(
-            preview,
-            VideoCapture.withOutput(Recorder.Builder().build()),
-        )
     }
 
-    private fun aspectRatioStrategy(aspectRatio: AspectRatio): AspectRatioStrategy {
+    private fun aspectRatioStrategy(
+        aspectRatio: AspectRatio,
+        fallbackRule: Int = AspectRatioStrategy.FALLBACK_RULE_AUTO,
+    ): AspectRatioStrategy {
         return AspectRatioStrategy(
             cameraXConstantsMapper.map(aspectRatio),
-            AspectRatioStrategy.FALLBACK_RULE_AUTO,
+            fallbackRule,
         )
     }
 
-    @SuppressLint("RestrictedApi")
+    private fun buildVideoOutput(request: CameraBindRequest): VideoCapture<Recorder>? {
+        val video = request.video
+        val quickVideo = request.quickVideo
+
+        return when {
+            video != null -> buildVideoCapture(
+                video = video,
+                featureGroup = request.featureGroup,
+            )
+
+            quickVideo != null -> buildQuickVideoCapture(
+                quality = quickVideo.quality,
+                aspectRatio = request.aspectRatio,
+                mirrorOnFrontCamera = quickVideo.mirrorOnFrontCamera,
+            )
+
+            else -> null
+        }
+    }
+
     private fun buildVideoCapture(
         video: VideoBindSettings,
         featureGroup: FeatureGroupRequest,
     ): VideoCapture<Recorder> {
-        val recorderBuilder = Recorder.Builder()
-
-        // camera-video 1.6 writes mp4 through the media3 muxer, which cannot keep up with
-        // 2160p on a Tensor device: the audio queue overflows a few seconds in and stop
-        // then has to drain everything the muxer is behind by. The platform muxer, which
-        // is what every release up to 1.5 used, keeps up. Both live in an internal
-        // package, so this has to be re-checked on every camera-video upgrade.
-        recorderBuilder.setMuxerFactory { MediaMuxerImpl() }
+        val recorderBuilder = recorderBuilder()
 
         when (featureGroup) {
             is FeatureGroupRequest.Requested -> {}
@@ -127,8 +163,6 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
                 recorderBuilder.setQualitySelector(QualitySelector.from(quality))
             }
         }
-
-        val videoCaptureBuilder = VideoCapture.Builder(recorderBuilder.build())
 
         // On cameras where the feature group is not used (see CameraFeatureSupport)
         // EIS is deliberately left off. The pre-1.6 stabilization setters cannot be applied
@@ -141,36 +175,88 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
         // pre-1.6 setters, restricted to the qualities that permit them -- is a separate
         // change that needs a device the feature group cannot serve to test on.
 
-        if (video.mirrorOnFrontCamera) {
+        return videoCapture(
+            recorder = recorderBuilder.build(),
+            mirrorOnFrontCamera = video.mirrorOnFrontCamera,
+        )
+    }
+
+    // Plain streams only: stabilization, HDR and 60 fps would change the preview and the photo.
+    // The video is framed as the photo is, so it records what the preview shows.
+    private fun buildQuickVideoCapture(
+        quality: VideoQuality,
+        aspectRatio: AspectRatio,
+        mirrorOnFrontCamera: Boolean,
+    ): VideoCapture<Recorder> {
+        val recorder = recorderBuilder()
+            .setQualitySelector(QualitySelector.from(cameraXConstantsMapper.map(quality)))
+            .setAspectRatio(cameraXConstantsMapper.map(aspectRatio))
+            .build()
+
+        return videoCapture(
+            recorder = recorder,
+            mirrorOnFrontCamera = mirrorOnFrontCamera,
+        )
+    }
+
+    private fun videoCapture(
+        recorder: Recorder,
+        mirrorOnFrontCamera: Boolean,
+    ): VideoCapture<Recorder> {
+        val videoCaptureBuilder = VideoCapture.Builder(recorder)
+
+        if (mirrorOnFrontCamera) {
             videoCaptureBuilder.setMirrorMode(MirrorMode.MIRROR_MODE_ON_FRONT_ONLY)
         }
 
         return videoCaptureBuilder.build()
     }
 
-    private fun buildImageCapture(
-        photo: PhotoBindSettings,
-        ultraHdr: Boolean,
-        targetRotation: Int,
-        aspectRatioStrategy: AspectRatioStrategy,
-    ): ImageCapture {
-        val resolutionSelectorBuilder = ResolutionSelector.Builder()
-            .setAspectRatioStrategy(aspectRatioStrategy)
+    @SuppressLint("RestrictedApi")
+    private fun recorderBuilder(): Recorder.Builder {
+        // camera-video 1.6 writes mp4 through the media3 muxer, which cannot keep up with
+        // 2160p on a Tensor device: the audio queue overflows a few seconds in and stop
+        // then has to drain everything the muxer is behind by. The platform muxer, which
+        // is what every release up to 1.5 used, keeps up. Both live in an internal
+        // package, so this has to be re-checked on every camera-video upgrade.
+        return Recorder.Builder().setMuxerFactory { MediaMuxerImpl() }
+    }
 
-        if (photo.selectHighestResolution) {
+    // A given resolution is the one the photo gets without a video beside it (see
+    // QuickVideoSupportProbe): held to it, the photo cannot quietly shrink to make room.
+    private fun buildImageCapture(
+        photo: PhotoBindRequest,
+        aspectRatio: AspectRatio,
+    ): ImageCapture {
+        val settings = photo.settings
+        val resolution = photo.resolution
+        val aspectRatioFallbackRule = when (resolution) {
+            null -> AspectRatioStrategy.FALLBACK_RULE_AUTO
+            else -> AspectRatioStrategy.FALLBACK_RULE_NONE
+        }
+        val resolutionSelectorBuilder = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(aspectRatioStrategy(aspectRatio, aspectRatioFallbackRule))
+
+        if (resolution != null) {
+            resolutionSelectorBuilder.setResolutionStrategy(
+                ResolutionStrategy(resolution, ResolutionStrategy.FALLBACK_RULE_NONE),
+            )
+        }
+
+        if (settings.selectHighestResolution) {
             resolutionSelectorBuilder.setAllowedResolutionMode(
                 ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE,
             )
         }
 
         val imageCaptureBuilder = ImageCapture.Builder()
-            .setCaptureMode(cameraXCaptureMode(photo.captureMode))
-            .setTargetRotation(targetRotation)
+            .setCaptureMode(cameraXCaptureMode(settings.captureMode))
+            .setTargetRotation(photo.targetRotation)
             .setResolutionSelector(resolutionSelectorBuilder.build())
-            .setFlashMode(cameraXConstantsMapper.map(photo.flashMode))
-            .setJpegQuality(photo.quality.percent)
+            .setFlashMode(cameraXConstantsMapper.map(settings.flashMode))
+            .setJpegQuality(settings.quality.percent)
 
-        if (ultraHdr) {
+        if (photo.ultraHdr) {
             imageCaptureBuilder.setOutputFormat(ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR)
         }
 
@@ -186,15 +272,12 @@ internal class CameraSessionPlanFactoryImpl @Inject constructor(
         }
     }
 
-    private fun buildPreview(
-        request: CameraBindRequest,
-        aspectRatioStrategy: AspectRatioStrategy,
-    ): Preview {
+    private fun buildPreview(request: CameraBindRequest): Preview {
         val previewBuilder = Preview.Builder()
             .setTargetRotation(request.previewTargetRotation)
             .setResolutionSelector(
                 ResolutionSelector.Builder()
-                    .setAspectRatioStrategy(aspectRatioStrategy)
+                    .setAspectRatioStrategy(aspectRatioStrategy(request.aspectRatio))
                     .build(),
             )
 

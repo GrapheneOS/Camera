@@ -106,7 +106,9 @@ class ViewfinderViewModelPermissionTest : ViewfinderViewModelTestBase() {
                 recordingDelegate.retryOnceStreaming()
                 cameraDelegate.canBeginBind(forced = true)
             }
-            verify(exactly = 0) { recordingDelegate.requestRecording() }
+            verify(exactly = 0) {
+                recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
+            }
         }
     }
 

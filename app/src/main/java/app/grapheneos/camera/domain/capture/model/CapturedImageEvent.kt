@@ -11,6 +11,8 @@ sealed interface CapturedImageEvent {
 
     data object StorageLocationNotFound : CapturedImageEvent
 
+    data object ThumbnailSkipped : CapturedImageEvent
+
     data class CaptureFailed(
         val errorCode: Int,
         val cause: Throwable,

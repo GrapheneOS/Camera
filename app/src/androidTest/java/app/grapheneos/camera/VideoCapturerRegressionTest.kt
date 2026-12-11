@@ -3,22 +3,19 @@ package app.grapheneos.camera
 import android.Manifest
 import android.content.ContentValues
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
-import android.util.StateSet
-import android.view.View
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.media.model.CapturedItemType
 import app.grapheneos.camera.data.media.repository.CaptureOutputRepositoryImpl
 import app.grapheneos.camera.data.media.store.videoCollectionUri
@@ -28,11 +25,11 @@ import app.grapheneos.camera.ui.activities.VideoOnlyActivity
 import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.just
 import io.mockk.mockk
-import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -42,7 +39,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -60,6 +56,9 @@ class VideoCapturerRegressionTest {
     /** Recording only starts once the preview window is visible and producing frames. */
     @get:Rule
     val screenAwake = ScreenAwakeRule()
+
+    @get:Rule
+    val composeRule = createEmptyComposeRule()
 
     /** Reports the sound played twice, like a MediaPlayer error followed by normal completion. */
     private fun doubleFiringTunePlayer(activity: MainActivity): TunePlayer {
@@ -173,10 +172,7 @@ class VideoCapturerRegressionTest {
 
             scenario.onActivity { activity ->
                 assertTrue(isRecording(activity))
-                assertEquals(
-                    activity.getString(R.string.start_value_timer),
-                    activity.timerView.text.toString(),
-                )
+                assertEquals(Duration.ZERO, activity.viewfinder.uiState.value.recording.duration)
                 setPaused(activity, paused = false)
                 stopRecording(activity)
             }
@@ -217,53 +213,30 @@ class VideoCapturerRegressionTest {
     }
 
     /**
-     * Regression test for the production crash: skinned devices wrap the capture button shape
-     * in a selector or layer-list, and the corner-radius animation cast the wrapper straight
-     * to GradientDrawable (ClassCastException in onRecordingStart/afterRecordingStops).
+     * The capture button changes shape with the recording. The View it replaced crashed doing that
+     * on skinned devices, which wrap its drawable in selectors and layer-lists.
      */
     @Test
-    fun recordingUiAnimations_unwrapWrappedCaptureButtonDrawable() {
+    fun captureButton_startsAndStopsTheRecording() {
         recordingTest { scenario ->
-            val shape = GradientDrawable()
-            var dp8 = 0f
-            var dp16 = 0f
+            var includesAudio = true
             scenario.onActivity { activity ->
-                dp8 = 8 * activity.resources.displayMetrics.density
-                dp16 = 16 * activity.resources.displayMetrics.density
-                val selector = StateListDrawable().apply { addState(StateSet.WILD_CARD, shape) }
-                activity.captureButton.setImageDrawable(LayerDrawable(arrayOf(selector)))
                 activity.tunePlayer = immediateTunePlayer()
-                activity.viewfinder.onAction(RecordingAction.RecordingRequested)
+                val kind = activity.viewfinder.uiState.value.shutterRow.captureButton.kind
+                includesAudio = (kind as CaptureButtonKind.Video).includesAudio
+            }
+            val startDescription = when {
+                includesAudio -> R.string.start_recording
+                else -> R.string.rec_without_audio
             }
 
-            // The animation reaching the nested shape proves the unwrapping worked.
-            waitUntil(scenario, "corner radius animated to the recording shape") {
-                abs(shape.cornerRadius - dp8) < 0.5f
-            }
+            composeRule.onNodeWithContentDescription(startDescription).performClick()
+            waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
 
-            scenario.onActivity { stopRecording(it) }
+            composeRule.onNodeWithContentDescription(R.string.stop_recording).performClick()
             waitUntil(scenario, "recording is finalized") { !isRecording(it) }
-            waitUntil(scenario, "corner radius animated back") {
-                abs(shape.cornerRadius - dp16) < 0.5f
-            }
-        }
-    }
 
-    /** A drawable with no shape inside must skip the animation, not crash the recording. */
-    @Test
-    fun recordingUi_toleratesUnknownCaptureButtonDrawable() {
-        recordingTest { scenario ->
-            scenario.onActivity { activity ->
-                activity.captureButton.setImageDrawable(ColorDrawable(Color.RED))
-                activity.tunePlayer = immediateTunePlayer()
-                activity.viewfinder.onAction(RecordingAction.RecordingRequested)
-            }
-            waitUntil(scenario, "recording UI is shown") {
-                it.timerView.visibility == View.VISIBLE
-            }
-
-            scenario.onActivity { stopRecording(it) }
-            waitUntil(scenario, "recording is finalized") { !isRecording(it) }
+            composeRule.onNodeWithContentDescription(startDescription).assertExists()
         }
     }
 
@@ -327,23 +300,18 @@ class VideoCapturerRegressionTest {
                 }
                 waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
 
-                var mode: CameraMode? = null
+                var lensFacingBefore: LensFacing? = null
+                var lensFacing: LensFacing? = null
                 var stillRecording = false
                 scenario.onActivity { activity ->
-                    // Prove the fling reaches a mode it could switch to, so the assertions below
-                    // cannot pass merely because there was nowhere to go.
-                    val tabs = activity.tabLayout
-                    assertNotNull(
-                        "no mode to the right of ${activity.viewfinder.uiState.value.mode}",
-                        tabs.getTabAt(tabs.selectedTabPosition - 1)
-                    )
+                    lensFacingBefore = activity.viewfinder.uiState.value.lensFacing
 
-                    flingRight(activity)
-                    mode = activity.viewfinder.uiState.value.mode
+                    flingDown(activity)
+                    lensFacing = activity.viewfinder.uiState.value.lensFacing
                     stillRecording = isRecording(activity)
                 }
 
-                assertEquals(CameraMode.VIDEO, mode)
+                assertEquals("the fling switched the camera", lensFacingBefore, lensFacing)
                 assertTrue("the recording was cut short", stillRecording)
             } finally {
                 stopAndDeleteRecording(scenario, capturedBefore)
@@ -368,7 +336,7 @@ class VideoCapturerRegressionTest {
             waitUntil(scenario, "recording has started") { hasRecordingStarted(it) }
             // A recording that wrote nothing is thrown away, and leaves no preview to defer
             waitUntil(scenario, "recording has content") {
-                it.viewfinder.uiState.value.recording.timerText != "00:00"
+                it.viewfinder.uiState.value.recording.duration >= 1.seconds
             }
 
             // Stops the activity, which stops the recording; the finalize event that used to crash
@@ -379,20 +347,21 @@ class VideoCapturerRegressionTest {
             scenario.moveToState(Lifecycle.State.RESUMED)
 
             waitUntil(scenario, "the preview the finalize deferred arrives") {
-                it.binding.confirmButton.visibility == View.VISIBLE
+                it.viewfinder.uiState.value.shutterRow.captureButton.kind ==
+                    CaptureButtonKind.Confirm
             }
         }
     }
 
     /**
-     * The strip is only hidden once a recording really starts, so a tap on it while the start sound
-     * still played rebound the camera and left the queued recording to start on a dead recorder.
+     * The strip and the photo/video toggle are only hidden once a recording really starts, so a tap
+     * on them while the start sound still played rebound the camera and left the queued recording
+     * to start on a dead recorder.
      */
     @Test
-    fun tappingAModeTabDuringTheDeferredStart_leavesTheModeAlone() {
+    fun tappingThePhotoGroupDuringTheDeferredStart_leavesTheModeAlone() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            waitUntil(scenario, "camera is bound") { cameraSession(it).camera != null }
-            waitUntil(scenario, "mode tabs are built") { it.tabLayout.tabCount > 0 }
+            awaitModeTabs(scenario)
 
             scenario.onActivity {
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
@@ -412,16 +381,14 @@ class VideoCapturerRegressionTest {
                     activity.viewfinder.onAction(RecordingAction.RecordingRequested)
                     assertTrue(isRecording(activity))
 
-                    assertTrue(
-                        "no CAMERA tab to tap",
-                        CameraMode.CAMERA in activity.tabLayout.getAllModes(),
-                    )
+                    val modeTabs = activity.viewfinder.uiState.value.modeTabs
+                    assertTrue("no photo/video toggle to tap", modeTabs.visible)
 
-                    // What both of the strip's touch listeners do with a tap
-                    activity.viewfinder.onAction(CameraAction.ModeStrip.Released(CameraMode.CAMERA))
+                    // What the toggle reports for a tap
+                    activity.viewfinder.onAction(CameraAction.ModeGroupSelected(ModeGroup.PHOTO))
 
                     mode = activity.viewfinder.uiState.value.mode
-                    highlighted = activity.tabLayout.selectedMode
+                    highlighted = activity.viewfinder.uiState.value.modeTabs.targetMode
                 }
 
                 waitForStartSound(scenario, startSound)

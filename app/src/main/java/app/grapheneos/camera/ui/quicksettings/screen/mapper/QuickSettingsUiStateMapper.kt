@@ -6,7 +6,9 @@ import app.grapheneos.camera.data.camera.model.BoundCamera
 import app.grapheneos.camera.data.camera.model.CameraFlash
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
 import app.grapheneos.camera.data.core.model.AspectRatio
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.FlashMode
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.ui.quicksettings.screen.model.OptionLimit
@@ -17,6 +19,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -42,14 +45,25 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
             frameRate = state.modeSettings.videoFrameRate,
         )
 
-        return QuickSettingsUiState(
-            settingsButtonVisible = settingsButtonVisible,
-            isVideoMode = camera.isVideoMode,
-            isSelfIlluminating = flash.isSelfIlluminating(),
-            flash = flash(
+        val flashChoice = when {
+            state.isQuickVideo() -> quickVideoLight(
+                state = state,
+                camera = camera,
+            )
+
+            else -> flash(
                 camera = camera,
                 flash = flash,
+            )
+        }
+
+        return QuickSettingsUiState(
+            settingsButtonVisible = settingsButtonVisible,
+            modeGroup = modeGroup(
+                state = state,
+                camera = camera,
             ),
+            flash = flashChoice,
             selfTimer = selfTimer(
                 state = state,
                 camera = camera,
@@ -66,11 +80,28 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
                 state = state,
                 camera = camera,
             ),
-            audio = audio(
-                state = state,
-                camera = camera,
-            ),
+            includeAudio = state.settings.includeAudio.takeIf {
+                camera.mode.category == CameraModeCategory.VIDEO
+            },
             dialog = state.shownLimit?.let(QuickSettingsDialog::OptionUnavailable),
+        )
+    }
+
+    private fun quickVideoLight(
+        state: QuickSettingsState,
+        camera: BoundCamera,
+    ): QuickChoiceUiModel<FlashMode>? {
+        val light = camera.recordingLight() ?: return null
+
+        return QuickChoiceUiModel(
+            selected = when {
+                state.isRecordingLightEnabled -> light
+                else -> FlashMode.OFF
+            },
+            options = persistentListOf(
+                FlashMode.OFF,
+                light,
+            ),
         )
     }
 
@@ -91,12 +122,24 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
         )
     }
 
+    // A quick video records from a photo mode, and the sheet then shows what it records.
+    private fun modeGroup(
+        state: QuickSettingsState,
+        camera: BoundCamera,
+    ): ModeGroup {
+        return when {
+            state.isQuickVideo() -> ModeGroup.VIDEO
+            else -> camera.mode.group
+        }
+    }
+
     private fun selfTimer(
         state: QuickSettingsState,
         camera: BoundCamera,
     ): QuickChoiceUiModel<Duration>? {
         return when {
-            !state.isRecording && !camera.isVideoMode -> QuickChoiceUiModel(
+            state.isRecording -> null
+            camera.mode.category == CameraModeCategory.PHOTO -> QuickChoiceUiModel(
                 selected = state.settings.selfTimerDuration,
                 options = SELF_TIMER_OPTIONS.toImmutableList(),
             )
@@ -110,7 +153,8 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
         camera: BoundCamera,
     ): QuickChoiceUiModel<AspectRatio>? {
         return when {
-            !state.isRecording && !camera.isVideoMode -> QuickChoiceUiModel(
+            state.isRecording -> null
+            camera.mode.category == CameraModeCategory.PHOTO -> QuickChoiceUiModel(
                 selected = state.settings.aspectRatio,
                 options = AspectRatio.entries.toImmutableList(),
             )
@@ -124,7 +168,8 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
         camera: BoundCamera,
     ): QuickChoiceUiModel<VideoQuality>? {
         return when {
-            !state.isRecording && camera.isVideoMode -> QuickChoiceUiModel(
+            state.isRecording -> null
+            camera.mode.category == CameraModeCategory.VIDEO -> QuickChoiceUiModel(
                 selected = videoQualityMapper.map(
                     camera = camera,
                     requestedQuality = state.modeSettings.videoQuality,
@@ -156,16 +201,6 @@ internal class QuickSettingsUiStateMapperImpl @Inject constructor(
                 unavailable = persistentSetOf(VideoFrameRate.FPS_60),
                 limit = OptionLimit.HighFrameRate(limit = highFrameRate.limit),
             )
-        }
-    }
-
-    private fun audio(
-        state: QuickSettingsState,
-        camera: BoundCamera,
-    ): Boolean? {
-        return when {
-            !state.isRecording && camera.isVideoMode -> state.settings.includeAudio
-            else -> null
         }
     }
 

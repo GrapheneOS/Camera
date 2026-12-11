@@ -7,14 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import app.grapheneos.camera.ui.core.theme.CameraTheme
@@ -55,11 +51,7 @@ class PreviewControlsTest {
             }
         }
 
-        composeRule.onNodeWithText("0.5 EV").assertDoesNotExist()
-        val bar = composeRule.onNodeWithContentDescription("Exposure compensation")
-        bar.assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "0.5 EV"),
-        )
+        val bar = composeRule.onNodeWithContentDescription("Brightness")
         bar.assertRangeInfoEquals(
             ProgressBarRangeInfo(
                 current = 0.5f,
@@ -68,7 +60,7 @@ class PreviewControlsTest {
             ),
         )
         bar.performSemanticsAction(SemanticsActions.SetProgress) { setProgress -> setProgress(1f) }
-        composeRule.onNodeWithContentDescription("Reset exposure compensation").performClick()
+        composeRule.onNodeWithContentDescription("Reset brightness").performClick()
 
         verifyOrder {
             onAction(ExposureAction.ValueChanged(value = 1f))
@@ -77,8 +69,8 @@ class PreviewControlsTest {
     }
 
     @Test
-    fun resetAppearing_keepsATwoValueScaleCenteredInTheSameBounds() {
-        var isAdjusted by mutableStateOf(false)
+    fun resetVisibilityChanges_keepTheScaleCenteredInTheSameBounds() {
+        var isResetVisible by mutableStateOf(false)
         composeRule.setContent {
             CameraTheme {
                 PreviewControls(
@@ -87,7 +79,7 @@ class PreviewControlsTest {
                         range = 0f..1f,
                         steps = 0,
                         majorTickInterval = 1,
-                        isResetVisible = isAdjusted,
+                        isResetVisible = isResetVisible,
                     ),
                     zoomRatio = { 1f },
                     onAction = {},
@@ -95,15 +87,20 @@ class PreviewControlsTest {
                 )
             }
         }
-        val bar = composeRule.onNodeWithContentDescription("Exposure compensation")
+        val bar = composeRule.onNodeWithContentDescription("Brightness")
         val before = bar.fetchSemanticsNode().boundsInRoot
-        composeRule.onNodeWithContentDescription("Reset exposure compensation").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Reset brightness").assertDoesNotExist()
 
-        composeRule.runOnIdle { isAdjusted = true }
+        composeRule.runOnIdle { isResetVisible = true }
 
         val container = composeRule.onNodeWithTag("controls").fetchSemanticsNode().boundsInRoot
         assertEquals(before, bar.fetchSemanticsNode().boundsInRoot)
         assertEquals(container.center.x, before.center.x)
-        composeRule.onNodeWithContentDescription("Reset exposure compensation").assertExists()
+        composeRule.onNodeWithContentDescription("Reset brightness").assertExists()
+
+        composeRule.runOnIdle { isResetVisible = false }
+
+        composeRule.onNodeWithContentDescription("Reset brightness").assertDoesNotExist()
+        assertEquals(before, bar.fetchSemanticsNode().boundsInRoot)
     }
 }

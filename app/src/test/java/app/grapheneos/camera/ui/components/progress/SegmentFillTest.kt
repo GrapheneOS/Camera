@@ -20,6 +20,13 @@ class SegmentFillTest {
     }
 
     @Test
+    fun segmentFill_empty_isTransparent() {
+        val filled = SegmentFill.of(fill = 0f, sweep = 100f, cap = 10f)
+
+        assertEquals(SegmentFill(sweep = 0f, alpha = 0f), filled)
+    }
+
+    @Test
     fun segmentFill_withoutCaps_scalesTheSweep() {
         val filled = SegmentFill.of(fill = 0.25f, sweep = 100f, cap = 0f)
 

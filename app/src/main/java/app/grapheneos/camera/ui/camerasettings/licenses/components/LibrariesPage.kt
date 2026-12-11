@@ -59,7 +59,7 @@ internal fun LibrariesPage(
         ) {
             itemsIndexed(
                 items = libraries,
-                key = { _, library -> library.coordinates },
+                key = { _, library -> library.id },
             ) { index, library ->
                 SettingsClickableItem(
                     title = library.name,
@@ -83,12 +83,13 @@ private fun LibrariesPagePreview() {
         LibrariesPage(
             libraries = persistentListOf(
                 LibraryUiModel(
+                    id = "androidx.camera:camera-core:1.6.2",
                     name = "Camera Core",
                     coordinates = "androidx.camera:camera-core:1.6.2",
                 ),
                 LibraryUiModel(
-                    name = "ZXing Core",
-                    coordinates = "com.google.zxing:core:3.5.4",
+                    id = "Material Symbols",
+                    name = "Material Symbols",
                 ),
             ),
             listState = rememberLazyListState(),

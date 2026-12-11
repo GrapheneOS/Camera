@@ -11,13 +11,14 @@ import app.grapheneos.camera.domain.capture.model.CaptureImageRequest
 import app.grapheneos.camera.domain.capture.model.CaptureLocation
 import app.grapheneos.camera.domain.capture.model.CaptureMetadata
 import app.grapheneos.camera.domain.capture.model.CapturedImageEvent
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import javax.inject.Inject
 
 interface CaptureImage {
 
     suspend operator fun invoke(
         request: CaptureImageRequest,
-        needsThumbnail: () -> Boolean,
+        thumbnailSize: () -> ThumbnailSize?,
         onEvent: (CapturedImageEvent) -> Unit,
     )
 }
@@ -30,7 +31,7 @@ internal class CaptureImageImpl @Inject constructor(
 
     override suspend fun invoke(
         request: CaptureImageRequest,
-        needsThumbnail: () -> Boolean,
+        thumbnailSize: () -> ThumbnailSize?,
         onEvent: (CapturedImageEvent) -> Unit,
     ) {
         val imageCapture = cameraSession.imageCapture
@@ -55,7 +56,7 @@ internal class CaptureImageImpl @Inject constructor(
             request = request,
             metadata = metadata,
             jpegQuality = imageCapture.jpegQuality,
-            needsThumbnail = needsThumbnail,
+            thumbnailSize = thumbnailSize,
             onEvent = onEvent,
         )
 

@@ -1,19 +1,15 @@
 package app.grapheneos.camera.ui.previewoverlays.components
 
-import android.icu.text.NumberFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrightnessHigh
 import androidx.compose.material.icons.outlined.BrightnessLow
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import app.grapheneos.camera.R
 import app.grapheneos.camera.ui.components.adjustmentbar.AdjustmentBar
 import app.grapheneos.camera.ui.components.motion.POP_IN
@@ -21,8 +17,6 @@ import app.grapheneos.camera.ui.components.motion.POP_OUT
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButton
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction as Action
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.PreviewControlUiModel
-
-private const val EXPOSURE_FRACTION_DIGITS = 2
 
 @Composable
 internal fun PreviewExposure(
@@ -32,7 +26,6 @@ internal fun PreviewExposure(
     showContainer: Boolean = true,
 ) {
     val description = stringResource(R.string.exposure_compensation)
-    val valueDescription = exposureValueDescription(exposure.value)
 
     AdjustmentBar(
         value = exposure.value,
@@ -40,29 +33,14 @@ internal fun PreviewExposure(
         valueRange = exposure.range,
         steps = exposure.steps,
         majorTickInterval = exposure.majorTickInterval,
+        defaultValue = 0f,
         startIcon = Icons.Outlined.BrightnessLow,
         endIcon = Icons.Outlined.BrightnessHigh,
+        startIconLabel = stringResource(R.string.exposure_decrease),
+        endIconLabel = stringResource(R.string.exposure_increase),
         showContainer = showContainer,
         onPressChanged = { pressed -> onAction(Action.PressChanged(isPressed = pressed)) },
-        modifier = modifier.semantics {
-            contentDescription = description
-            stateDescription = valueDescription
-        },
-    )
-}
-
-@Composable
-private fun exposureValueDescription(value: Float): String {
-    val locale = LocalLocale.current.platformLocale
-    val format = remember(locale) {
-        NumberFormat.getNumberInstance(locale).apply {
-            maximumFractionDigits = EXPOSURE_FRACTION_DIGITS
-        }
-    }
-
-    return stringResource(
-        R.string.exposure_value,
-        format.format(value.toDouble()),
+        modifier = modifier.semantics { contentDescription = description },
     )
 }
 

@@ -19,7 +19,10 @@ import app.grapheneos.camera.data.media.repository.CapturedItemRepository
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
+import app.grapheneos.camera.domain.capture.coordinator.PictureTakerImpl
+import app.grapheneos.camera.domain.capture.coordinator.SelfTimerImpl
 import app.grapheneos.camera.domain.capture.coordinator.VideoRecorderImpl
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.capture.usecase.CreateRecordingOutputImpl
 import app.grapheneos.camera.domain.capture.usecase.DiscardRecordingImpl
 import app.grapheneos.camera.domain.capture.usecase.PublishRecordingImpl
@@ -33,6 +36,9 @@ import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderModeDelegat
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderRecordingDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderSettingsDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapperImpl
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
@@ -40,7 +46,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Lifecyc
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.RecordingAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect.Recording.PlayStartSound
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -78,11 +83,12 @@ class ViewfinderRecordingFlowTest {
     private val onRecordingEvent = slot<(RecordingEvent) -> Unit>()
     private val recordingSession = mockk<VideoRecordingSession>(relaxUnitFun = true) {
         every { start(request = any(), onEvent = capture(onRecordingEvent)) } returns true
+        every { isLightEnabled } returns MutableStateFlow(false)
     }
 
     private val mappedState = slot<ViewfinderState>()
     private val uiStateMapper = mockk<ViewfinderUiStateMapper>(relaxed = true) {
-        every { map(capture(mappedState)) } returns mockk()
+        every { map(state = capture(mappedState), interactions = any()) } returns mockk()
     }
     private val bindSettings = mockk<CameraBindSettings>()
     private val cameraBindSettingsMapper = mockk<CameraBindSettingsMapper> {
@@ -146,10 +152,13 @@ class ViewfinderRecordingFlowTest {
     fun videoOnlySession_anUnusableExtension_fallsBackToVideo() {
         runTest {
             prepareVideoOnlyCamera()
-            every { cameraSession.bind(any()) } returnsMany listOf(
-                BindOutcome.EXTENSION_UNUSABLE,
-                BindOutcome.BOUND,
-            )
+            val settingsMapper = CameraBindSettingsMapperImpl()
+            every { cameraBindSettingsMapper.map(state = any(), target = any()) } answers {
+                settingsMapper.map(state = firstArg(), target = secondArg())
+            }
+            every {
+                cameraSession.bind(match { it.mode == CameraMode.NIGHT })
+            } returns BindOutcome.EXTENSION_UNUSABLE
             val viewModel = createViewModel(
                 entryPoint = cameraEntryPoint(
                     isVideoOnlySession = true,
@@ -161,14 +170,10 @@ class ViewfinderRecordingFlowTest {
 
             viewModel.onAction(CameraAction.ModeSelected(CameraMode.NIGHT))
 
+            val requests = mutableListOf<CameraBindSettings>()
+            verify(exactly = 2) { cameraSession.bind(capture(requests)) }
+            assertEquals(listOf(CameraMode.NIGHT, CameraMode.VIDEO), requests.map { it.mode })
             assertEquals(CameraMode.VIDEO, state().mode)
-            verify(exactly = 1) {
-                cameraBindSettingsMapper.map(match { it.mode == CameraMode.NIGHT }, any())
-            }
-            verify(exactly = 1) {
-                cameraBindSettingsMapper.map(match { it.mode == CameraMode.VIDEO }, any())
-            }
-            verify(exactly = 2) { cameraSession.bind(bindSettings) }
         }
     }
 
@@ -200,6 +205,7 @@ class ViewfinderRecordingFlowTest {
                 recordingSession.start(request = any(), onEvent = any())
                 recordingSession.setPaused(true)
             }
+            verify(exactly = 0) { recordingSession.setPaused(false) }
 
             finishStartSound(viewModel = viewModel, effects = effects)
 
@@ -235,15 +241,14 @@ class ViewfinderRecordingFlowTest {
 
             viewModel.onAction(RecordingAction.RecordingRequested)
             viewModel.onAction(RecordingAction.RecordingPauseToggled(paused = true))
-            viewModel.onAction(RecordingAction.MuteToggleClicked)
+            viewModel.onAction(RecordingAction.MuteToggled(muted = true))
+            verify(exactly = 0) { recordingSession.setMuted(any()) }
+
             finishStartSound(viewModel = viewModel, effects = effects)
 
             verify(exactly = 1) { recordingSession.start(request = any(), onEvent = any()) }
             verify(exactly = 0) { recordingSession.setPaused(false) }
-            verifyOrder {
-                recordingSession.start(request = any(), onEvent = any())
-                recordingSession.setMuted(true)
-            }
+            verify(exactly = 1) { recordingSession.setMuted(true) }
         }
     }
 
@@ -340,7 +345,7 @@ class ViewfinderRecordingFlowTest {
             )
         }
         verify(exactly = 1) { cameraSession.bind(bindSettings) }
-        verify { cameraSession.setFlashMode(FlashMode.SELF_ILLUMINATION) }
+        verify { cameraSession.setFlashMode(flashMode = FlashMode.SELF_ILLUMINATION, slot = any()) }
     }
 
     private fun state(): ViewfinderState {
@@ -394,23 +399,27 @@ class ViewfinderRecordingFlowTest {
                 resolveDroppedVideoQuality = mockk(relaxed = true),
             ),
             captureDelegate = ViewfinderCaptureDelegateImpl(
-                captureImage = mockk(relaxed = true),
+                pictureTaker = PictureTakerImpl(
+                    captureImage = mockk(relaxed = true),
+                    capturedItemRepository = capturedItemRepository,
+                    playCameraSound = mockk(relaxed = true),
+                    applicationScope = backgroundScope,
+                    mainDispatcher = mainDispatcher,
+                ),
+                selfTimer = SelfTimerImpl(
+                    playCameraSound = mockk(relaxed = true),
+                    blinkTimerLight = mockk(relaxed = true),
+                    mainDispatcher = mainDispatcher,
+                ),
                 capturePreviewImage = mockk(relaxed = true),
                 storeCapturedPreview = mockk(relaxed = true),
-                capturedItemRepository = capturedItemRepository,
                 notifyPictureSaveFailed = mockk(relaxed = true),
-                playCameraSound = mockk(relaxed = true),
-                blinkTimerLight = mockk(relaxed = true),
                 applicationScope = backgroundScope,
                 mainDispatcher = mainDispatcher,
                 defaultDispatcher = mainDispatcher,
             ),
             permissionDelegate = mockk(relaxed = true),
-            recordingDelegate = ViewfinderRecordingDelegateImpl(
-                videoRecorder = videoRecorder(),
-                applicationScope = backgroundScope,
-                mainDispatcher = mainDispatcher,
-            ),
+            recordingDelegate = ViewfinderRecordingDelegateImpl(videoRecorder = videoRecorder()),
             orientationDelegate = mockk(relaxed = true),
             screenWakeDelegate = mockk(relaxed = true),
             galleryDelegate = mockk(relaxed = true),
@@ -419,6 +428,8 @@ class ViewfinderRecordingFlowTest {
             locationDelegate = mockk(relaxed = true),
             uiStateMapper = uiStateMapper,
             cameraBindSettingsMapper = cameraBindSettingsMapper,
+            swipeOutcomeMapper = SwipeOutcomeMapperImpl(),
+            interactionsMapper = ViewfinderInteractionsMapperImpl(),
         )
     }
 

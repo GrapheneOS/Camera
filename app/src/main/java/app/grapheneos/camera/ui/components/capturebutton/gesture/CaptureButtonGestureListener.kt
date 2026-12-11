@@ -22,6 +22,8 @@ internal interface CaptureButtonGestureListener {
     val holdTargets: List<CaptureButtonTarget>
     val layoutDirection: LayoutDirection
 
+    fun onPress()
+
     fun onClick()
 
     fun onHoldStart()
@@ -115,6 +117,10 @@ private class CaptureButtonGestureListenerImpl(
             return currentLayoutDirection.value
         }
 
+    override fun onPress() {
+        currentHapticFeedback.value.performHapticFeedback(HapticFeedbackType.VirtualKey)
+    }
+
     override fun onClick() {
         if (currentEnabled.value) {
             currentOnClick.value()
@@ -132,12 +138,7 @@ private class CaptureButtonGestureListenerImpl(
         offset: Offset,
         armedTarget: CaptureButtonTarget?,
     ) {
-        val holdState = currentHoldState.value
-
-        if (armedTarget != holdState.armedTarget) {
-            currentHapticFeedback.value.performHapticFeedback(armingFeedback(armedTarget))
-        }
-        holdState.move(
+        currentHoldState.value.move(
             offset = offset,
             armedTarget = armedTarget,
         )
@@ -147,17 +148,9 @@ private class CaptureButtonGestureListenerImpl(
     }
 
     override fun onHoldEnd(end: CaptureButtonHoldEnd) {
-        if (end is CaptureButtonHoldEnd.Committed) {
-            currentHapticFeedback.value.performHapticFeedback(HapticFeedbackType.Confirm)
-        }
-        currentHoldState.value.end()
+        currentHoldState.value.end(
+            committed = end is CaptureButtonHoldEnd.Committed,
+        )
         currentOnHoldEnd.value(end)
-    }
-
-    private fun armingFeedback(armedTarget: CaptureButtonTarget?): HapticFeedbackType {
-        return when (armedTarget) {
-            null -> HapticFeedbackType.SegmentTick
-            else -> HapticFeedbackType.GestureThresholdActivate
-        }
     }
 }

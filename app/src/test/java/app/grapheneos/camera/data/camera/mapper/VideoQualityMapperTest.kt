@@ -12,7 +12,6 @@ class VideoQualityMapperTest {
     private val mapper = VideoQualityMapperImpl()
     private val camera = BoundCamera(
         mode = CameraMode.VIDEO,
-        isVideoMode = true,
         lensFacing = LensFacing.BACK,
         hasFlashUnit = true,
         videoQualities = listOf(VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD),

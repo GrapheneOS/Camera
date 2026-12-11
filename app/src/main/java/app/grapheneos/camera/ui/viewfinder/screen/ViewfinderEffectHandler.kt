@@ -72,6 +72,7 @@ internal class ViewfinderEffectHandlerImpl(
 
     private fun handleCaptureResult(effect: Effect.CaptureResult) {
         when (effect) {
+            is Effect.CaptureResult.Cancelled -> cancelCapture()
             is Effect.CaptureResult.PhotoFailed -> abandonCapture()
             is Effect.CaptureResult.PhotoStored -> finishCapture(stored = true)
             is Effect.CaptureResult.PhotoStoreFailed -> finishCapture(stored = false)
@@ -208,13 +209,20 @@ internal class ViewfinderEffectHandlerImpl(
     }
 
     private fun openLocationSettings() {
-        activity.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        activity.startActivity(intent)
+    }
+
+    private fun cancelCapture() {
+        activity.setResult(AppCompatActivity.RESULT_CANCELED)
+        activity.finish()
     }
 
     private fun abandonCapture() {
         activity.showMessage(R.string.unable_to_capture_image)
-        activity.setResult(AppCompatActivity.RESULT_CANCELED)
-        activity.finish()
+        cancelCapture()
     }
 
     private fun finishCapture(stored: Boolean) {
@@ -270,6 +278,7 @@ internal class ViewfinderEffectHandlerImpl(
     private fun openAppSettings() {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             .setData(Uri.fromParts("package", activity.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         activity.startActivity(intent)
     }

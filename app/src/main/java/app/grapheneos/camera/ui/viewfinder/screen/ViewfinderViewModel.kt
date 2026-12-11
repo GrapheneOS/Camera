@@ -25,6 +25,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderRecordingDe
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderScreenWakeDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderSettingsDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapper
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
@@ -41,13 +43,18 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlin.time.Duration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -80,6 +87,8 @@ class ViewfinderViewModel @AssistedInject constructor(
     private val dialogDelegate: ViewfinderDialogDelegate,
     private val modeSwitchDelegate: ViewfinderModeSwitchDelegate,
     private val cameraBindSettingsMapper: CameraBindSettingsMapper,
+    private val swipeOutcomeMapper: SwipeOutcomeMapper,
+    interactionsMapper: ViewfinderInteractionsMapper,
     uiStateMapper: ViewfinderUiStateMapper,
 ) : ViewModel(),
     ViewfinderScreenModel {
@@ -91,10 +100,14 @@ class ViewfinderViewModel @AssistedInject constructor(
             isCaptureSession = entryPoint.isCaptureSession,
             showsCameraModeTabs = entryPoint.showsCameraModeTabs,
         ),
+        interactionsMapper = interactionsMapper,
     )
 
     override val uiState: StateFlow<ViewfinderUiState> = stateHolder.derive { state ->
-        uiStateMapper.map(state)
+        uiStateMapper.map(
+            state = state,
+            interactions = stateHolder.interactions.value,
+        )
     }
 
     override val effects: Flow<Effect> = stateHolder.effects
@@ -102,6 +115,9 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private val state: ViewfinderState
         get() = stateHolder.state.value
+
+    private val interactions: ViewfinderInteractions
+        get() = stateHolder.interactions.value
 
     private var resumedWork: Job? = null
 
@@ -147,6 +163,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         viewModelScope.launch { settingsDelegate.trackSettingsPanelAvailability() }
         viewModelScope.launch { locationDelegate.trackGeoTagging() }
         viewModelScope.launch { recordingDelegate.trackRecorder() }
+        viewModelScope.launch { captureDelegate.trackCapture() }
         viewModelScope.launch { galleryDelegate.trackLastCapturedItem() }
     }
 
@@ -185,9 +202,10 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun onCameraAction(action: CameraAction) {
         when (action) {
-            is CameraAction.ModeSelected -> switchMode(action.mode)
+            is CameraAction.ModeSelected -> onModeSelected(action.mode)
+            is CameraAction.ModeGroupSelected -> modeSwitchDelegate.selectGroup(action.group)
             is CameraAction.ModeStrip -> onModeStripAction(action)
-            is CameraAction.FlipCameraClicked -> onFlipCameraClicked()
+            is CameraAction.LensSwitchClicked -> switchLens()
             is CameraAction.Preview -> onPreviewAction(action)
             is CameraAction.DisplayRotationChanged -> onDisplayRotationChanged(action.rotation)
         }
@@ -198,15 +216,16 @@ class ViewfinderViewModel @AssistedInject constructor(
             is CaptureAction.ShutterClicked -> takePicture()
             is CaptureAction.CaptureButtonClicked -> onCaptureButtonClicked()
             is CaptureAction.CaptureKeyPressed -> onCaptureKeyPressed()
-            is CaptureAction.ThirdCircleClicked -> onThirdCircleClicked()
-            is CaptureAction.ThirdCircleLongClicked -> onThirdCircleLongClicked()
+            is CaptureAction.GalleryClicked -> onGalleryClicked()
+            is CaptureAction.GalleryLongClicked -> onGalleryLongClicked()
             is CaptureAction.SelfTimerStartClicked -> captureDelegate.startSelfTimer()
             is CaptureAction.SelfTimerCancelClicked -> captureDelegate.cancelSelfTimer()
             is CaptureAction.StorageLocationNotFound -> galleryDelegate.onStorageLocationNotFound()
+            is CaptureAction.CancelClicked -> captureDelegate.cancelSession()
             is CaptureAction.RetakeClicked -> retake()
-            is CaptureAction.ConfirmClicked -> captureDelegate.confirmResult(outputUri)
             is CaptureAction.PlayResultClicked -> captureDelegate.playResult()
             is CaptureAction.VolumeKeyEvent -> onVolumeKeyEvent(action)
+            is CaptureAction.ShutterHold -> onShutterHold(action)
         }
     }
 
@@ -214,7 +233,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (action) {
             is RecordingAction.RecordingRequested -> startRecording()
             is RecordingAction.RecordingStopRequested -> recordingDelegate.requestStop()
-            is RecordingAction.MuteToggleClicked -> recordingDelegate.toggleMute()
+            is RecordingAction.MuteToggled -> recordingDelegate.setMuted(action.muted)
             is RecordingAction.RecordingPauseToggled -> recordingDelegate.setPaused(action.paused)
 
             is RecordingAction.StartSoundPlayed -> {
@@ -253,6 +272,15 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (action) {
             is SettingsAction.StatusBarClicked -> settingsDelegate.openSettingsPanel(action.setting)
             is SettingsAction.QuickSettingsButtonClicked -> settingsDelegate.openSettingsPanel()
+
+            is SettingsAction.QuickSettingsButtonLongClicked -> {
+                settingsDelegate.openCameraSettings(cameraDelegate.capabilities())
+            }
+
+            is SettingsAction.ScanAllCodesToggled -> {
+                settingsDelegate.setScanAllCodes(action.enabled)
+            }
+
             is SettingsAction.SettingsPanelVisibilityChanged -> {
                 settingsDelegate.onSettingsPanelVisibilityChanged(action.visible)
             }
@@ -290,8 +318,6 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun onModeStripAction(action: CameraAction.ModeStrip) {
         when (action) {
-            is CameraAction.ModeStrip.Dragged -> modeSwitchDelegate.onStripDragged()
-            is CameraAction.ModeStrip.TouchCancelled -> modeSwitchDelegate.onStripTouchCancelled()
             is CameraAction.ModeStrip.Released -> modeSwitchDelegate.onStripReleased(action.mode)
             is CameraAction.ModeStrip.Settled -> onModeStripSettled(action.mode)
         }
@@ -299,7 +325,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun onPreviewAction(action: CameraAction.Preview) {
         when (action) {
-            is CameraAction.Preview.Swiped -> modeSwitchDelegate.onPreviewSwiped(action.direction)
+            is CameraAction.Preview.Swiped -> onPreviewSwiped(action.direction)
             is CameraAction.Preview.Tapped -> settingsDelegate.closeSettingsPanel()
         }
     }
@@ -319,6 +345,38 @@ class ViewfinderViewModel @AssistedInject constructor(
             is DialogAction.Choice.CameraSettingsClicked -> {
                 settingsDelegate.openCameraSettings(cameraDelegate.capabilities())
             }
+        }
+    }
+
+    private fun onVolumeKeyEvent(event: CaptureAction.VolumeKeyEvent) {
+        val isShutter = state.settings.volumeKeyAction == VolumeKeyAction.SHUTTER
+
+        when {
+            !isShutter || event is CaptureAction.VolumeKeyEvent.Pressed -> Unit
+
+            event is CaptureAction.VolumeKeyEvent.LongPressed -> {
+                recordingDelegate.startQuickVideo(QuickVideoInput.VOLUME_KEY)
+            }
+
+            state.recording.quickVideo == QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY) -> {
+                recordingDelegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY)
+            }
+
+            else -> onCaptureKeyPressed()
+        }
+    }
+
+    private fun onShutterHold(action: CaptureAction.ShutterHold) {
+        when (action) {
+            is CaptureAction.ShutterHold.Started -> {
+                recordingDelegate.startQuickVideo(QuickVideoInput.SHUTTER)
+            }
+
+            is CaptureAction.ShutterHold.Released -> {
+                recordingDelegate.releaseQuickVideo(QuickVideoInput.SHUTTER)
+            }
+
+            is CaptureAction.ShutterHold.Locked -> recordingDelegate.lockQuickVideo()
         }
     }
 
@@ -354,6 +412,7 @@ class ViewfinderViewModel @AssistedInject constructor(
         when (event) {
             // Audio can still be switched on while the output is being created.
             is ViewfinderRecordingEvent.ReadyToStart -> when {
+                state.recording.quickVideo != null -> recordingDelegate.startPreparedRecording()
                 permissionDelegate.requestMissingMicrophone() -> recordingDelegate.requestStop()
                 else -> recordingDelegate.startPreparedRecording()
             }
@@ -373,7 +432,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
             is ViewfinderRecordingEvent.Saved -> {
                 galleryDelegate.recordCapturedItem(event.item)
-                galleryDelegate.refreshThumbnail()
+                galleryDelegate.showRecordingThumbnail(event.item)
             }
         }
     }
@@ -381,6 +440,12 @@ class ViewfinderViewModel @AssistedInject constructor(
     private fun onDisplayRotationChanged(rotation: DeviceOrientation) {
         cameraDelegate.setPreviewRotation(rotation)
         orientationDelegate.setDisplayRotation(rotation)
+    }
+
+    private fun onModeSelected(mode: CameraMode) {
+        if (interactions.canSwitchMode) {
+            switchMode(mode)
+        }
     }
 
     private fun switchMode(mode: CameraMode) {
@@ -398,70 +463,79 @@ class ViewfinderViewModel @AssistedInject constructor(
     private fun onModeStripSettled(mode: CameraMode) {
         when {
             state.modeStrip.pendingMode != mode -> Unit
-            mode != state.mode && mode in state.session.availableModes -> switchMode(mode)
+            canSettleOn(mode) -> switchMode(mode)
             else -> modeSwitchDelegate.cancelSwitch()
         }
     }
 
-    private fun onFlipCameraClicked() {
-        when {
-            state.isQrMode() -> settingsDelegate.toggleScanAllCodes()
-            state.recording.isActive() -> recordingDelegate.setPaused(!state.recording.isPaused)
+    private fun canSettleOn(mode: CameraMode): Boolean {
+        return interactions.canSwitchMode &&
+            mode != state.mode &&
+            mode in state.session.availableModes
+    }
 
-            else -> {
-                if (cameraDelegate.switchLens(state.mode.extensionMode)) {
-                    startCamera(forced = true)
-                }
+    private fun onPreviewSwiped(direction: SwipeDirection) {
+        val outcome = swipeOutcomeMapper.map(
+            direction = direction,
+            state = state,
+            interactions = interactions,
+        )
+
+        when (outcome) {
+            null -> Unit
+            is SwipeOutcome.ShowQrFormats -> emitEffect(Effect.ShowQrFormats)
+            is SwipeOutcome.SwitchLens -> switchLens()
+            is SwipeOutcome.SelectAdjacentMode -> {
+                modeSwitchDelegate.selectAdjacentMode(outcome.offset)
             }
         }
     }
 
-    private fun onCaptureButtonClicked() {
-        when {
-            state.capture.isShutterHeld -> Unit
-            state.isVideoMode() -> toggleRecording(state)
-            state.isQrMode() -> cameraDelegate.toggleTorch()
-            state.settings.selfTimerDuration == Duration.ZERO -> takePicture()
-            state.capture.isSelfTimerRunning() -> captureDelegate.cancelSelfTimer()
-            else -> captureDelegate.startSelfTimer()
+    private fun switchLens() {
+        if (interactions.canSwitchLens && cameraDelegate.switchLens(state.mode.extensionMode)) {
+            startCamera(forced = true)
         }
     }
 
-    private fun onVolumeKeyEvent(event: CaptureAction.VolumeKeyEvent) {
-        val takesShot = event is CaptureAction.VolumeKeyEvent.Released &&
-            state.settings.volumeKeyAction == VolumeKeyAction.SHUTTER
-
-        if (takesShot) {
-            onCaptureKeyPressed()
-        }
+    private fun onCaptureButtonClicked() {
+        settleModeStrip()
+        performCaptureControl(interactions.captureControl)
     }
 
     private fun onCaptureKeyPressed() {
-        if (state.isQrMode()) return
-
-        onCaptureButtonClicked()
-    }
-
-    private fun onThirdCircleClicked() {
-        when {
-            state.recording.isActive() -> takePicture()
-            state.isCaptureSession -> Unit
-            else -> galleryDelegate.openGallery()
+        settleModeStrip()
+        when (val control = interactions.captureControl) {
+            CaptureControl.TOGGLE_TORCH, CaptureControl.CONFIRM_RESULT -> Unit
+            else -> performCaptureControl(control)
         }
     }
 
-    private fun onThirdCircleLongClicked() {
-        when {
-            state.recording.isActive() -> takePicture()
-            state.isCaptureSession -> Unit
-            else -> galleryDelegate.shareLastCapturedItem()
+    private fun settleModeStrip() {
+        state.modeStrip.pendingMode?.let(::onModeStripSettled)
+    }
+
+    private fun performCaptureControl(control: CaptureControl) {
+        when (control) {
+            CaptureControl.NONE -> Unit
+            CaptureControl.TAKE_PICTURE -> takePicture()
+            CaptureControl.START_SELF_TIMER -> captureDelegate.startSelfTimer()
+            CaptureControl.CANCEL_SELF_TIMER -> captureDelegate.cancelSelfTimer()
+            CaptureControl.START_RECORDING -> startRecording()
+            CaptureControl.STOP_RECORDING -> recordingDelegate.requestStop()
+            CaptureControl.TOGGLE_TORCH -> cameraDelegate.toggleTorch()
+            CaptureControl.CONFIRM_RESULT -> captureDelegate.confirmResult(outputUri)
         }
     }
 
-    private fun toggleRecording(state: ViewfinderState) {
-        when {
-            state.recording.isActive() -> recordingDelegate.requestStop()
-            else -> startRecording()
+    private fun onGalleryClicked() {
+        if (interactions.canOpenGallery) {
+            galleryDelegate.openGallery()
+        }
+    }
+
+    private fun onGalleryLongClicked() {
+        if (interactions.canOpenGallery) {
+            galleryDelegate.shareLastCapturedItem()
         }
     }
 
@@ -475,7 +549,7 @@ class ViewfinderViewModel @AssistedInject constructor(
                 )
             }
 
-            state.capture.isTakingPicture -> Unit
+            state.capture.picture.isTaking -> Unit
 
             state.isCaptureSession -> {
                 emitEffect(Effect.ShowMessage(R.string.capturing_image))
@@ -501,14 +575,7 @@ class ViewfinderViewModel @AssistedInject constructor(
             !cameraDelegate.canRecord ||
             state.recording.isActive()
 
-        if (isStartBlocked) return
-
-        recordingDelegate.requestRecording()
-
-        if (permissionDelegate.requestMissingMicrophone()) {
-            recordingDelegate.markStopped()
-            return
-        }
+        if (isStartBlocked || permissionDelegate.requestMissingMicrophone()) return
 
         recordingDelegate.prepareRecording(
             includeLocation = state.includesLocation(),
@@ -592,6 +659,7 @@ class ViewfinderViewModel @AssistedInject constructor(
     }
 
     private fun onScreenPaused() {
+        settleModeStrip()
         captureDelegate.cancelSelfTimer()
 
         if (!state.isQrMode()) {

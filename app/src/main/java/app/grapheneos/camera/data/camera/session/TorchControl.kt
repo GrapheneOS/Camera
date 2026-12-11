@@ -6,7 +6,7 @@ import javax.inject.Inject
 
 interface TorchControl {
     val isAvailable: Boolean
-    val isOn: Boolean
+    val isEnabled: Boolean
     val isStrengthSupported: Boolean
     val strengthLevel: Int
 
@@ -23,7 +23,7 @@ internal class TorchControlImpl @Inject constructor(
             return session.camera?.cameraInfo?.hasFlashUnit() ?: false
         }
 
-    override val isOn: Boolean
+    override val isEnabled: Boolean
         get() {
             return session.camera?.cameraInfo?.torchState?.value == TorchState.ON
         }

@@ -16,6 +16,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import app.grapheneos.camera.ui.components.motion.LocalContentRotation
 import app.grapheneos.camera.ui.components.motion.animatePressScale
 import kotlin.time.Duration
@@ -29,14 +36,16 @@ private val REPEAT_INTERVAL = 100.milliseconds
 @Composable
 internal fun AdjustmentBarIcon(
     icon: ImageVector,
+    label: String?,
+    valueDescription: String,
     tint: Color,
     enabled: Boolean,
     tryStep: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     val rotation = LocalContentRotation.current
-    val currentEnabled = rememberUpdatedState(enabled)
-    val currentOnStep = rememberUpdatedState(tryStep)
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentTryStep by rememberUpdatedState(tryStep)
     var isPressed by remember { mutableStateOf(false) }
     val scale by animatePressScale(
         isPressed = isPressed,
@@ -44,29 +53,20 @@ internal fun AdjustmentBarIcon(
     )
 
     Box(
-        // Not clickable: TalkBack and keys already step the bar through its slider actions.
-        modifier = modifier.pointerInput(Unit) {
-            val longPressTimeout = viewConfiguration.longPressTimeoutMillis.milliseconds
-
-            detectTapGestures(
-                onPress = {
-                    if (currentEnabled.value) {
-                        isPressed = true
-                        repeatWhileHeld(
-                            delay = longPressTimeout,
-                            tryStep = { currentEnabled.value && currentOnStep.value() },
-                        )
-                        isPressed = false
-                    }
-                },
-                onLongPress = {},
-                onTap = {
-                    if (currentEnabled.value) {
-                        currentOnStep.value()
-                    }
-                },
+        // Semantics instead of clickable: arrow keys already step the bar, so the icons take no
+        // key focus.
+        modifier = modifier
+            .stepButtonSemantics(
+                label = label,
+                valueDescription = valueDescription,
+                enabled = enabled,
+                tryStep = { currentTryStep() },
             )
-        },
+            .stepWhilePressed(
+                isEnabled = { currentEnabled },
+                tryStep = { currentTryStep() },
+                onPressChanged = { pressed -> isPressed = pressed },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -82,6 +82,55 @@ internal fun AdjustmentBarIcon(
     }
 }
 
+private fun Modifier.stepButtonSemantics(
+    label: String?,
+    valueDescription: String,
+    enabled: Boolean,
+    tryStep: () -> Boolean,
+): Modifier {
+    return when (label) {
+        null -> this
+        else -> semantics(mergeDescendants = true) {
+            role = Role.Button
+            contentDescription = label
+            stateDescription = valueDescription
+            if (!enabled) {
+                disabled()
+            }
+            onClick { tryStep() }
+        }
+    }
+}
+
+private fun Modifier.stepWhilePressed(
+    isEnabled: () -> Boolean,
+    tryStep: () -> Boolean,
+    onPressChanged: (Boolean) -> Unit,
+): Modifier {
+    return pointerInput(Unit) {
+        val longPressTimeout = viewConfiguration.longPressTimeoutMillis.milliseconds
+
+        detectTapGestures(
+            onPress = {
+                if (isEnabled()) {
+                    onPressChanged(true)
+                    repeatWhileHeld(
+                        delay = longPressTimeout,
+                        tryStep = { isEnabled() && tryStep() },
+                    )
+                    onPressChanged(false)
+                }
+            },
+            onLongPress = {},
+            onTap = {
+                if (isEnabled()) {
+                    tryStep()
+                }
+            },
+        )
+    }
+}
+
 private suspend fun PressGestureScope.repeatWhileHeld(
     delay: Duration,
     tryStep: () -> Boolean,
@@ -91,6 +140,7 @@ private suspend fun PressGestureScope.repeatWhileHeld(
     while (isHeld && tryStep()) {
         isHeld = withTimeoutOrNull(REPEAT_INTERVAL) { tryAwaitRelease() } == null
     }
+
     if (isHeld) {
         tryAwaitRelease()
     }

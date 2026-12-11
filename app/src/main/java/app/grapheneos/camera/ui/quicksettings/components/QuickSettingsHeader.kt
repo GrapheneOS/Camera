@@ -25,9 +25,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.ui.core.animation.crossfade
+import app.grapheneos.camera.ui.settingvalues.modeGroupSettingsTitle
 
-private val HORIZONTAL_PADDING = 16.dp
 private val BOTTOM_PADDING = 8.dp
 private val TITLE_SPACING = 16.dp
 private val SETTINGS_BUTTON_WIDTH = 52.dp
@@ -36,7 +37,7 @@ private val SETTINGS_ICON_SIZE = 20.dp
 
 @Composable
 internal fun QuickSettingsHeader(
-    isVideoMode: Boolean,
+    modeGroup: ModeGroup,
     settingsButtonVisible: Boolean,
     enabled: Boolean,
     onSettingsClick: () -> Unit,
@@ -47,20 +48,20 @@ internal fun QuickSettingsHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = HORIZONTAL_PADDING,
-                end = HORIZONTAL_PADDING,
+                start = LocalQuickSettingsInset.current,
+                end = LocalQuickSettingsInset.current,
                 bottom = BOTTOM_PADDING,
             ),
         horizontalArrangement = Arrangement.spacedBy(space = TITLE_SPACING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedContent(
-            targetState = isVideoMode,
+            targetState = modeGroup,
             modifier = Modifier.weight(1f),
             transitionSpec = { crossfade() },
-        ) { shownVideoMode ->
+        ) { shownGroup ->
             Text(
-                text = quickSettingsTitle(isVideoMode = shownVideoMode),
+                text = modeGroupSettingsTitle(group = shownGroup),
                 style = MaterialTheme.typography.headlineSmall,
             )
         }
@@ -80,14 +81,6 @@ internal fun QuickSettingsHeader(
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun quickSettingsTitle(isVideoMode: Boolean): String {
-    return when {
-        isVideoMode -> stringResource(R.string.quick_settings_video_title)
-        else -> stringResource(R.string.quick_settings_photo_title)
     }
 }
 

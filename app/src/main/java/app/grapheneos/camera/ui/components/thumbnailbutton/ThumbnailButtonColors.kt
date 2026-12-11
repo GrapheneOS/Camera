@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
+import app.grapheneos.camera.ui.core.theme.cameraColors
 
 @Immutable
 internal data class ThumbnailButtonColors(
@@ -19,7 +20,7 @@ internal data class ThumbnailButtonColors(
         fun fromTheme(): ThumbnailButtonColors {
             return ThumbnailButtonColors(
                 buttonColors = SquareButtonColors.fromTheme(),
-                progressColor = MaterialTheme.colorScheme.primaryFixedDim,
+                progressColor = MaterialTheme.cameraColors.overlayAccent,
             )
         }
 
@@ -28,7 +29,7 @@ internal data class ThumbnailButtonColors(
         fun fromSurfaceTheme(): ThumbnailButtonColors {
             return ThumbnailButtonColors(
                 buttonColors = SquareButtonColors.fromSurfaceTheme(),
-                progressColor = MaterialTheme.colorScheme.primaryFixedDim,
+                progressColor = MaterialTheme.colorScheme.primary,
             )
         }
     }

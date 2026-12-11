@@ -14,7 +14,7 @@ import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
 import app.grapheneos.camera.ui.core.preview.PREVIEW_LOCK_ICON
 import com.android.tools.screenshot.PreviewTest
 
-private val LOCK_ICON_ROOM = 34.dp
+private val LOCK_ICON_ROOM = 32.dp
 
 @PreviewTest
 @PreviewLightDark

@@ -1,6 +1,10 @@
 package app.grapheneos.camera.ui.components.thumbnailbutton
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -28,6 +32,7 @@ private val IMAGE_GAP = 2.dp
 @Composable
 internal fun ThumbnailButtonImage(
     image: ImageBitmap?,
+    animateImageChange: Boolean,
     buttonShape: CornerBasedShape,
     modifier: Modifier = Modifier,
 ) {
@@ -54,10 +59,10 @@ internal fun ThumbnailButtonImage(
                 scaleY = scale
             },
         transitionSpec = {
-            val slideIn = slideInVertically(animationSpec = MORPH_INT_OFFSET_SPEC) { -(it + gap) }
-            val slideOut = slideOutVertically(animationSpec = MORPH_INT_OFFSET_SPEC) { it + gap }
-
-            slideIn togetherWith slideOut using null
+            when {
+                animateImageChange -> slideThrough(gap = gap)
+                else -> EnterTransition.None togetherWith ExitTransition.None
+            }
         },
     ) { shownImage ->
         shownImage?.let {
@@ -77,4 +82,11 @@ internal fun coverScale(degrees: Float): Float {
     val radians = Math.toRadians(degrees.toDouble())
 
     return (abs(cos(radians)) + abs(sin(radians))).toFloat()
+}
+
+private fun AnimatedContentTransitionScope<ImageBitmap?>.slideThrough(gap: Int): ContentTransform {
+    val slideIn = slideInVertically(animationSpec = MORPH_INT_OFFSET_SPEC) { -(it + gap) }
+    val slideOut = slideOutVertically(animationSpec = MORPH_INT_OFFSET_SPEC) { it + gap }
+
+    return slideIn togetherWith slideOut using null
 }

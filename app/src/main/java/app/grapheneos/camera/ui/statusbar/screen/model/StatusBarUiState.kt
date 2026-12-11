@@ -7,5 +7,4 @@ import kotlinx.collections.immutable.persistentListOf
 @Immutable
 internal data class StatusBarUiState(
     val items: ImmutableList<StatusItemUiModel> = persistentListOf(),
-    val isSelfIlluminating: Boolean = false,
 )

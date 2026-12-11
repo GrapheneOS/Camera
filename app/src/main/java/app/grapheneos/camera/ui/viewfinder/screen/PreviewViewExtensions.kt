@@ -1,12 +1,16 @@
 package app.grapheneos.camera.ui.viewfinder.screen
 
+import android.content.res.Configuration
 import android.view.Surface
 import androidx.camera.view.PreviewView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.updateLayoutParams
 import app.grapheneos.camera.data.core.model.AspectRatio
 
-fun PreviewView.applyPreviewRatio(aspectRatio: AspectRatio, sensorOrientationDegrees: Int) {
+fun PreviewView.applyPreviewRatio(
+    aspectRatio: AspectRatio,
+    sensorOrientationDegrees: Int,
+) {
     val displayRotationDegrees = when (display?.rotation ?: Surface.ROTATION_0) {
         Surface.ROTATION_90 -> 90
         Surface.ROTATION_180 -> 180
@@ -17,15 +21,21 @@ fun PreviewView.applyPreviewRatio(aspectRatio: AspectRatio, sensorOrientationDeg
     // Only whether the preview is sideways matters, and that is the same whether the display
     // rotation is added to the sensor orientation (front lens) or subtracted from it (rear lens).
     val rotation = sensorOrientationDegrees + displayRotationDegrees
-    val (short, long) = when (aspectRatio) {
-        AspectRatio.RATIO_16_9 -> 9 to 16
-        AspectRatio.RATIO_4_3 -> 3 to 4
-    }
-
+    val portraitWindow = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     updateLayoutParams<ConstraintLayout.LayoutParams> {
+        val ratio = when {
+            rotation % 180 == 0 -> "${aspectRatio.width}:${aspectRatio.height}"
+            else -> "${aspectRatio.height}:${aspectRatio.width}"
+        }
+        // The overlay covers any excess height. Constraining both axes in portrait would narrow
+        // the preview before the overlay can cover it.
         dimensionRatio = when {
-            rotation % 180 == 0 -> "$long:$short"
-            else -> "$short:$long"
+            portraitWindow -> "H,$ratio"
+            else -> ratio
+        }
+        bottomToBottom = when {
+            portraitWindow -> ConstraintLayout.LayoutParams.UNSET
+            else -> ConstraintLayout.LayoutParams.PARENT_ID
         }
     }
 }

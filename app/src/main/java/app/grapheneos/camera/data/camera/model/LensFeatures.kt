@@ -10,4 +10,5 @@ data class LensFeatures(
     val isHdrVideoSupported: Boolean = false,
     val isHighFrameRateSupported: Boolean = false,
     val isUltraHdrSupported: Boolean = false,
+    val isHardwareLevelFullOrBetter: Boolean = false,
 ) : Parcelable

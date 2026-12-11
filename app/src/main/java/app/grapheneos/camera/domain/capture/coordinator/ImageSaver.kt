@@ -20,6 +20,7 @@ import app.grapheneos.camera.domain.capture.model.CapturedImageExif
 import app.grapheneos.camera.domain.capture.model.ImageSaverException
 import app.grapheneos.camera.domain.capture.model.ImageSaverException.Place
 import app.grapheneos.camera.domain.capture.model.StoreCapturedImageResult
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.capture.usecase.StoreCapturedImage
 import app.grapheneos.camera.util.ImageResizer
 import dagger.assisted.Assisted
@@ -50,7 +51,7 @@ internal class ImageSaver @AssistedInject constructor(
     @Assisted private val request: CaptureImageRequest,
     @Assisted private val metadata: CaptureMetadata,
     @Assisted private val jpegQuality: Int,
-    @Assisted private val needsThumbnail: () -> Boolean,
+    @Assisted private val thumbnailSize: () -> ThumbnailSize?,
     @Assisted private val onEvent: (CapturedImageEvent) -> Unit,
     private val storeCapturedImage: StoreCapturedImage,
     private val exifMapper: CapturedImageExifMapper,
@@ -93,9 +94,13 @@ internal class ImageSaver @AssistedInject constructor(
             return
         }
 
-        if (needsThumbnail()) {
-            pipeline.enqueueThumbnail {
-                generateThumbnail(processedJpegBytes)
+        when (val size = thumbnailSize()) {
+            null -> emitOnMainThread(CapturedImageEvent.ThumbnailSkipped)
+            else -> pipeline.enqueueThumbnail {
+                generateThumbnail(
+                    processedJpegBytes = processedJpegBytes,
+                    size = size,
+                )
             }
         }
     }
@@ -182,12 +187,15 @@ internal class ImageSaver @AssistedInject constructor(
         }
     }
 
-    private fun generateThumbnail(processedJpegBytes: ByteArray) {
+    private fun generateThumbnail(
+        processedJpegBytes: ByteArray,
+        size: ThumbnailSize,
+    ) {
         val source = ImageDecoder.createSource(ByteBuffer.wrap(processedJpegBytes))
         val bitmap = try {
             ImageDecoder.decodeBitmap(
                 source,
-                ImageResizer(request.targetThumbnailWidth, request.targetThumbnailHeight),
+                ImageResizer(size.width, size.height),
             )
         } catch (e: IOException) {
             // Some HALs produce JPEGs that end early. The image is already saved by now, so it is
@@ -260,7 +268,7 @@ internal class ImageSaver @AssistedInject constructor(
             request: CaptureImageRequest,
             metadata: CaptureMetadata,
             jpegQuality: Int,
-            needsThumbnail: () -> Boolean,
+            thumbnailSize: () -> ThumbnailSize?,
             onEvent: (CapturedImageEvent) -> Unit,
         ): ImageSaver
     }

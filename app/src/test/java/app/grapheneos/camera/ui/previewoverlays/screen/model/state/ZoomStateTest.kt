@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.model.state
 
+import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.data.camera.model.CameraZoom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,17 +15,23 @@ class ZoomStateTest {
             isExpanded = true,
             interactionId = 1,
         )
+        val gesture = ShutterZoomState(
+            initialRatio = 3f,
+            offset = -120.dp,
+        )
         val other = ZoomState(
             value = zoom(
                 ratio = 2f,
                 linearZoom = 0.5f,
             ),
             interactionId = 4,
+            shutterZoom = gesture,
         )
 
         val expected = state.copy(
             value = other.value,
             interactionId = 4,
+            shutterZoom = gesture,
         )
         assertEquals(expected, state.withPerFrameValuesOf(other))
     }

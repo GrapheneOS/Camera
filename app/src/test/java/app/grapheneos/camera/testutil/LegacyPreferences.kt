@@ -3,11 +3,21 @@ package app.grapheneos.camera.testutil
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.media.store.StoredCapturedItem
 import java.io.File
 
 internal const val LEGACY_COMMON_PREFS_NAME = "commons"
+
+internal val LEGACY_MODE_FILE_NAMES = listOf(
+    "QR_SCAN",
+    "AUTO",
+    "FACE_RETOUCH",
+    "PORTRAIT",
+    "NIGHT",
+    "HDR",
+    "CAMERA",
+    "VIDEO",
+)
 
 internal val LEGACY_CAPTURE_KEY_NAMES = setOf(
     "last_captured_item_type",
@@ -65,8 +75,8 @@ internal fun legacyCommonsFile(context: Context): SharedPreferences {
     return context.getSharedPreferences(LEGACY_COMMON_PREFS_NAME, Context.MODE_PRIVATE)
 }
 
-internal fun legacyModeFile(context: Context, mode: CameraMode): SharedPreferences {
-    return context.getSharedPreferences(mode.name, Context.MODE_PRIVATE)
+internal fun legacyModeFile(context: Context, name: String): SharedPreferences {
+    return context.getSharedPreferences(name, Context.MODE_PRIVATE)
 }
 
 internal fun writeLegacyPreferences(context: Context) {
@@ -74,8 +84,8 @@ internal fun writeLegacyPreferences(context: Context) {
         LEGACY_COMMON_ENTRIES.forEach { (key, value) -> put(key, value) }
     }
 
-    CameraMode.entries.forEach { mode ->
-        legacyModeFile(context, mode).edit(commit = true) {
+    LEGACY_MODE_FILE_NAMES.forEach { name ->
+        legacyModeFile(context, name).edit(commit = true) {
             LEGACY_MODE_ENTRIES.forEach { (key, value) -> put(key, value) }
         }
     }
@@ -85,8 +95,8 @@ internal fun legacyCommonsFileExists(context: Context): Boolean {
     return legacyFile(context, LEGACY_COMMON_PREFS_NAME).exists()
 }
 
-internal fun legacyModeFileExists(context: Context, mode: CameraMode): Boolean {
-    return legacyFile(context, mode.name).exists()
+internal fun legacyModeFileExists(context: Context, name: String): Boolean {
+    return legacyFile(context, name).exists()
 }
 
 private fun legacyFile(context: Context, name: String): File {
@@ -97,9 +107,9 @@ internal fun clearLegacyPreferences(context: Context) {
     legacyCommonsFile(context).edit(commit = true) { clear() }
     context.deleteSharedPreferences(LEGACY_COMMON_PREFS_NAME)
 
-    CameraMode.entries.forEach { mode ->
-        legacyModeFile(context, mode).edit(commit = true) { clear() }
-        context.deleteSharedPreferences(mode.name)
+    LEGACY_MODE_FILE_NAMES.forEach { name ->
+        legacyModeFile(context, name).edit(commit = true) { clear() }
+        context.deleteSharedPreferences(name)
     }
 }
 

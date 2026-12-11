@@ -93,6 +93,6 @@ class SegmentedIconToggleTest {
         private const val VIDEO = "Video"
         private const val TAG = "segmentedIconToggle"
         private const val DRAG_MOVES = 10
-        private val OPTION_SIZE = 48.dp
+        private val OPTION_SIZE = 44.dp
     }
 }

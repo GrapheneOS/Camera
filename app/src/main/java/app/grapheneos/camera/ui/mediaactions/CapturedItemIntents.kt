@@ -50,6 +50,7 @@ internal class CapturedItemIntentsImpl @Inject constructor() : CapturedItemInten
 
         return try {
             val chooser = Intent.createChooser(intent, activity.getString(R.string.share_image))
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
             activity.startActivity(chooser)
             null
@@ -71,7 +72,7 @@ internal class CapturedItemIntentsImpl @Inject constructor() : CapturedItemInten
         val intent = Intent(Intent.ACTION_EDIT).apply {
             setDataAndType(item.uri, item.mimeType())
             putExtra(Intent.EXTRA_STREAM, item.uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
         return try {
@@ -79,6 +80,7 @@ internal class CapturedItemIntentsImpl @Inject constructor() : CapturedItemInten
                 activity.startActivity(intent)
             } else {
                 val chooser = Intent.createChooser(intent, activity.getString(R.string.edit_image))
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
                 chooser.putExtra(Intent.EXTRA_AUTO_LAUNCH_SINGLE_CHOICE, false)
                 activity.startActivity(chooser)
@@ -107,7 +109,8 @@ internal class CapturedItemIntentsImpl @Inject constructor() : CapturedItemInten
 
         return try {
             activity.startActivity(
-                Intent.createChooser(intent, activity.getString(R.string.use_as)),
+                Intent.createChooser(intent, activity.getString(R.string.use_as))
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
             null
         } catch (e: SecurityException) {

@@ -1,6 +1,7 @@
 package app.grapheneos.camera.data.settings.mapper
 
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.data.core.model.VideoFrameRate
@@ -48,7 +49,7 @@ internal class ModeSettingsMapperImpl @Inject constructor() : ModeSettingsMapper
     ): StoredFlashMode? {
         return when (flashMode) {
             FlashMode.AUTO -> StoredFlashMode.AUTO
-            FlashMode.ON if mode.isVideo -> null
+            FlashMode.ON if mode.category == CameraModeCategory.VIDEO -> null
             FlashMode.ON -> StoredFlashMode.ON
             FlashMode.OFF -> StoredFlashMode.OFF
             FlashMode.LOW_LIGHT_BOOST -> StoredFlashMode.LOW_LIGHT_BOOST
@@ -62,7 +63,7 @@ internal class ModeSettingsMapperImpl @Inject constructor() : ModeSettingsMapper
     ): FlashMode {
         return when (stored) {
             StoredFlashMode.AUTO -> FlashMode.AUTO
-            StoredFlashMode.ON if mode.isVideo -> FlashMode.OFF
+            StoredFlashMode.ON if mode.category == CameraModeCategory.VIDEO -> FlashMode.OFF
             StoredFlashMode.ON -> FlashMode.ON
             StoredFlashMode.OFF -> FlashMode.OFF
             StoredFlashMode.LOW_LIGHT_BOOST -> FlashMode.LOW_LIGHT_BOOST

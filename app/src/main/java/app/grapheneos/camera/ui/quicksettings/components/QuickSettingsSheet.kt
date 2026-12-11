@@ -1,9 +1,8 @@
 package app.grapheneos.camera.ui.quicksettings.components
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +10,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,18 +33,29 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.grapheneos.camera.R
+import app.grapheneos.camera.ui.core.animation.SETTLE_DP_SPEC
+import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
+import app.grapheneos.camera.ui.quicksettings.components.gesture.rememberSheetNestedScrollConnection
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private const val TOP_ALPHA = 0.7f
 
 private val CONTENT_FADE = 48.dp
 private val HANDLE_WIDTH = 32.dp
+private val SCROLLED_HANDLE_WIDTH = 16.dp
 private val HANDLE_HEIGHT = 4.dp
 private val HANDLE_TOP_PADDING = 16.dp
 private val HANDLE_BOTTOM_PADDING = 8.dp
+private val HANDLE_AREA_HEIGHT = HANDLE_TOP_PADDING + HANDLE_HEIGHT + HANDLE_BOTTOM_PADDING
+private val HANDLE_TOUCH_WIDTH = 64.dp
+private val HANDLE_TOUCH_HEIGHT = 48.dp
 
 /**
  * The tail doesn't take touches. The bottom [solidHeight] of the sheet is opaque to
@@ -104,6 +119,9 @@ private fun SheetBody(
     content: @Composable (enabled: Boolean) -> Unit,
 ) {
     val enabled = state.isShown || state.isDragging
+    val scrollState = rememberScrollState()
+    val isScrolled by remember { derivedStateOf { scrollState.value > 0 } }
+    val coroutineScope = rememberCoroutineScope()
     val nestedScrollConnection = rememberSheetNestedScrollConnection(
         state = state,
         onSettle = onSettle,
@@ -113,42 +131,79 @@ private fun SheetBody(
         modifier = modifier
             .fillMaxWidth()
             .nestedScroll(connection = nestedScrollConnection)
-            .draggable(
-                state = rememberDraggableState { delta -> state.drag(delta) },
-                orientation = Orientation.Vertical,
+            .quickSettingsSheetDrag(
+                state = state,
+                onSettle = onSettle,
                 enabled = enabled,
-                onDragStarted = { state.startDrag() },
-                onDragStopped = { velocity -> onSettle(state.release(velocity)) },
             ),
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Column(modifier = Modifier.fadeAboveTail(state = state)) {
+        Box(modifier = Modifier.fadeAboveTail(state = state)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(
+                        state = scrollState,
+                        enabled = enabled,
+                    )
+                    .padding(top = HANDLE_AREA_HEIGHT),
+            ) {
+                content(enabled)
+            }
             SheetHandle(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                isScrolled = isScrolled,
+                onClick = { coroutineScope.launch { scrollState.animateScrollTo(0) } },
+                modifier = Modifier.align(Alignment.TopCenter),
+                enabled = enabled && isScrolled,
             )
-            content(enabled)
         }
     }
 }
 
 @Composable
-private fun SheetHandle(modifier: Modifier = Modifier) {
+private fun SheetHandle(
+    isScrolled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val width by animateDpAsState(
+        targetValue = when {
+            isScrolled -> SCROLLED_HANDLE_WIDTH
+            else -> HANDLE_WIDTH
+        },
+        animationSpec = SETTLE_DP_SPEC,
+    )
+
     Box(
         modifier = modifier
-            .padding(
-                top = HANDLE_TOP_PADDING,
-                bottom = HANDLE_BOTTOM_PADDING,
-            )
             .size(
-                width = HANDLE_WIDTH,
-                height = HANDLE_HEIGHT,
+                width = HANDLE_TOUCH_WIDTH,
+                height = HANDLE_TOUCH_HEIGHT,
             )
-            .background(
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                shape = MaterialTheme.shapes.extraSmall,
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                enabled = enabled,
+                onClickLabel = stringResource(R.string.quick_settings_scroll_to_top),
+                role = Role.Button,
+                onClick = onClick,
             ),
-    )
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = HANDLE_TOP_PADDING)
+                .size(
+                    width = width,
+                    height = HANDLE_HEIGHT,
+                )
+                .background(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    shape = MaterialTheme.shapes.extraSmall,
+                ),
+        )
+    }
 }
 
 private fun Modifier.sheetOffset(state: QuickSettingsSheetState): Modifier {

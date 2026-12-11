@@ -34,6 +34,7 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsScreenEf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
@@ -72,8 +73,11 @@ class QuickSettingsViewModelTest {
 
     private val isRecording = MutableStateFlow(false)
 
-    private val recordingSession = mockk<VideoRecordingSession> {
+    private val isRecordingLightEnabled = MutableStateFlow(false)
+
+    private val recordingSession = mockk<VideoRecordingSession>(relaxed = true) {
         every { isRecording } returns this@QuickSettingsViewModelTest.isRecording
+        every { isLightEnabled } returns isRecordingLightEnabled
     }
 
     private val copyText = mockk<CopyText>()
@@ -100,6 +104,38 @@ class QuickSettingsViewModelTest {
             viewModel.onAction(Action.FlashModeSelected(FlashMode.ON))
 
             assertEquals(FlashMode.ON, storedModeSettings.getValue(PHOTO_SLOT).flashMode)
+        }
+    }
+
+    @Test
+    fun flashModeSelected_duringAQuickVideo_lightsTheRecordingAndLeavesThePhotoFlash() {
+        runTest {
+            storedModeSettings[PHOTO_SLOT] = ModeSettings(flashMode = FlashMode.AUTO)
+            val viewModel = viewModel()
+            isRecording.value = true
+
+            viewModel.onAction(Action.FlashModeSelected(FlashMode.ON))
+            isRecordingLightEnabled.value = true
+
+            verify(exactly = 1) { recordingSession.setLightEnabled(true) }
+            assertEquals(FlashMode.ON, viewModel.uiState.value.flash?.selected)
+            assertEquals(FlashMode.AUTO, storedModeSettings.getValue(PHOTO_SLOT).flashMode)
+        }
+    }
+
+    @Test
+    fun flashModeSelected_duringAQuickVideo_switchesAScreenLightToo() {
+        runTest {
+            val viewModel = viewModel()
+            isRecording.value = true
+
+            viewModel.onAction(Action.FlashModeSelected(FlashMode.SELF_ILLUMINATION))
+            viewModel.onAction(Action.FlashModeSelected(FlashMode.OFF))
+
+            verifyOrder {
+                recordingSession.setLightEnabled(true)
+                recordingSession.setLightEnabled(false)
+            }
         }
     }
 
@@ -337,8 +373,7 @@ class QuickSettingsViewModelTest {
         )
 
         val PHOTO_CAMERA = BoundCamera(
-            mode = CameraMode.CAMERA,
-            isVideoMode = false,
+            mode = CameraMode.PHOTO,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
@@ -346,13 +381,12 @@ class QuickSettingsViewModelTest {
 
         val FRONT_VIDEO_CAMERA = BoundCamera(
             mode = CameraMode.VIDEO,
-            isVideoMode = true,
             lensFacing = LensFacing.FRONT,
             hasFlashUnit = false,
             videoQualities = listOf(VideoQuality.FHD, VideoQuality.HD),
         )
 
-        val PHOTO_SLOT = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
+        val PHOTO_SLOT = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.BACK)
         val FRONT_VIDEO_SLOT = ModeSlot(mode = CameraMode.VIDEO, lensFacing = LensFacing.FRONT)
 
         val STORED_FRONT_VIDEO = ModeSettings(videoQuality = VideoQuality.HD)

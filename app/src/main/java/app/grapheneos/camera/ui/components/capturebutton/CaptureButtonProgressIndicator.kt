@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.motion.LocalContentRotation
-import app.grapheneos.camera.ui.components.motion.crossfade
 import app.grapheneos.camera.ui.components.progress.RingProgressIndicator
 import app.grapheneos.camera.ui.components.progress.model.RingProgress
 
@@ -43,7 +42,7 @@ internal fun CaptureButtonProgressIndicator(
             .clearAndSetSemantics {
                 progress.rangeInfo?.let { progressBarRangeInfo = it }
             },
-        transitionSpec = { crossfade() },
+        transitionSpec = { progressTransition() },
         contentKey = { it::class },
     ) { targetProgress ->
         when (targetProgress) {
@@ -56,16 +55,7 @@ internal fun CaptureButtonProgressIndicator(
                 )
             }
 
-            is RingProgress.Determinate -> {
-                CircularProgressIndicator(
-                    progress = targetProgress.fraction,
-                    modifier = turned,
-                    color = color,
-                    trackColor = trackColor,
-                )
-            }
-
-            is RingProgress.Segmented -> {
+            is RingProgress.Determinate, is RingProgress.Segmented -> {
                 RingProgressIndicator(
                     progress = targetProgress,
                     modifier = Modifier.fillMaxSize(),

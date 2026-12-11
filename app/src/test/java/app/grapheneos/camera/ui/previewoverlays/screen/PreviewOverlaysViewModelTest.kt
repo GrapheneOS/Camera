@@ -1,7 +1,9 @@
 package app.grapheneos.camera.ui.previewoverlays.screen
 
 import androidx.lifecycle.viewModelScope
+import app.grapheneos.camera.data.camera.model.CameraAdjustments
 import app.grapheneos.camera.data.camera.model.CameraZoom
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.settings.model.CameraSettings
@@ -66,6 +68,9 @@ class PreviewOverlaysViewModelTest {
         ),
     )
     private val settingsRepository = mockk<SettingsRepository>()
+    private val cameraAdjustmentRepository = mockk<CameraAdjustmentRepository>(relaxed = true) {
+        every { adjustments } returns MutableStateFlow(CameraAdjustments())
+    }
     private val mapper = mockk<PreviewOverlaysUiStateMapper>()
     private val mappedState = slot<PreviewOverlaysState>()
     private val boundStateHolder = slot<StateHolder<PreviewOverlaysState>>()
@@ -123,12 +128,13 @@ class PreviewOverlaysViewModelTest {
     }
 
     @Test
-    fun settingsChange_reachesTheDelegatesWithThePreviewAndFlashKept() {
+    fun settingsChange_reachesTheDelegatesWithThePreviewFlashAndCoverKept() {
         runTest {
             val viewModel = createViewModel()
             val content = PreviewContentState(mode = CameraMode.QR_SCAN)
             viewModel.onAction(PreviewAction.PreviewContentChanged(content = content))
             viewModel.onAction(PreviewAction.PreviewFlashVisibilityChanged(visible = true))
+            viewModel.onAction(PreviewAction.PreviewCoveredChanged(isCovered = true))
             val changed = settings.value.copy(gridType = GridType.GOLDEN_RATIO)
 
             settings.value = changed
@@ -137,6 +143,7 @@ class PreviewOverlaysViewModelTest {
                 settings = changed,
                 previewContent = content,
                 isPreviewFlashVisible = true,
+                isPreviewCovered = true,
             )
             assertEquals(expected, mappedState.captured)
             verify { levelDelegate.levelAfterChange(previous = any(), current = expected) }
@@ -308,6 +315,7 @@ class PreviewOverlaysViewModelTest {
             val changes = listOf(
                 PreviewAction.PreviewContentChanged(PreviewContentState(mode = CameraMode.NIGHT)),
                 PreviewAction.PreviewFlashVisibilityChanged(visible = true),
+                PreviewAction.PreviewCoveredChanged(isCovered = true),
             )
 
             changes.forEach { action ->
@@ -396,6 +404,7 @@ class PreviewOverlaysViewModelTest {
         every { mapper.mapZoomRatio(any()) } returns 1f
         val viewModel = PreviewOverlaysViewModel(
             settingsRepository = settingsRepository,
+            cameraAdjustmentRepository = cameraAdjustmentRepository,
             uiStateMapper = mapper,
             levelDelegate = levelDelegate,
             zoomDelegate = zoomDelegate,

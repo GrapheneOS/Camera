@@ -133,7 +133,6 @@ class SceneLightControlTest {
     private companion object {
         val VIDEO_CAMERA = BoundCamera(
             mode = CameraMode.VIDEO,
-            isVideoMode = true,
             lensFacing = LensFacing.BACK,
             hasFlashUnit = true,
             videoQualities = emptyList(),
@@ -141,8 +140,7 @@ class SceneLightControlTest {
         )
 
         val PHOTO_CAMERA = VIDEO_CAMERA.copy(
-            mode = CameraMode.CAMERA,
-            isVideoMode = false,
+            mode = CameraMode.PHOTO,
         )
     }
 }

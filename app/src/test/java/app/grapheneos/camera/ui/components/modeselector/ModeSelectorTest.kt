@@ -35,6 +35,8 @@ import app.grapheneos.camera.ui.components.modeselector.gesture.rememberModeSele
 import app.grapheneos.camera.ui.core.theme.CameraTheme
 import kotlin.math.sign
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +56,7 @@ class ModeSelectorTest {
     private var layoutDirection = LayoutDirection.Ltr
     private var acceptsSelection = true
     private var touchSlop = 0f
+    private val settleStarts = mutableListOf<Int>()
     private val selections = mutableListOf<Int>()
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val hapticFeedback = object : HapticFeedback {
@@ -119,6 +122,34 @@ class ModeSelectorTest {
         composeRule.runOnIdle {
             assertEquals(listOf(2), selections)
             assertEquals(2f, state.position)
+            assertNull(state.targetIndex)
+        }
+    }
+
+    @Test
+    fun modeSelector_modeTapped_reportsWhereItHeadsBeforeItSettles() {
+        setContent()
+
+        withManualClock {
+            composeRule.onNodeWithText("Night Sight").performClick()
+
+            composeRule.runOnIdle {
+                assertEquals(listOf(2), settleStarts)
+                assertEquals(2, state.targetIndex)
+                assertEquals(emptyList<Int>(), selections)
+            }
+        }
+    }
+
+    @Test
+    fun modeSelector_releasedNearTheSelectedMode_reportsItHeadsBack() {
+        setContent()
+
+        drag(pixels = -NUDGE)
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(1), settleStarts)
+            assertEquals(emptyList<Int>(), selections)
         }
     }
 
@@ -209,6 +240,7 @@ class ModeSelectorTest {
         composeRule.onNodeWithTag(TAG).performTouchInput { cancel() }
 
         composeRule.runOnIdle {
+            assertEquals(emptyList<Int>(), settleStarts)
             assertEquals(emptyList<Int>(), selections)
             assertEquals(1f, state.position)
         }
@@ -223,6 +255,30 @@ class ModeSelectorTest {
         selectedIndex = 0
 
         composeRule.runOnIdle { assertEquals(0f, state.position) }
+    }
+
+    @Test
+    fun modeSelector_dragged_followsTheFingerWithoutGoingBackOrReporting() {
+        setContent()
+        val positions = mutableListOf<Float>()
+
+        composeRule.onNodeWithTag(TAG).performTouchInput {
+            down(center)
+            moveBy(Offset(x = -touchSlop, y = 0f))
+        }
+        repeat(DRAG_MOVES) {
+            composeRule.onNodeWithTag(TAG).performTouchInput {
+                moveBy(Offset(x = -ACROSS / DRAG_MOVES, y = 0f))
+            }
+            composeRule.runOnIdle { positions += state.position }
+        }
+
+        positions.zipWithNext { before, after ->
+            assertTrue("the strip went back, $before -> $after, in $positions", after >= before)
+        }
+        assertTrue("the strip did not follow the finger", positions.last() > positions.first())
+        assertEquals(emptyList<Int>(), settleStarts)
+        assertEquals(emptyList<Int>(), selections)
     }
 
     @Test
@@ -501,6 +557,7 @@ class ModeSelectorTest {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag(TAG),
+                            onSettleStarted = { index -> settleStarts += index },
                             enabled = enabled,
                             switching = switching,
                             state = state,

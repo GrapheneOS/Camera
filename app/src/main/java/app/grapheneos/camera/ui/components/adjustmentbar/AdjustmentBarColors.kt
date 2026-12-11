@@ -30,7 +30,7 @@ internal data class AdjustmentBarColors(
         @ReadOnlyComposable
         fun fromTheme(): AdjustmentBarColors {
             val cameraColors = MaterialTheme.cameraColors
-            val accent = MaterialTheme.colorScheme.primaryFixedDim
+            val accent = cameraColors.overlayAccent
 
             return AdjustmentBarColors(
                 containerColor = cameraColors.overlayScrim,
