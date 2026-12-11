@@ -40,9 +40,10 @@ private val LABEL_SIZE = 14.dp
 /**
  * A logarithmic ruler: the indicator stays in the center and the scale moves under it.
  * [onValueChange] is called continuously during a drag, without snapping, and
- * [onValueChangeFinished] when it ends; any other change of [value] is animated to. [stops] and the end
- * of [valueRange] get a major mark, a label and a haptic tick, and a drag holds on one until pulled
- * a tick past it.
+ * [onValueChangeFinished] when it ends; any other change of [value] is animated to. [stops] and
+ * both ends of [valueRange] get a major mark, a label and a haptic tick, and a drag holds on one
+ * until pulled a tick past it. 10× gets a major mark and a label only, where it leaves room for its
+ * neighbors'.
  */
 @Composable
 internal fun ZoomBar(

@@ -1,6 +1,7 @@
 package app.grapheneos.camera.data.camera.session
 
 import android.hardware.camera2.CameraCharacteristics
+import android.os.Build
 import android.util.Log
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
@@ -11,7 +12,10 @@ import kotlin.math.hypot
 
 interface LensZoomRatioReader {
 
-    /** Approximate, and empty when the lenses cannot be described. May block. */
+    /**
+     * Approximate, one per lens: a crop of a lens's sensor is left out. Empty when the lenses
+     * cannot be described. May block.
+     */
     fun read(cameraInfo: CameraInfo): List<Float>
 }
 
@@ -33,10 +37,9 @@ internal class LensZoomRatioReaderImpl @Inject constructor() : LensZoomRatioRead
 
     private fun lensZoomRatios(cameraInfo: CameraInfo): List<Float> {
         val reference = opticsOf(cameraInfo) ?: return emptyList()
+        val lenses = cameraInfo.physicalCameraInfos.mapNotNull(::opticsOf)
 
-        return cameraInfo.physicalCameraInfos.mapNotNull { physical ->
-            opticsOf(physical)?.zoomRatioFrom(reference)
-        }
+        return reference.zoomRatiosFor(lenses)
     }
 
     @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
@@ -53,6 +56,7 @@ internal class LensZoomRatioReaderImpl @Inject constructor() : LensZoomRatioRead
             else -> LensOptics(
                 focalLength = focalLength,
                 sensorDiagonal = sensorDiagonal,
+                opticalCenter = opticalCenter(camera2Info),
             )
         }
     }
@@ -79,7 +83,33 @@ internal class LensZoomRatioReaderImpl @Inject constructor() : LensZoomRatioRead
         return isFinite() && this > 0f
     }
 
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    private fun opticalCenter(camera2Info: Camera2CameraInfo): LensOptics.OpticalCenter? {
+        val reference = camera2Info
+            .getCameraCharacteristic(CameraCharacteristics.LENS_POSE_REFERENCE)
+        val coordinates = camera2Info
+            .getCameraCharacteristic(CameraCharacteristics.LENS_POSE_TRANSLATION)
+
+        return when {
+            reference == null || coordinates == null -> null
+            isUndefinedPoseReference(reference) -> null
+            coordinates.size != POSE_DIMENSIONS || !coordinates.all(Float::isFinite) -> null
+            else -> LensOptics.OpticalCenter(
+                reference = reference,
+                x = coordinates[0],
+                y = coordinates[1],
+                z = coordinates[2],
+            )
+        }
+    }
+
+    private fun isUndefinedPoseReference(reference: Int): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            reference == CameraCharacteristics.LENS_POSE_REFERENCE_UNDEFINED
+    }
+
     private companion object {
-        const val TAG = "LensZoomRatioReader"
+        private const val TAG = "LensZoomRatioReader"
+        private const val POSE_DIMENSIONS = 3
     }
 }

@@ -81,7 +81,7 @@ class ZoomStopsTest {
 
     @Test
     fun zoomStops_wideAngleLabel_requestsTheActualCameraMinimum() {
-        val minimum = 0.5304938f
+        val minimum = 0.49f
         setContent(stops = listOf(minimum, 1f, 2f))
 
         stop(description = ".5×").performClick()

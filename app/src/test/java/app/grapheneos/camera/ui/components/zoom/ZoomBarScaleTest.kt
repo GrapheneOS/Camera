@@ -15,7 +15,7 @@ class ZoomBarScaleTest {
 
     @Test
     fun markTicks_giveEachSpanFiveTicksPerOctaveRounded() {
-        assertEquals(listOf(5, 10, 17, 22), scale.markTicks)
+        assertEquals(listOf(0, 5, 10, 17, 22), scale.markTicks)
         assertEquals(22, scale.lastTick)
     }
 
@@ -27,7 +27,7 @@ class ZoomBarScaleTest {
     }
 
     @Test
-    fun marks_includeTheActualWideAngleMinimumAndTheDigitalMaximum() {
+    fun marks_includeEveryStopAndBothEndsOfTheRange() {
         val minimum = 0.5304938f
         val scale = ZoomBarScale(
             valueRange = minimum..8f,
@@ -38,6 +38,66 @@ class ZoomBarScaleTest {
         assertEquals(0, scale.markTicks.first())
         assertTrue(scale.isMajor(tick = 0))
         assertTrue(scale.isMajor(tick = scale.lastTick))
+    }
+
+    @Test
+    fun marks_labelTenXWithoutAddingADragStop() {
+        val scale = ZoomBarScale(
+            valueRange = 0.5f..30f,
+            stops = listOf(0.5f, 1f, 2f, 5f),
+        )
+        val tenXPosition = scale.position(value = 10f)
+
+        assertEquals(listOf(0.5f, 1f, 2f, 5f, 10f, 30f), scale.marks)
+        assertTrue(scale.isMajor(tick = tenXPosition.toInt()))
+        assertFalse(scale.isStop(position = tenXPosition))
+        assertNull(scale.firstStop(from = tenXPosition - 1f, to = tenXPosition + 1f))
+    }
+
+    @Test
+    fun tenXStop_remainsADragStop() {
+        val scale = ZoomBarScale(
+            valueRange = 0.5f..30f,
+            stops = listOf(0.5f, 1f, 2f, 3f, 10f),
+        )
+        val tenXPosition = scale.position(value = 10f)
+
+        assertEquals(listOf(0.5f, 1f, 2f, 3f, 10f, 30f), scale.marks)
+        assertTrue(scale.isStop(position = tenXPosition))
+        assertEquals(tenXPosition, scale.firstStop(from = tenXPosition - 1f, to = tenXPosition))
+    }
+
+    @Test
+    fun marks_leaveRoomForTheStopBeforeTenX() {
+        val scale = ZoomBarScale(
+            valueRange = 0.5f..30f,
+            stops = listOf(0.5f, 1f, 2f, 7f),
+        )
+
+        assertEquals(listOf(0.5f, 1f, 2f, 7f, 30f), scale.marks)
+    }
+
+    @Test
+    fun marks_leaveRoomForTheMaximumLabel() {
+        val scale = ZoomBarScale(
+            valueRange = 0.5f..12f,
+            stops = listOf(0.5f, 1f, 2f, 5f),
+        )
+
+        assertEquals(listOf(0.5f, 1f, 2f, 5f, 12f), scale.marks)
+    }
+
+    @Test
+    fun rangeStart_isALabeledStopTwoTicksBeforeTheNextMark() {
+        val scale = ZoomBarScale(
+            valueRange = 0.97f..10f,
+            stops = listOf(1f, 2f),
+        )
+
+        assertEquals(listOf(0.97f, 1f, 2f, 10f), scale.marks)
+        assertEquals(listOf(0, 2), scale.markTicks.take(2))
+        assertTrue(scale.isMajor(tick = 0))
+        assertTrue(scale.isStop(position = 0f))
     }
 
     @Test
@@ -61,10 +121,9 @@ class ZoomBarScaleTest {
     }
 
     @Test
-    fun isMajor_onlyOnStops() {
+    fun isMajor_onlyOnMarks() {
         assertTrue(scale.isMajor(tick = 17))
         assertFalse(scale.isMajor(tick = 16))
-        assertFalse(scale.isMajor(tick = 0))
     }
 
     @Test

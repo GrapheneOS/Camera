@@ -175,7 +175,7 @@ class PreviewOverlaysUiStateMapperTest {
     }
 
     @Test
-    fun zoom_mapsTheRatioRangeAndBackCameraPresets() {
+    fun zoom_mapsTheRatioRangeAndPresets() {
         val state = zoomState()
         val zoom = requireNotNull(mapper.map(state).zoom)
 
@@ -199,25 +199,6 @@ class PreviewOverlaysUiStateMapperTest {
         val zoom = requireNotNull(mapper.map(switching).zoom)
 
         assertEquals(listOf(0.5f, 1f, 2f), zoom.presets)
-    }
-
-    @Test
-    fun frontZoom_usesItsOwnPresetsAndTheEntireCameraRange() {
-        val state = zoomState()
-        val front = state.copy(
-            previewContent = state.previewContent?.copy(lensFacing = LensFacing.FRONT),
-            zoom = state.zoom.copy(
-                lensFacing = LensFacing.FRONT,
-                value = state.zoom.value?.copy(
-                    minZoomRatio = 1f,
-                    maxZoomRatio = 4f,
-                ),
-            ),
-        )
-        val zoom = requireNotNull(mapper.map(front).zoom)
-
-        assertEquals(listOf(1f, 2f), zoom.presets)
-        assertEquals(1f..4f, zoom.range)
     }
 
     @Test

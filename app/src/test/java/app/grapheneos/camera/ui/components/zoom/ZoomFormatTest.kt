@@ -28,7 +28,12 @@ class ZoomFormatTest {
     }
 
     @Test
-    fun format_cutsInsteadOfRounding() {
+    fun format_roundsSubOneZoomToTheNearestTenth() {
+        assertEquals(".5", format.format(value = 0.49f))
+    }
+
+    @Test
+    fun format_keepsSubOneZoomBelowOne() {
         assertEquals(".9", format.format(value = 0.99f))
     }
 

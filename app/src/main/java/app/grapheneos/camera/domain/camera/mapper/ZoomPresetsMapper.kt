@@ -1,7 +1,6 @@
 package app.grapheneos.camera.domain.camera.mapper
 
 import app.grapheneos.camera.data.camera.model.CameraZoom
-import app.grapheneos.camera.data.core.model.LensFacing
 import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.min
@@ -9,47 +8,62 @@ import kotlin.math.roundToInt
 
 internal interface ZoomPresetsMapper {
 
-    fun map(
-        zoom: CameraZoom,
-        lensFacing: LensFacing,
-    ): List<Float>
+    fun map(zoom: CameraZoom): List<Float>
 }
 
 internal class ZoomPresetsMapperImpl @Inject constructor() : ZoomPresetsMapper {
 
-    override fun map(
-        zoom: CameraZoom,
-        lensFacing: LensFacing,
-    ): List<Float> {
+    override fun map(zoom: CameraZoom): List<Float> {
         val range = zoom.minZoomRatio..zoom.maxZoomRatio
-        val widest = zoom.minZoomRatio.takeIf { lensFacing == LensFacing.BACK }
+        val widest = zoom.minZoomRatio.takeIf { it < WIDE_ANGLE_PRESET_LIMIT }
         val lensPresets = zoom.lensZoomRatios
             .filter { ratio -> ratio > ONE_X }
-            .map(::nominalRatio)
-        // Of two presets too close together, the earlier one is kept.
-        val candidates = listOfNotNull(ONE_X, widest) + lensPresets + TWO_X
+            .mapNotNull { ratio -> lensPreset(ratio = ratio, range = range) }
+            .sorted()
+        // In order of priority: 1× stays, a lower lens wins, and a lens replaces 2× close to it.
+        val presets = withoutCloseRatios(
+            ratios = (listOf(ONE_X) + lensPresets + TWO_X).filter { it in range },
+        )
 
-        return candidates
-            .filter { it in range }
-            .fold(emptyList<Float>()) { presets, candidate ->
-                val isCovered = presets.any { preset ->
-                    areClose(
-                        first = preset,
-                        second = candidate,
-                    )
-                }
-
-                when {
-                    isCovered -> presets
-                    else -> presets + candidate
-                }
-            }
+        return (listOfNotNull(widest) + presets)
             .sorted()
             .ifEmpty { listOf(zoom.minZoomRatio) }
     }
 
-    private fun nominalRatio(lensZoomRatio: Float): Float {
-        return (lensZoomRatio * TENTHS).roundToInt() / TENTHS
+    private fun lensPreset(
+        ratio: Float,
+        range: ClosedFloatingPointRange<Float>,
+    ): Float? {
+        val maximum = range.endInclusive
+
+        return when (ratio) {
+            in range -> nominalRatio(ratio).takeIf { it in range } ?: ratio
+            // A field-of-view estimate can be slightly higher than the logical camera's zoom limit.
+            in maximum..maximum * MAX_LENS_ESTIMATE_EXCESS -> maximum
+            else -> null
+        }
+    }
+
+    // A whole-number preset is used only where it does not land below the lens's estimated ratio.
+    private fun nominalRatio(ratio: Float): Float {
+        val wholeRatio = ratio.roundToInt().toFloat()
+
+        return when (ratio) {
+            in WHOLE_PRESET_MIN_RATIO..wholeRatio -> wholeRatio
+            else -> (ratio * TENTHS).roundToInt() / TENTHS
+        }
+    }
+
+    private fun withoutCloseRatios(ratios: List<Float>): List<Float> {
+        return buildList {
+            for (ratio in ratios) {
+                val isCloseToKept = any { kept -> areClose(first = kept, second = ratio) }
+
+                if (!isCloseToKept) {
+                    add(ratio)
+                }
+            }
+        }
     }
 
     private fun areClose(
@@ -64,5 +78,8 @@ internal class ZoomPresetsMapperImpl @Inject constructor() : ZoomPresetsMapper {
         private const val TWO_X = 2f
         private const val TENTHS = 10f
         private const val MIN_PRESET_SPACING = 1.25f
+        private const val WIDE_ANGLE_PRESET_LIMIT = 0.95f
+        private const val WHOLE_PRESET_MIN_RATIO = 4f
+        private const val MAX_LENS_ESTIMATE_EXCESS = 1.1f
     }
 }
