@@ -128,6 +128,7 @@ class CamConfig(private val mActivity: MainActivity) {
             const val GYROSCOPE_SUGGESTIONS = "gyroscope_suggestions"
 
             const val CAMERA_SOUNDS = "camera_sounds"
+            const val SHUTTER_HAPTICS = "shutter_haptics"
 
             const val ENABLE_ZSL = "enable_zsl"
 
@@ -174,6 +175,7 @@ class CamConfig(private val mActivity: MainActivity) {
             const val GYROSCOPE_SUGGESTIONS = false
 
             const val CAMERA_SOUNDS = true
+            const val SHUTTER_HAPTICS = true
 
             const val ENABLE_ZSL = false
 
@@ -504,6 +506,12 @@ class CamConfig(private val mActivity: MainActivity) {
             val editor = commonPref.edit()
             editor.putBoolean(SettingValues.Key.CAMERA_SOUNDS, value)
             editor.apply()
+        }
+
+    var enableShutterHaptics: Boolean
+        get() = commonPref.getBoolean(SettingValues.Key.SHUTTER_HAPTICS, SettingValues.Default.SHUTTER_HAPTICS)
+        set(value) {
+            commonPref.edit().putBoolean(SettingValues.Key.SHUTTER_HAPTICS, value).apply()
         }
 
     var scanAllCodes: Boolean

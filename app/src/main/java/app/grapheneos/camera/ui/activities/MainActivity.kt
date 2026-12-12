@@ -117,6 +117,7 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.core.graphics.createBitmap
+import android.view.HapticFeedbackConstants
 
 open class MainActivity : AppCompatActivity(),
     OnTouchListener,
@@ -679,6 +680,7 @@ open class MainActivity : AppCompatActivity(),
             KeyEvent.KEYCODE_CAMERA -> {
                 // performClick() ignores both, so check them: a key may only do what a tap could
                 if (captureButton.isShown && captureButton.isEnabled) {
+                    performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
                     captureButton.performClick()
                 }
             }
@@ -900,6 +902,15 @@ open class MainActivity : AppCompatActivity(),
         }
 
         captureButton = binding.captureButton
+
+        captureButton.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                MotionEvent.ACTION_UP -> performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
+            }
+            false // let the button handle the tap as usual
+        }
+
         captureButton.setOnClickListener {
             resetAutoSleep()
 
@@ -1132,6 +1143,12 @@ open class MainActivity : AppCompatActivity(),
                 setMuteToggleState(muted = true)
                 showMessage(R.string.video_audio_recording_muted)
             }
+        }
+    }
+
+    fun performShutterHaptic(type: Int) {
+        if (camConfig.enableShutterHaptics) {
+            captureButton.performHapticFeedback(type)
         }
     }
 

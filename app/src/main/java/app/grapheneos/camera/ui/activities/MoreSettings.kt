@@ -196,6 +196,15 @@ open class MoreSettings : AppCompatActivity(), TextView.OnEditorActionListener {
             csSwitch.performClick()
         }
 
+        val shSwitch = binding.shutterHapticsSwitch
+        shSwitch.isChecked = camConfig.enableShutterHaptics
+        shSwitch.setOnClickListener {
+            camConfig.enableShutterHaptics = shSwitch.isChecked
+        }
+        binding.shutterHapticsSetting.setOnClickListener {
+            shSwitch.performClick()
+        }
+
         val sIAPSetting = binding.saveImageAsPreviewSetting
         sIAPSetting.setOnClickListener {
             sIAPToggle.performClick()
