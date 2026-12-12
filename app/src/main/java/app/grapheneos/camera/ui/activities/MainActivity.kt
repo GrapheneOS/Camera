@@ -117,6 +117,7 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.core.graphics.createBitmap
+import android.view.HapticFeedbackConstants
 
 open class MainActivity : AppCompatActivity(),
     OnTouchListener,
@@ -178,6 +179,7 @@ open class MainActivity : AppCompatActivity(),
     lateinit var tabLayout: BottomTabLayout
     lateinit var thirdCircle: ImageView
     lateinit var captureButton: ImageButton
+    private var draggedTab: TabLayout.Tab? = null
 
     private lateinit var scaleGestureDetector: ScaleGestureDetector
     lateinit var timerView: TextView
@@ -679,6 +681,7 @@ open class MainActivity : AppCompatActivity(),
             KeyEvent.KEYCODE_CAMERA -> {
                 // performClick() ignores both, so check them: a key may only do what a tap could
                 if (captureButton.isShown && captureButton.isEnabled) {
+                    performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
                     captureButton.performClick()
                 }
             }
@@ -794,13 +797,22 @@ open class MainActivity : AppCompatActivity(),
         tabLayout = binding.cameraModeTabs
 
         tabLayout.setOnTouchListener { _, motionEvent ->
-            if (motionEvent.action == MotionEvent.ACTION_UP) {
-                val tab = tabLayout.getTabAtX(tabLayout.scrollX)
-                finalizeMode(tab)
-                return@setOnTouchListener true
+            when (motionEvent.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val tab = tabLayout.getTabAtX(tabLayout.scrollX)
+                    if (tab != null && tab != (draggedTab ?: tabLayout.selectedTab)) {
+                        performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                    }
+                    draggedTab = tab
+                }
+                MotionEvent.ACTION_UP -> {
+                    finalizeMode(tabLayout.getTabAtX(tabLayout.scrollX))
+                    draggedTab = null
+                    return@setOnTouchListener true
+                }
+                MotionEvent.ACTION_CANCEL -> draggedTab = null
             }
-
-            return@setOnTouchListener false
+            false
         }
 
         timerView = binding.timer
@@ -900,6 +912,15 @@ open class MainActivity : AppCompatActivity(),
         }
 
         captureButton = binding.captureButton
+
+        captureButton.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                MotionEvent.ACTION_UP -> performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
+            }
+            false // let the button handle the tap as usual
+        }
+
         captureButton.setOnClickListener {
             resetAutoSleep()
 
@@ -1135,6 +1156,12 @@ open class MainActivity : AppCompatActivity(),
         }
     }
 
+    fun performShutterHaptic(type: Int) {
+        if (camConfig.enableShutterHaptics) {
+            captureButton.performHapticFeedback(type)
+        }
+    }
+
     private fun repositionTabLayout() {
 
         threeButtons.visibility = View.VISIBLE
@@ -1204,6 +1231,11 @@ open class MainActivity : AppCompatActivity(),
             // would only reach the screen after the wait it is there to explain. Guarded on the
             // mode really changing, since nothing would rebind to take it back down again.
             if (mode != camConfig.currentMode) {
+
+                if (selectedTab != draggedTab) {
+                    performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+
                 showPreviewTransition()
             }
 
