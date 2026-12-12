@@ -179,6 +179,7 @@ open class MainActivity : AppCompatActivity(),
     lateinit var tabLayout: BottomTabLayout
     lateinit var thirdCircle: ImageView
     lateinit var captureButton: ImageButton
+    private var draggedTab: TabLayout.Tab? = null
 
     private lateinit var scaleGestureDetector: ScaleGestureDetector
     lateinit var timerView: TextView
@@ -796,13 +797,22 @@ open class MainActivity : AppCompatActivity(),
         tabLayout = binding.cameraModeTabs
 
         tabLayout.setOnTouchListener { _, motionEvent ->
-            if (motionEvent.action == MotionEvent.ACTION_UP) {
-                val tab = tabLayout.getTabAtX(tabLayout.scrollX)
-                finalizeMode(tab)
-                return@setOnTouchListener true
+            when (motionEvent.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val tab = tabLayout.getTabAtX(tabLayout.scrollX)
+                    if (tab != null && tab != (draggedTab ?: tabLayout.selectedTab)) {
+                        performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                    }
+                    draggedTab = tab
+                }
+                MotionEvent.ACTION_UP -> {
+                    finalizeMode(tabLayout.getTabAtX(tabLayout.scrollX))
+                    draggedTab = null
+                    return@setOnTouchListener true
+                }
+                MotionEvent.ACTION_CANCEL -> draggedTab = null
             }
-
-            return@setOnTouchListener false
+            false
         }
 
         timerView = binding.timer
@@ -1221,6 +1231,11 @@ open class MainActivity : AppCompatActivity(),
             // would only reach the screen after the wait it is there to explain. Guarded on the
             // mode really changing, since nothing would rebind to take it back down again.
             if (mode != camConfig.currentMode) {
+
+                if (selectedTab != draggedTab) {
+                    performShutterHaptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+
                 showPreviewTransition()
             }
 
