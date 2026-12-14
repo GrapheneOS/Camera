@@ -52,7 +52,9 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderGalleryDelegateTest {
 
-    private val capturedItemSession = mockk<CapturedItemSession>(relaxed = true)
+    private val capturedItemSession = mockk<CapturedItemSession>(relaxed = true) {
+        every { lastCapturedItem } returns ITEM
+    }
 
     private val capturedItemRepository = mockk<CapturedItemRepository>()
 
@@ -164,13 +166,46 @@ class ViewfinderGalleryDelegateTest {
     }
 
     @Test
+    fun showRecordingThumbnail_thatFailsToLoad_clearsThePreviousOne() {
+        runTest {
+            val delegate = createDelegate(loadedThumbnail = { null })
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
+
+            delegate.showRecordingThumbnail(NEXT_ITEM)
+
+            assertEquals(ViewfinderThumbnail.Empty, gallery().thumbnail)
+        }
+    }
+
+    @Test
     fun showThumbnail_ofACapture_showsItAsCaptured() {
         runTest {
             val delegate = createDelegate()
 
-            delegate.showThumbnail(THUMBNAIL)
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
 
             assertTrue(gallery().thumbnail is ViewfinderThumbnail.Captured)
+        }
+    }
+
+    @Test
+    fun showThumbnail_ofAPhotoCapturedBeforeTheLastItem_isDropped() {
+        runTest {
+            every { capturedItemSession.lastCapturedItem } returns NEXT_ITEM
+            val delegate = createDelegate()
+
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
+
+            assertEquals(ViewfinderThumbnail.Loading, gallery().thumbnail)
         }
     }
 
@@ -195,9 +230,12 @@ class ViewfinderGalleryDelegateTest {
     @Test
     fun refreshThumbnail_withNothingCaptured_clearsIt() {
         runTest {
-            every { capturedItemSession.lastCapturedItem } returns null
             val delegate = createDelegate()
-            delegate.showThumbnail(THUMBNAIL)
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
+            every { capturedItemSession.lastCapturedItem } returns null
 
             delegate.refreshThumbnail()
 
@@ -209,9 +247,15 @@ class ViewfinderGalleryDelegateTest {
     fun showThumbnail_withoutOne_clearsTheThumbnailOfThePreviousCapture() {
         runTest {
             val delegate = createDelegate()
-            delegate.showThumbnail(THUMBNAIL)
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
 
-            delegate.showThumbnail(null)
+            delegate.showThumbnail(
+                thumbnail = null,
+                item = ITEM,
+            )
 
             assertNull(thumbnail())
         }
@@ -226,7 +270,10 @@ class ViewfinderGalleryDelegateTest {
             val captured = createBitmap(2, 2)
 
             delegate.refreshThumbnail()
-            delegate.showThumbnail(captured)
+            delegate.showThumbnail(
+                thumbnail = captured,
+                item = ITEM,
+            )
             loaded.complete(THUMBNAIL)
 
             assertSame(captured, thumbnail())
@@ -241,7 +288,10 @@ class ViewfinderGalleryDelegateTest {
             val delegate = createDelegate()
 
             delegate.openGallery()
-            delegate.showThumbnail(THUMBNAIL)
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
             delegate.openGallery()
 
             assertEquals(
@@ -303,9 +353,11 @@ class ViewfinderGalleryDelegateTest {
             val effects = collectEffects(stateHolder)
             val delegate = createDelegate()
 
-            every { capturedItemSession.lastCapturedItem } returns null
             delegate.shareLastCapturedItem()
-            every { capturedItemSession.lastCapturedItem } returns ITEM
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
             delegate.shareLastCapturedItem()
 
             assertEquals(

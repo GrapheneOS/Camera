@@ -24,6 +24,7 @@ sealed interface CapturedImageEvent {
 
     data class ThumbnailReady(
         val thumbnail: Bitmap?,
+        val item: CapturedItem,
     ) : CapturedImageEvent
 
     data class SaveFailed(

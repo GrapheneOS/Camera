@@ -12,6 +12,7 @@ import app.grapheneos.camera.domain.capture.model.PictureTakerState
 import app.grapheneos.camera.domain.capture.model.TakePictureRequest
 import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.capture.usecase.CaptureImage
+import app.grapheneos.camera.domain.capture.usecase.NotifyPictureSaveFailed
 import app.grapheneos.camera.domain.sound.usecase.PlayCameraSound
 import java.io.IOException
 import javax.inject.Inject
@@ -35,6 +36,8 @@ interface PictureTaker {
     /** The size the screen shows thumbnails at, or null while there is no screen to show them. */
     fun setThumbnailSize(size: ThumbnailSize?)
 
+    fun setScreenStarted(started: Boolean)
+
     /** Returns false, and takes nothing, while another picture is being taken. */
     fun take(request: TakePictureRequest): Boolean
 
@@ -45,6 +48,7 @@ internal class PictureTakerImpl @Inject constructor(
     private val captureImage: CaptureImage,
     private val capturedItemRepository: CapturedItemRepository,
     private val playCameraSound: PlayCameraSound,
+    private val notifyPictureSaveFailed: NotifyPictureSaveFailed,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
 ) : PictureTaker {
@@ -58,6 +62,8 @@ internal class PictureTakerImpl @Inject constructor(
     @Volatile
     private var thumbnailSize: ThumbnailSize? = null
 
+    private var isScreenStarted = false
+
     private var lastPictureId = 0
     private var lastThumbnailId = 0
     private var pendingPicture: PendingPicture? = null
@@ -65,6 +71,10 @@ internal class PictureTakerImpl @Inject constructor(
 
     override fun setThumbnailSize(size: ThumbnailSize?) {
         thumbnailSize = size
+    }
+
+    override fun setScreenStarted(started: Boolean) {
+        isScreenStarted = started
     }
 
     override fun take(request: TakePictureRequest): Boolean {
@@ -114,12 +124,7 @@ internal class PictureTakerImpl @Inject constructor(
             is CapturedImageEvent.CaptureFailed -> onCaptureFailed(picture, event)
             is CapturedImageEvent.ThumbnailReady -> onThumbnailReady(picture, event)
             is CapturedImageEvent.ThumbnailSkipped -> finishThumbnail(picture)
-
-            is CapturedImageEvent.SaveFailed -> {
-                finishThumbnail(picture)
-                _events.trySend(event)
-            }
-
+            is CapturedImageEvent.SaveFailed -> onSaveFailed(picture, event)
             is CapturedImageEvent.Saved -> {
                 storeLastCapturedItem(event.item)
                 _events.trySend(event)
@@ -151,6 +156,7 @@ internal class PictureTakerImpl @Inject constructor(
 
         when {
             picture.isCancelled -> Log.w(TAG, "a cancelled picture capture failed", event.cause)
+            !isScreenStarted -> Log.e(TAG, "unable to capture a picture", event.cause)
             else -> _events.trySend(event)
         }
     }
@@ -164,6 +170,24 @@ internal class PictureTakerImpl @Inject constructor(
         if (picture.id > lastThumbnailId) {
             lastThumbnailId = picture.id
             _events.trySend(event)
+        }
+    }
+
+    private fun onSaveFailed(
+        picture: PendingPicture,
+        event: CapturedImageEvent.SaveFailed,
+    ) {
+        finishThumbnail(picture)
+
+        when {
+            isScreenStarted -> _events.trySend(event)
+
+            else -> {
+                Log.e(TAG, "unable to save a picture", event.cause)
+                applicationScope.launch(mainDispatcher) {
+                    notifyPictureSaveFailed()
+                }
+            }
         }
     }
 

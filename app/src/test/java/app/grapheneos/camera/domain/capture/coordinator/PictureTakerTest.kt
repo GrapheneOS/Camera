@@ -13,6 +13,7 @@ import app.grapheneos.camera.domain.capture.model.PictureTakerState
 import app.grapheneos.camera.domain.capture.model.TakePictureRequest
 import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.capture.usecase.CaptureImage
+import app.grapheneos.camera.domain.capture.usecase.NotifyPictureSaveFailed
 import app.grapheneos.camera.domain.sound.usecase.PlayCameraSound
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -45,6 +46,7 @@ class PictureTakerTest {
 
     private val captureImage = mockk<CaptureImage>()
     private val playCameraSound = mockk<PlayCameraSound>(relaxed = true)
+    private val notifyPictureSaveFailed = mockk<NotifyPictureSaveFailed>(relaxed = true)
     private val capturedItemRepository = mockk<CapturedItemRepository>()
 
     private val onEvents = mutableListOf<(CapturedImageEvent) -> Unit>()
@@ -129,7 +131,10 @@ class PictureTakerTest {
         runTest {
             val taker = createTaker()
             val events = collectEvents(taker)
-            val thumbnail = CapturedImageEvent.ThumbnailReady(thumbnail = createBitmap(1, 1))
+            val thumbnail = CapturedImageEvent.ThumbnailReady(
+                thumbnail = createBitmap(1, 1),
+                item = ITEM,
+            )
             taker.take()
             emit(CapturedImageEvent.Captured)
 
@@ -159,6 +164,7 @@ class PictureTakerTest {
     fun aFailedSave_endsTheWaitAndIsHandedOn() {
         runTest {
             val taker = createTaker()
+            taker.setScreenStarted(true)
             val events = collectEvents(taker)
             val failure = CapturedImageEvent.SaveFailed(
                 cause = ImageSaverException(ImageSaverException.Place.FILE_WRITE),
@@ -171,6 +177,27 @@ class PictureTakerTest {
 
             assertEquals(PictureTakerState(), taker.state.value)
             assertEquals(failure, events.last())
+            coVerify(exactly = 0) { notifyPictureSaveFailed() }
+        }
+    }
+
+    @Test
+    fun aFailedSave_offScreen_isPostedAsANotification() {
+        runTest {
+            val taker = createTaker()
+            val events = collectEvents(taker)
+            taker.take()
+            emit(CapturedImageEvent.Captured)
+
+            emit(
+                CapturedImageEvent.SaveFailed(
+                    cause = ImageSaverException(ImageSaverException.Place.FILE_WRITE),
+                    alreadyReported = false,
+                ),
+            )
+
+            assertEquals(listOf(CapturedImageEvent.Captured), events)
+            coVerify(exactly = 1) { notifyPictureSaveFailed() }
         }
     }
 
@@ -183,10 +210,22 @@ class PictureTakerTest {
             taker.take()
             emit(CapturedImageEvent.Captured, picture = 1)
 
-            emit(CapturedImageEvent.ThumbnailReady(thumbnail = null), picture = 0)
+            emit(
+                CapturedImageEvent.ThumbnailReady(
+                    thumbnail = null,
+                    item = ITEM,
+                ),
+                picture = 0,
+            )
             assertEquals(PictureTakerState(isAwaitingThumbnail = true), taker.state.value)
 
-            emit(CapturedImageEvent.ThumbnailReady(thumbnail = null), picture = 1)
+            emit(
+                CapturedImageEvent.ThumbnailReady(
+                    thumbnail = null,
+                    item = ITEM,
+                ),
+                picture = 1,
+            )
             assertEquals(PictureTakerState(), taker.state.value)
         }
     }
@@ -196,8 +235,14 @@ class PictureTakerTest {
         runTest {
             val taker = createTaker()
             val events = collectEvents(taker)
-            val older = CapturedImageEvent.ThumbnailReady(thumbnail = createBitmap(1, 1))
-            val newer = CapturedImageEvent.ThumbnailReady(thumbnail = createBitmap(2, 2))
+            val older = CapturedImageEvent.ThumbnailReady(
+                thumbnail = createBitmap(1, 1),
+                item = ITEM,
+            )
+            val newer = CapturedImageEvent.ThumbnailReady(
+                thumbnail = createBitmap(2, 2),
+                item = ITEM,
+            )
             taker.take()
             emit(CapturedImageEvent.Captured, picture = 0)
             taker.take()
@@ -229,6 +274,7 @@ class PictureTakerTest {
     fun aFailedCapture_endsTheTakingAndIsHandedOn() {
         runTest {
             val taker = createTaker()
+            taker.setScreenStarted(true)
             val events = collectEvents(taker)
             val failure = CapturedImageEvent.CaptureFailed(
                 errorCode = 2,
@@ -240,6 +286,20 @@ class PictureTakerTest {
 
             assertEquals(PictureTakerState(), taker.state.value)
             assertEquals(listOf(failure), events)
+        }
+    }
+
+    @Test
+    fun aFailedCapture_offScreen_isKeptQuiet() {
+        runTest {
+            val taker = createTaker()
+            val events = collectEvents(taker)
+            taker.take()
+
+            emit(CapturedImageEvent.CaptureFailed(errorCode = 2, cause = IOException("no camera")))
+
+            assertEquals(PictureTakerState(), taker.state.value)
+            assertTrue(events.isEmpty())
         }
     }
 
@@ -315,6 +375,7 @@ class PictureTakerTest {
             captureImage = captureImage,
             capturedItemRepository = capturedItemRepository,
             playCameraSound = playCameraSound,
+            notifyPictureSaveFailed = notifyPictureSaveFailed,
             applicationScope = backgroundScope,
             mainDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
