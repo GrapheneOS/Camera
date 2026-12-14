@@ -247,6 +247,30 @@ class ModeSelectorTest {
     }
 
     @Test
+    fun modeSelector_dragThatCaughtASettleCanceled_finishesTheSettle() {
+        setContent()
+
+        withManualClock {
+            composeRule.onNodeWithText("Night Sight").performClick()
+            composeRule.mainClock.advanceTimeUntil { state.position > MID_GLIDE }
+            composeRule.onNodeWithTag(TAG).performTouchInput {
+                down(center)
+                moveBy(
+                    delta = Offset(x = -touchSlop - NUDGE, y = 0f),
+                    delayMillis = 0,
+                )
+                cancel()
+            }
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(listOf(2), settleStarts)
+            assertEquals(listOf(2), selections)
+            assertEquals(2f, state.position)
+        }
+    }
+
+    @Test
     fun modeSelector_selectedIndexChangedAfterADrag_isFollowed() {
         setContent()
 

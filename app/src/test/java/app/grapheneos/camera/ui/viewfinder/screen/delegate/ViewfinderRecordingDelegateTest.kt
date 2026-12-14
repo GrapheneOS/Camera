@@ -18,6 +18,7 @@ import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
@@ -471,6 +472,62 @@ class ViewfinderRecordingDelegateTest {
             delegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY)
             verify(exactly = 1) { videoRecorder.stop() }
             assertEquals(QuickVideoPhase.Released, recording().quickVideo)
+        }
+    }
+
+    @Test
+    fun releaseVolumeKey_holdingTheQuickVideo_stopsIt() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+            delegate.holdVolumeKey(VolumeKey.UP)
+
+            delegate.releaseVolumeKey(VolumeKey.UP)
+
+            verify(exactly = 1) { videoRecorder.stop() }
+            assertEquals(QuickVideoPhase.Released, recording().quickVideo)
+            assertNull(recording().heldVolumeKey)
+        }
+    }
+
+    @Test
+    fun releaseVolumeKey_ofTheOtherKey_keepsTheQuickVideoGoing() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+            delegate.holdVolumeKey(VolumeKey.UP)
+
+            delegate.releaseVolumeKey(VolumeKey.DOWN)
+
+            verify(exactly = 0) { videoRecorder.stop() }
+            assertEquals(VolumeKey.UP, recording().heldVolumeKey)
+            assertEquals(QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY), recording().quickVideo)
+        }
+    }
+
+    @Test
+    fun heldVolumeKey_outlivesAQuickVideoThatEndedAnotherWay() {
+        runTest {
+            val delegate = createDelegate()
+            allowQuickVideo()
+            delegate.holdVolumeKey(VolumeKey.UP)
+
+            recorderState.value = VideoRecordingState.Idle
+
+            assertNull(recording().quickVideo)
+            assertEquals(VolumeKey.UP, recording().heldVolumeKey)
+        }
+    }
+
+    @Test
+    fun holdVolumeKey_whereNoQuickVideoCanStart_holdsNothing() {
+        runTest {
+            val delegate = createDelegate()
+
+            delegate.holdVolumeKey(VolumeKey.UP)
+
+            verify(exactly = 0) { videoRecorder.prepare(any()) }
+            assertNull(recording().heldVolumeKey)
         }
     }
 

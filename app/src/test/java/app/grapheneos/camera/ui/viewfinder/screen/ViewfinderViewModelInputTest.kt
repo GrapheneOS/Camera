@@ -15,7 +15,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -94,12 +93,14 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(CaptureAction.VolumeKeyEvent.Pressed(VolumeKey.UP))
             viewModel.onAction(CaptureAction.VolumeKeyEvent.LongPressed(VolumeKey.UP))
-            verify(exactly = 1) { recordingDelegate.startQuickVideo(QuickVideoInput.VOLUME_KEY) }
+            verify(exactly = 1) { recordingDelegate.holdVolumeKey(VolumeKey.UP) }
 
-            setQuickVideo(QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY))
+            stateHolder.update {
+                it.copy(recording = it.recording.copy(heldVolumeKey = VolumeKey.UP))
+            }
             viewModel.onAction(CaptureAction.VolumeKeyEvent.Released(VolumeKey.UP))
 
-            verify(exactly = 1) { recordingDelegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY) }
+            verify(exactly = 1) { recordingDelegate.releaseVolumeKey(VolumeKey.UP) }
             verify(exactly = 0) { captureDelegate.takePicture() }
         }
     }
@@ -114,7 +115,7 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(CaptureAction.VolumeKeyEvent.LongPressed(VolumeKey.UP))
 
-            verify(exactly = 0) { recordingDelegate.startQuickVideo(any()) }
+            verify(exactly = 0) { recordingDelegate.holdVolumeKey(any()) }
         }
     }
 

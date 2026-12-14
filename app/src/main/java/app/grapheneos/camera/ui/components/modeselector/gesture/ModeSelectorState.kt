@@ -93,7 +93,6 @@ internal class ModeSelectorState(
             priority = dragPriority,
         ) {
             isDragging = true
-            settleRequest = null
             block()
         }
     }

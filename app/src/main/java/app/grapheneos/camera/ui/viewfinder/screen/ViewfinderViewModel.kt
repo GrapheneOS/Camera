@@ -48,7 +48,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeDirection
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.SwipeOutcome
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import dagger.assisted.Assisted
@@ -349,20 +348,21 @@ class ViewfinderViewModel @AssistedInject constructor(
     }
 
     private fun onVolumeKeyEvent(event: CaptureAction.VolumeKeyEvent) {
-        val isShutter = state.settings.volumeKeyAction == VolumeKeyAction.SHUTTER
+        if (state.settings.volumeKeyAction != VolumeKeyAction.SHUTTER) return
 
-        when {
-            !isShutter || event is CaptureAction.VolumeKeyEvent.Pressed -> Unit
+        when (event) {
+            is CaptureAction.VolumeKeyEvent.Pressed -> Unit
 
-            event is CaptureAction.VolumeKeyEvent.LongPressed -> {
-                recordingDelegate.startQuickVideo(QuickVideoInput.VOLUME_KEY)
+            is CaptureAction.VolumeKeyEvent.LongPressed -> {
+                recordingDelegate.holdVolumeKey(event.key)
             }
 
-            state.recording.quickVideo == QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY) -> {
-                recordingDelegate.releaseQuickVideo(QuickVideoInput.VOLUME_KEY)
+            is CaptureAction.VolumeKeyEvent.Released -> {
+                when (state.recording.heldVolumeKey) {
+                    null -> onCaptureKeyPressed()
+                    else -> recordingDelegate.releaseVolumeKey(event.key)
+                }
             }
-
-            else -> onCaptureKeyPressed()
         }
     }
 

@@ -11,6 +11,7 @@ import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
@@ -41,6 +42,9 @@ interface ViewfinderRecordingDelegate {
     fun startQuickVideo(input: QuickVideoInput)
     fun releaseQuickVideo(input: QuickVideoInput)
     fun lockQuickVideo()
+
+    fun holdVolumeKey(key: VolumeKey)
+    fun releaseVolumeKey(key: VolumeKey)
 
     fun onStartSoundPlayed(recordingId: Int)
 
@@ -146,6 +150,23 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
         if (state.recording.isHeldOnShutter()) {
             update { it.copy(quickVideo = QuickVideoPhase.Locked) }
         }
+    }
+
+    override fun holdVolumeKey(key: VolumeKey) {
+        if (state.recording.heldVolumeKey != null) return
+
+        startQuickVideo(QuickVideoInput.VOLUME_KEY)
+
+        if (state.recording.quickVideo == QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY)) {
+            update { it.copy(heldVolumeKey = key) }
+        }
+    }
+
+    override fun releaseVolumeKey(key: VolumeKey) {
+        if (state.recording.heldVolumeKey != key) return
+
+        update { it.copy(heldVolumeKey = null) }
+        releaseQuickVideo(QuickVideoInput.VOLUME_KEY)
     }
 
     override fun onStartSoundPlayed(recordingId: Int) {
