@@ -31,7 +31,8 @@ import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 
 /**
  * [onSettleStarted] is called as soon as the strip heads for a mode after a release or a tap, the
- * selected one included, before it has moved there.
+ * selected one included, before it has moved there. A drag that interrupts such a settle and is
+ * then canceled lets it finish.
  * [onModeSelected] is called once the strip has settled on another mode after a release or a tap;
  * the caller sets [selectedIndex] to it at once, since the strip animates to any other value.
  * [ModeSelectorState.settleNow] finishes a settle at once, for a capture, and so does leaving
