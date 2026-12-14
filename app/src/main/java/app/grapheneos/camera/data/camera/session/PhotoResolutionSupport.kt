@@ -71,16 +71,50 @@ internal class PhotoResolutionSupportImpl @Inject constructor() : PhotoResolutio
             .sortedByDescending { size -> size.width.toLong() * size.height }
     }
 
-    // CameraX counts a size as having an aspect ratio when it is within a 16-pixel alignment of
-    // it, as 4080x3072 is of 4:3, so an exact comparison would leave the largest sizes out.
+    // The same check as CameraX's AspectRatioUtil.hasMatchingAspectRatio, which isn't public API.
     private fun matches(
         size: Size,
         aspectRatio: AspectRatio,
     ): Boolean {
-        val sizeRatio = size.width.toFloat() / size.height
-        val ratio = aspectRatio.width.toFloat() / aspectRatio.height
+        val width = size.width
+        val height = size.height
+        val widthPerHeight = aspectRatio.width.toDouble() / aspectRatio.height
+        val isWidthAligned = width % ALIGNMENT == 0
+        val isHeightAligned = height % ALIGNMENT == 0
 
-        return abs(sizeRatio - ratio) <= ASPECT_RATIO_TOLERANCE
+        return when {
+            width.toLong() * aspectRatio.height == height.toLong() * aspectRatio.width -> true
+            width.toLong() * height < VGA_AREA -> false
+
+            isWidthAligned && isHeightAligned -> {
+                isWithinAlignment(
+                    side = width,
+                    sideFromRatio = (height - ALIGNMENT) * widthPerHeight,
+                ) || isWithinAlignment(
+                    side = height,
+                    sideFromRatio = (width - ALIGNMENT) / widthPerHeight,
+                )
+            }
+
+            isWidthAligned -> isWithinAlignment(
+                side = width,
+                sideFromRatio = height * widthPerHeight,
+            )
+
+            isHeightAligned -> isWithinAlignment(
+                side = height,
+                sideFromRatio = width / widthPerHeight,
+            )
+
+            else -> false
+        }
+    }
+
+    private fun isWithinAlignment(
+        side: Int,
+        sideFromRatio: Double,
+    ): Boolean {
+        return abs(side - sideFromRatio) < ALIGNMENT
     }
 
     private fun photoFormat(ultraHdr: Boolean): Int {
@@ -114,6 +148,7 @@ internal class PhotoResolutionSupportImpl @Inject constructor() : PhotoResolutio
     private companion object {
         const val TAG = "PhotoResolutionSupport"
         const val PIXELS_PER_MEGAPIXEL = 1_000_000.0
-        const val ASPECT_RATIO_TOLERANCE = 0.01f
+        const val ALIGNMENT = 16
+        const val VGA_AREA = 640L * 480
     }
 }

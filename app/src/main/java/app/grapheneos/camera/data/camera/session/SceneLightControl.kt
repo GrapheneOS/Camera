@@ -21,6 +21,8 @@ interface SceneLightControl {
 
     /** Keeps the video light or low light boost on while the flash mode asks for it. */
     fun setFlashMode(flashMode: FlashMode)
+
+    fun setVideoLightRequested(requested: Boolean)
 }
 
 internal class SceneLightControlImpl @Inject constructor(
@@ -46,11 +48,28 @@ internal class SceneLightControlImpl @Inject constructor(
 
     override fun setFlashMode(flashMode: FlashMode) {
         val attached = attachment ?: return
+
+        attached.flashMode = flashMode
+        applyLight(attached)
+    }
+
+    override fun setVideoLightRequested(requested: Boolean) {
+        val attached = attachment ?: return
+
+        attached.isVideoLightRequested = requested
+        applyLight(attached)
+    }
+
+    private fun applyLight(attached: Attachment) {
         val previousLight = attached.light
-        val light = lightFor(
-            flashMode = flashMode,
-            boundCamera = attached.boundCamera,
-        )
+        val light = when {
+            attached.isVideoLightRequested -> Light.VIDEO_LIGHT
+
+            else -> lightFor(
+                flashMode = attached.flashMode,
+                boundCamera = attached.boundCamera,
+            )
+        }
 
         if (light == previousLight) return
 
@@ -104,6 +123,8 @@ internal class SceneLightControlImpl @Inject constructor(
         val control: CameraControl,
         val boundCamera: BoundCamera,
     ) {
+        var flashMode = FlashMode.OFF
+        var isVideoLightRequested = false
         var light = Light.NONE
     }
 }

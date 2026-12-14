@@ -25,24 +25,24 @@ class VideoRecordingSessionTest {
     val temporaryFolder = TemporaryFolder()
 
     private val camera = MutableStateFlow<BoundCamera?>(null)
-    private val torchControl = mockk<TorchControl>(relaxed = true)
+    private val sceneLightControl = mockk<SceneLightControl>(relaxed = true)
     private val cameraSession = mockk<CameraSession>(relaxed = true)
     private val session = VideoRecordingSessionImpl(
         cameraSession = cameraSession,
         recordingEventMapper = mockk(relaxed = true),
         recordingPreparer = { _, _ -> mockk(relaxed = true) },
-        torchControl = torchControl,
+        sceneLightControl = sceneLightControl,
         mainDispatcher = StandardTestDispatcher(),
     )
 
     @Test
-    fun theLight_onTheBackLens_isTheTorch() {
+    fun theLight_onTheBackLens_isTheVideoLight() {
         camera.value = BACK_CAMERA
         startRecording()
 
         session.setLightEnabled(true)
 
-        verify { torchControl.enable(true) }
+        verify { sceneLightControl.setVideoLightRequested(true) }
         assertTrue(session.isLightEnabled.value)
     }
 
@@ -53,7 +53,7 @@ class VideoRecordingSessionTest {
 
         session.setLightEnabled(true)
 
-        verify(exactly = 0) { torchControl.enable(true) }
+        verify(exactly = 0) { sceneLightControl.setVideoLightRequested(true) }
         assertTrue(session.isLightEnabled.value)
     }
 

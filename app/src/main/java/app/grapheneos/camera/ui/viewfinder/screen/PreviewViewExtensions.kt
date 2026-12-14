@@ -1,6 +1,5 @@
 package app.grapheneos.camera.ui.viewfinder.screen
 
-import android.content.res.Configuration
 import android.view.Surface
 import androidx.camera.view.PreviewView
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -21,21 +20,12 @@ fun PreviewView.applyPreviewRatio(
     // Only whether the preview is sideways matters, and that is the same whether the display
     // rotation is added to the sensor orientation (front lens) or subtracted from it (rear lens).
     val rotation = sensorOrientationDegrees + displayRotationDegrees
-    val portraitWindow = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
     updateLayoutParams<ConstraintLayout.LayoutParams> {
-        val ratio = when {
+        // Large screens can give a window too short for the frame, and it then shows narrower
+        // instead of losing its bottom.
+        dimensionRatio = when {
             rotation % 180 == 0 -> "${aspectRatio.width}:${aspectRatio.height}"
             else -> "${aspectRatio.height}:${aspectRatio.width}"
-        }
-        // The overlay covers any excess height. Constraining both axes in portrait would narrow
-        // the preview before the overlay can cover it.
-        dimensionRatio = when {
-            portraitWindow -> "H,$ratio"
-            else -> ratio
-        }
-        bottomToBottom = when {
-            portraitWindow -> ConstraintLayout.LayoutParams.UNSET
-            else -> ConstraintLayout.LayoutParams.PARENT_ID
         }
     }
 }
