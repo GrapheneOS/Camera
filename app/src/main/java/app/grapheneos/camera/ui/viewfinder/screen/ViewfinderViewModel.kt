@@ -363,6 +363,10 @@ class ViewfinderViewModel @AssistedInject constructor(
                     else -> recordingDelegate.releaseVolumeKey(event.key)
                 }
             }
+
+            is CaptureAction.VolumeKeyEvent.Canceled -> {
+                recordingDelegate.releaseVolumeKey(event.key)
+            }
         }
     }
 

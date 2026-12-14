@@ -5,6 +5,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.PreviewOverlaysScreenMode
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction.ZoomKeyEvent
 import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderScreenModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction.VolumeKeyEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.VolumeKey
@@ -79,6 +80,28 @@ class CameraScreenKeyHandlerTest {
         verify(exactly = 1) { previewOverlays.onAction(ZoomKeyEvent.Released(ZoomKey.ZOOM_OUT)) }
     }
 
+    @Test
+    fun aKeyCanceledByLostFocus_isNotAPress() {
+        handler.onKeyUp(canceledKeyUp(keyCode = KeyEvent.KEYCODE_VOLUME_UP))
+        handler.onKeyUp(canceledKeyUp(keyCode = KeyEvent.KEYCODE_CAMERA))
+
+        verify(exactly = 1) { viewfinder.onAction(VolumeKeyEvent.Canceled(VolumeKey.UP)) }
+        verify(exactly = 0) { viewfinder.onAction(CaptureAction.CaptureKeyPressed) }
+        verify(exactly = 0) { viewfinder.onAction(ofType<VolumeKeyEvent.Released>()) }
+    }
+
+    @Test
+    fun aKeyReleasedAfterALongPress_isReleased() {
+        handler.onKeyUp(
+            canceledKeyUp(
+                keyCode = KeyEvent.KEYCODE_VOLUME_UP,
+                flags = KeyEvent.FLAG_CANCELED_LONG_PRESS,
+            ),
+        )
+
+        verify(exactly = 1) { viewfinder.onAction(VolumeKeyEvent.Released(VolumeKey.UP)) }
+    }
+
     private fun keyDown(
         keyCode: Int,
         repeatCount: Int = 0,
@@ -89,5 +112,12 @@ class CameraScreenKeyHandlerTest {
 
     private fun keyUp(keyCode: Int): KeyEvent {
         return KeyEvent(KeyEvent.ACTION_UP, keyCode)
+    }
+
+    private fun canceledKeyUp(
+        keyCode: Int,
+        flags: Int = 0,
+    ): KeyEvent {
+        return KeyEvent.changeFlags(keyUp(keyCode), KeyEvent.FLAG_CANCELED or flags)
     }
 }

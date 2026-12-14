@@ -71,13 +71,27 @@ internal class CameraScreenKeyHandlerImpl(
     override fun onKeyUp(event: KeyEvent) {
         val zoomKey = zoomKeyOf(event)
         val volumeKey = volumeKeyOf(event)
+        // A handled long press also marks the release as canceled, but only losing the window's
+        // focus while the key is down cancels the press itself.
+        val isFocusLost = event.isCanceled &&
+            event.flags and KeyEvent.FLAG_CANCELED_LONG_PRESS == 0
 
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_CAMERA -> viewfinder.onAction(CaptureAction.CaptureKeyPressed)
-            KeyEvent.KEYCODE_FOCUS -> previewOverlays.onAction(FocusAction.FocusKeyPressed)
+        when {
+            isFocusLost -> Unit
+            event.keyCode == KeyEvent.KEYCODE_CAMERA -> {
+                viewfinder.onAction(CaptureAction.CaptureKeyPressed)
+            }
+            event.keyCode == KeyEvent.KEYCODE_FOCUS -> {
+                previewOverlays.onAction(FocusAction.FocusKeyPressed)
+            }
         }
         if (volumeKey != null && handlesVolumeKeys()) {
-            viewfinder.onAction(VolumeKeyEvent.Released(volumeKey))
+            viewfinder.onAction(
+                when {
+                    isFocusLost -> VolumeKeyEvent.Canceled(volumeKey)
+                    else -> VolumeKeyEvent.Released(volumeKey)
+                },
+            )
         }
         // Not checked with handles(event): Ctrl may already be up when the key is released.
         if (zoomKey != null) {
