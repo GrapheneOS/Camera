@@ -87,25 +87,20 @@ internal class ImageSaver @AssistedInject constructor(
     }
 
     private suspend fun saveImage() {
-        val processedJpegBytes = try {
-            processAndStore()
+        try {
+            val processedJpegBytes = processJpeg()
+            val item = storeJpeg(processedJpegBytes)
+
+            enqueueThumbnail(
+                processedJpegBytes = processedJpegBytes,
+                item = item,
+            )
         } catch (e: ImageSaverException) {
             handleError(e)
-            return
-        }
-
-        when (val size = thumbnailSize()) {
-            null -> emitOnMainThread(CapturedImageEvent.ThumbnailSkipped)
-            else -> pipeline.enqueueThumbnail {
-                generateThumbnail(
-                    processedJpegBytes = processedJpegBytes,
-                    size = size,
-                )
-            }
         }
     }
 
-    private suspend fun processAndStore(): ByteArray {
+    private fun processJpeg(): ByteArray {
         val jpeg = requireNotNull(capturedJpeg)
         val jpegBytes = when (jpeg.cropRect) {
             null -> jpeg.jpegBytes
@@ -117,8 +112,10 @@ internal class ImageSaver @AssistedInject constructor(
             }
         }
 
-        val processedJpegBytes = processExif(jpeg, jpegBytes)
+        return processExif(jpeg, jpegBytes)
+    }
 
+    private suspend fun storeJpeg(processedJpegBytes: ByteArray): CapturedItem {
         val startOfWriting = timestamp()
 
         val result = storeCapturedImage(
@@ -136,7 +133,7 @@ internal class ImageSaver @AssistedInject constructor(
         val capturedItem = CapturedItem(CapturedItemType.IMAGE, dateString(), uri)
         emitOnMainThread(CapturedImageEvent.Saved(item = capturedItem))
 
-        return processedJpegBytes
+        return capturedItem
     }
 
     private fun processExif(
@@ -187,8 +184,25 @@ internal class ImageSaver @AssistedInject constructor(
         }
     }
 
+    private fun enqueueThumbnail(
+        processedJpegBytes: ByteArray,
+        item: CapturedItem,
+    ) {
+        when (val size = thumbnailSize()) {
+            null -> emitOnMainThread(CapturedImageEvent.ThumbnailSkipped)
+            else -> pipeline.enqueueThumbnail {
+                generateThumbnail(
+                    processedJpegBytes = processedJpegBytes,
+                    item = item,
+                    size = size,
+                )
+            }
+        }
+    }
+
     private fun generateThumbnail(
         processedJpegBytes: ByteArray,
+        item: CapturedItem,
         size: ThumbnailSize,
     ) {
         val source = ImageDecoder.createSource(ByteBuffer.wrap(processedJpegBytes))
@@ -203,7 +217,12 @@ internal class ImageSaver @AssistedInject constructor(
             Log.w(TAG, "unable to generate a thumbnail", e)
             null
         }
-        emitOnMainThread(CapturedImageEvent.ThumbnailReady(thumbnail = bitmap))
+        emitOnMainThread(
+            CapturedImageEvent.ThumbnailReady(
+                thumbnail = bitmap,
+                item = item,
+            ),
+        )
     }
 
     private fun handleError(exception: ImageSaverException) {

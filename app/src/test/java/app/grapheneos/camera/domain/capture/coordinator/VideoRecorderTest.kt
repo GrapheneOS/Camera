@@ -340,6 +340,26 @@ class VideoRecorderTest {
     }
 
     @Test
+    fun finalized_isIdleOnceAnOutputPublishedWithoutWaitingIsSaved() {
+        runTest {
+            val recorder = createRecorder()
+            val statesWhenSaved = mutableListOf<VideoRecordingState>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                recorder.events.collect { event ->
+                    if (event is RecordedVideoEvent.Saved) {
+                        statesWhenSaved += recorder.state.value
+                    }
+                }
+            }
+            val onEvent = startRecording(recorder)
+
+            onEvent(RecordingEvent.Finalized(outcome = RecordingOutcome.Saved))
+
+            assertEquals(listOf(VideoRecordingState.Idle), statesWhenSaved)
+        }
+    }
+
+    @Test
     fun finalized_storesTheRecordingAsTheLastCaptureWithNobodyListening() {
         runTest {
             val recorder = createRecorder()

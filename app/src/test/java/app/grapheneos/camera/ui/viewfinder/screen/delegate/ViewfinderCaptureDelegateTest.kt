@@ -20,7 +20,6 @@ import app.grapheneos.camera.domain.capture.model.TakePictureRequest
 import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.domain.capture.usecase.CapturePreviewImage
-import app.grapheneos.camera.domain.capture.usecase.NotifyPictureSaveFailed
 import app.grapheneos.camera.domain.capture.usecase.StoreCapturedPreview
 import app.grapheneos.camera.testutil.collectEffects
 import app.grapheneos.camera.testutil.collectNavEvents
@@ -42,6 +41,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
 import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -94,7 +94,6 @@ class ViewfinderCaptureDelegateTest {
 
     private val capturePreviewImage = mockk<CapturePreviewImage>()
     private val storeCapturedPreview = mockk<StoreCapturedPreview>()
-    private val notifyPictureSaveFailed = mockk<NotifyPictureSaveFailed>(relaxed = true)
 
     private val stateHolder = viewfinderStateHolder(mode = CameraMode.VIDEO)
 
@@ -430,13 +429,29 @@ class ViewfinderCaptureDelegateTest {
             val events = collectEvents(delegate)
             val thumbnail = createBitmap(1, 1)
 
-            pictureEvents.emit(CapturedImageEvent.ThumbnailReady(thumbnail = thumbnail))
-            pictureEvents.emit(CapturedImageEvent.ThumbnailReady(thumbnail = null))
+            pictureEvents.emit(
+                CapturedImageEvent.ThumbnailReady(
+                    thumbnail = thumbnail,
+                    item = ITEM,
+                ),
+            )
+            pictureEvents.emit(
+                CapturedImageEvent.ThumbnailReady(
+                    thumbnail = null,
+                    item = ITEM,
+                ),
+            )
 
             assertEquals(
                 listOf(
-                    ViewfinderCaptureEvent.ThumbnailReady(thumbnail),
-                    ViewfinderCaptureEvent.ThumbnailReady(thumbnail = null),
+                    ViewfinderCaptureEvent.ThumbnailReady(
+                        thumbnail = thumbnail,
+                        item = ITEM,
+                    ),
+                    ViewfinderCaptureEvent.ThumbnailReady(
+                        thumbnail = null,
+                        item = ITEM,
+                    ),
                 ),
                 events,
             )
@@ -475,11 +490,10 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
-    fun captureFailed_onScreen_reportsTheFailure() {
+    fun captureFailed_reportsTheFailure() {
         runTest {
-            val delegate = createDelegate()
+            createDelegate()
             val cause = IOException("no camera")
-            delegate.onScreenStarted()
 
             pictureEvents.emit(
                 CapturedImageEvent.CaptureFailed(errorCode = CAPTURE_ERROR_CODE, cause = cause),
@@ -498,45 +512,22 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
-    fun captureFailed_offScreen_isNotReported() {
+    fun saveFailed_reportsTheStageThatFailed() {
         runTest {
-            val delegate = createDelegate()
-            val effects = collectEffects(stateHolder)
-            delegate.onScreenStarted()
-            delegate.onScreenStopped()
-
-            pictureEvents.emit(
-                CapturedImageEvent.CaptureFailed(
-                    errorCode = CAPTURE_ERROR_CODE,
-                    cause = IOException("no camera"),
-                ),
-            )
-
-            assertTrue(effects.isEmpty())
-            assertNull(stateHolder.state.value.dialog)
-        }
-    }
-
-    @Test
-    fun saveFailed_onScreen_reportsTheStageThatFailed() {
-        runTest {
-            val delegate = createDelegate()
-            delegate.onScreenStarted()
+            createDelegate()
 
             pictureEvents.emit(saveFailure(alreadyReported = false))
 
             val failure = stateHolder.state.value.dialog as ViewfinderDialog.PictureFailure
             assertEquals(PictureFailureCause.Save(stage = SAVE_FAILURE_STAGE), failure.cause)
-            coVerify(exactly = 0) { notifyPictureSaveFailed() }
         }
     }
 
     @Test
     fun saveFailed_alreadyReported_isOnlyMentioned() {
         runTest {
-            val delegate = createDelegate()
+            createDelegate()
             val effects = collectEffects(stateHolder)
-            delegate.onScreenStarted()
 
             pictureEvents.emit(saveFailure(alreadyReported = true))
 
@@ -546,15 +537,17 @@ class ViewfinderCaptureDelegateTest {
     }
 
     @Test
-    fun saveFailed_offScreen_postsANotificationInstead() {
+    fun screenStartedAndStopped_reachThePictureTaker() {
         runTest {
-            createDelegate()
-            val effects = collectEffects(stateHolder)
+            val delegate = createDelegate()
 
-            pictureEvents.emit(saveFailure(alreadyReported = false))
+            delegate.onScreenStarted()
+            delegate.onScreenStopped()
 
-            coVerify(exactly = 1) { notifyPictureSaveFailed() }
-            assertTrue(effects.isEmpty())
+            verifyOrder {
+                pictureTaker.setScreenStarted(true)
+                pictureTaker.setScreenStarted(false)
+            }
         }
     }
 
@@ -675,7 +668,6 @@ class ViewfinderCaptureDelegateTest {
             selfTimer = selfTimer,
             capturePreviewImage = capturePreviewImage,
             storeCapturedPreview = storeCapturedPreview,
-            notifyPictureSaveFailed = notifyPictureSaveFailed,
             applicationScope = backgroundScope,
             mainDispatcher = dispatcher,
             defaultDispatcher = dispatcher,

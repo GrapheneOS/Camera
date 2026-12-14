@@ -313,6 +313,12 @@ internal class VideoRecorderImpl @Inject constructor(
         recording: PendingRecording,
         outcome: RecordingOutcome,
     ) {
+        if (recording === pendingRecording) {
+            pendingRecording = null
+            _state.value = VideoRecordingState.Idle
+            _events.trySend(RecordedVideoEvent.Finished(outcome = outcome))
+        }
+
         when {
             recording.phase == Phase.CANCELLED -> {
                 discardOutput(recording.output)
@@ -327,12 +333,6 @@ internal class VideoRecorderImpl @Inject constructor(
                 playStopSound()
                 discardOutput(recording.output)
             }
-        }
-
-        if (recording === pendingRecording) {
-            pendingRecording = null
-            _state.value = VideoRecordingState.Idle
-            _events.trySend(RecordedVideoEvent.Finished(outcome = outcome))
         }
     }
 

@@ -42,7 +42,10 @@ interface ViewfinderGalleryDelegate {
 
     fun showRecordingThumbnail(item: CapturedItem)
 
-    fun showThumbnail(thumbnail: Bitmap?)
+    fun showThumbnail(
+        thumbnail: Bitmap?,
+        item: CapturedItem,
+    )
 
     fun recordCapturedItem(item: CapturedItem)
 
@@ -135,28 +138,26 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
             val bitmap = loadBitmap(
                 item = item,
                 size = thumbnailSize,
-            ) ?: return@launch
+            )
 
-            setThumbnail(
-                ViewfinderThumbnail.Captured(
-                    bitmap = bitmap,
-                    item = item,
-                ),
+            setCapturedThumbnail(
+                bitmap = bitmap,
+                item = item,
             )
         }
     }
 
-    override fun showThumbnail(thumbnail: Bitmap?) {
+    override fun showThumbnail(
+        thumbnail: Bitmap?,
+        item: CapturedItem,
+    ) {
+        if (item != capturedItemSession.lastCapturedItem) return
+
         thumbnailLoad?.cancel()
 
-        setThumbnail(
-            when (thumbnail) {
-                null -> ViewfinderThumbnail.Empty
-                else -> ViewfinderThumbnail.Captured(
-                    bitmap = thumbnail,
-                    item = capturedItemSession.lastCapturedItem,
-                )
-            },
+        setCapturedThumbnail(
+            bitmap = thumbnail,
+            item = item,
         )
     }
 
@@ -172,9 +173,7 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
 
     override fun openGallery() {
         val gallery = state.gallery
-        // A loaded thumbnail is what proves the last captured item is still accessible.
-        val lastCapturedItem = capturedItemSession.lastCapturedItem
-            .takeIf { gallery.thumbnail is ViewfinderThumbnail.Shown }
+        val lastCapturedItem = accessibleLastCapturedItem()
 
         when {
             !entryPoint.isSecureSession -> stateHolder.postNavEvent(
@@ -195,19 +194,19 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
     }
 
     override fun shareLastCapturedItem() {
-        val item = capturedItemSession.lastCapturedItem
+        val lastCapturedItem = accessibleLastCapturedItem()
 
         val effect = when {
             entryPoint.isSecureSession -> {
                 Effect.ShowMessage(R.string.sharing_not_allowed)
             }
 
-            item == null -> {
+            lastCapturedItem == null -> {
                 Effect.ShowMessage(R.string.please_wait_for_image_to_get_captured_before_sharing)
             }
 
             else -> {
-                Effect.ShareCapturedItem(item)
+                Effect.ShareCapturedItem(lastCapturedItem)
             }
         }
 
@@ -221,6 +220,12 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
         }
     }
 
+    // A loaded thumbnail is what proves the last captured item is still accessible.
+    private fun accessibleLastCapturedItem(): CapturedItem? {
+        return capturedItemSession.lastCapturedItem
+            .takeIf { state.gallery.thumbnail is ViewfinderThumbnail.Shown }
+    }
+
     private suspend fun loadBitmap(
         item: CapturedItem,
         size: ThumbnailSize,
@@ -229,6 +234,21 @@ internal class ViewfinderGalleryDelegateImpl @Inject constructor(
             item = item,
             targetWidth = size.width,
             targetHeight = size.height,
+        )
+    }
+
+    private fun setCapturedThumbnail(
+        bitmap: Bitmap?,
+        item: CapturedItem,
+    ) {
+        setThumbnail(
+            when (bitmap) {
+                null -> ViewfinderThumbnail.Empty
+                else -> ViewfinderThumbnail.Captured(
+                    bitmap = bitmap,
+                    item = item,
+                )
+            },
         )
     }
 

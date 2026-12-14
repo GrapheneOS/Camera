@@ -403,7 +403,10 @@ class ViewfinderViewModel @AssistedInject constructor(
             }
 
             is ViewfinderCaptureEvent.ThumbnailReady -> {
-                galleryDelegate.showThumbnail(event.thumbnail)
+                galleryDelegate.showThumbnail(
+                    thumbnail = event.thumbnail,
+                    item = event.item,
+                )
             }
         }
     }

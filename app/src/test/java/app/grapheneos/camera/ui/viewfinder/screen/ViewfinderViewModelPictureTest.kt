@@ -221,9 +221,19 @@ class ViewfinderViewModelPictureTest : ViewfinderViewModelTestBase() {
         runTest {
             createViewModel()
 
-            captureEvents.emit(ViewfinderCaptureEvent.ThumbnailReady(thumbnail = THUMBNAIL))
+            captureEvents.emit(
+                ViewfinderCaptureEvent.ThumbnailReady(
+                    thumbnail = THUMBNAIL,
+                    item = ITEM,
+                ),
+            )
 
-            verify(exactly = 1) { galleryDelegate.showThumbnail(THUMBNAIL) }
+            verify(exactly = 1) {
+                galleryDelegate.showThumbnail(
+                    thumbnail = THUMBNAIL,
+                    item = ITEM,
+                )
+            }
         }
     }
 
@@ -231,15 +241,9 @@ class ViewfinderViewModelPictureTest : ViewfinderViewModelTestBase() {
     fun saved_recordsTheItem() {
         runTest {
             createViewModel()
-            val item = CapturedItem(
-                type = CapturedItemType.IMAGE,
-                dateString = "20260920_120000_000",
-                uri = Uri.EMPTY,
-            )
+            captureEvents.emit(ViewfinderCaptureEvent.Saved(item = ITEM))
 
-            captureEvents.emit(ViewfinderCaptureEvent.Saved(item = item))
-
-            verify(exactly = 1) { galleryDelegate.recordCapturedItem(item) }
+            verify(exactly = 1) { galleryDelegate.recordCapturedItem(ITEM) }
         }
     }
 
@@ -271,6 +275,11 @@ class ViewfinderViewModelPictureTest : ViewfinderViewModelTestBase() {
 
     private companion object {
         val THUMBNAIL: Bitmap = createBitmap(1, 1)
+        val ITEM = CapturedItem(
+            type = CapturedItemType.IMAGE,
+            dateString = "20260920_120000_000",
+            uri = Uri.EMPTY,
+        )
         val OUTPUT_URI: Uri = Uri.parse("content://com.example.app/images/1")
     }
 }

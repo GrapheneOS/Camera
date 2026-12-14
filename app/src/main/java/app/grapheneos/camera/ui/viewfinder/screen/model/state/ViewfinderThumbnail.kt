@@ -11,7 +11,7 @@ sealed interface ViewfinderThumbnail {
 
     sealed interface Shown : ViewfinderThumbnail {
         val bitmap: Bitmap
-        val item: CapturedItem?
+        val item: CapturedItem
     }
 
     data class Stored(
@@ -21,6 +21,6 @@ sealed interface ViewfinderThumbnail {
 
     data class Captured(
         override val bitmap: Bitmap,
-        override val item: CapturedItem?,
+        override val item: CapturedItem,
     ) : Shown
 }

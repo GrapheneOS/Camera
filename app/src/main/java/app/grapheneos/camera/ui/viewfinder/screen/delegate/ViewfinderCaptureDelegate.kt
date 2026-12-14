@@ -16,7 +16,6 @@ import app.grapheneos.camera.domain.capture.model.CapturePreviewResult
 import app.grapheneos.camera.domain.capture.model.CapturedImageEvent
 import app.grapheneos.camera.domain.capture.model.TakePictureRequest
 import app.grapheneos.camera.domain.capture.usecase.CapturePreviewImage
-import app.grapheneos.camera.domain.capture.usecase.NotifyPictureSaveFailed
 import app.grapheneos.camera.domain.capture.usecase.StoreCapturedPreview
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderHost
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
@@ -79,7 +78,6 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     private val selfTimer: SelfTimer,
     private val capturePreviewImage: CapturePreviewImage,
     private val storeCapturedPreview: StoreCapturedPreview,
-    private val notifyPictureSaveFailed: NotifyPictureSaveFailed,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -99,7 +97,6 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     override val captureEvents: Flow<ViewfinderCaptureEvent> = _captureEvents.receiveAsFlow()
 
     private var host: ViewfinderHost? = null
-    private var isScreenStarted = false
 
     override fun bind(
         scope: CoroutineScope,
@@ -130,11 +127,11 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     }
 
     override fun onScreenStarted() {
-        isScreenStarted = true
+        pictureTaker.setScreenStarted(true)
     }
 
     override fun onScreenStopped() {
-        isScreenStarted = false
+        pictureTaker.setScreenStarted(false)
     }
 
     override fun onScreenDestroyed() {
@@ -249,7 +246,12 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
             }
 
             is CapturedImageEvent.ThumbnailReady -> {
-                _captureEvents.trySend(ViewfinderCaptureEvent.ThumbnailReady(event.thumbnail))
+                _captureEvents.trySend(
+                    ViewfinderCaptureEvent.ThumbnailReady(
+                        thumbnail = event.thumbnail,
+                        item = event.item,
+                    ),
+                )
             }
 
             is CapturedImageEvent.StorageLocationNotFound -> {
@@ -269,8 +271,6 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
     private fun onPictureCaptureFailed(event: CapturedImageEvent.CaptureFailed) {
         Log.e(TAG, "unable to capture a picture", event.cause)
 
-        if (!isScreenStarted) return
-
         showDialog(
             ViewfinderDialog.PictureFailure(
                 cause = PictureFailureCause.Capture(errorCode = event.errorCode),
@@ -283,12 +283,6 @@ internal class ViewfinderCaptureDelegateImpl @Inject constructor(
         Log.e(TAG, "unable to save a picture", event.cause)
 
         when {
-            !isScreenStarted -> {
-                applicationScope.launch(mainDispatcher) {
-                    notifyPictureSaveFailed()
-                }
-            }
-
             event.alreadyReported -> {
                 postEffect(Effect.ShowMessage(R.string.unable_to_save_image))
             }
