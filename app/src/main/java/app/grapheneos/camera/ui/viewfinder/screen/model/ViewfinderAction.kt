@@ -96,6 +96,10 @@ sealed interface ViewfinderAction {
             data class Released(
                 override val key: VolumeKey,
             ) : VolumeKeyEvent
+
+            data class Canceled(
+                override val key: VolumeKey,
+            ) : VolumeKeyEvent
         }
     }
 

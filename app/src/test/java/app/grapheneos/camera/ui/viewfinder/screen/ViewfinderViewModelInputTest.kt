@@ -106,6 +106,22 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
+    fun volumeKeyCanceled_takesNoPicture() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(settings = CameraSettings(volumeKeyAction = VolumeKeyAction.SHUTTER))
+            }
+
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.Pressed(VolumeKey.UP))
+            viewModel.onAction(CaptureAction.VolumeKeyEvent.Canceled(VolumeKey.UP))
+
+            verify(exactly = 1) { recordingDelegate.releaseVolumeKey(VolumeKey.UP) }
+            verify(exactly = 0) { captureDelegate.takePicture() }
+        }
+    }
+
+    @Test
     fun volumeKeyHeld_withTheZoomSetting_recordsNothing() {
         runTest {
             val viewModel = createViewModel()
