@@ -47,7 +47,7 @@ internal class VideoRecordingSessionImpl @Inject constructor(
     private val cameraSession: CameraSession,
     private val recordingEventMapper: RecordingEventMapper,
     private val recordingPreparer: RecordingPreparer,
-    private val torchControl: TorchControl,
+    private val sceneLightControl: SceneLightControl,
     @MainImmediateDispatcher mainDispatcher: CoroutineDispatcher,
 ) : VideoRecordingSession {
 
@@ -114,7 +114,7 @@ internal class VideoRecordingSessionImpl @Inject constructor(
         if (recording == null) return
 
         if (cameraSession.boundCamera.value?.recordingLight() == FlashMode.ON) {
-            torchControl.enable(enabled)
+            sceneLightControl.setVideoLightRequested(enabled)
         }
 
         _isLightEnabled.value = enabled
@@ -139,7 +139,7 @@ internal class VideoRecordingSessionImpl @Inject constructor(
 
     private fun disableLight() {
         if (_isLightEnabled.value) {
-            torchControl.enable(false)
+            sceneLightControl.setVideoLightRequested(false)
             _isLightEnabled.value = false
         }
     }

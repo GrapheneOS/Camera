@@ -123,6 +123,31 @@ class SceneLightControlTest {
         verify(exactly = 2) { cameraControl.enableTorch(true) }
     }
 
+    @Test
+    fun videoLightRequested_inPhotoMode_lightsTheTorchAndPutsItOutAgain() {
+        attach(PHOTO_CAMERA)
+
+        sceneLightControl.setVideoLightRequested(true)
+        sceneLightControl.setVideoLightRequested(false)
+
+        verifyOrder {
+            cameraControl.enableTorch(true)
+            cameraControl.enableTorch(false)
+        }
+    }
+
+    @Test
+    fun videoLightRequested_overLowLightBoost_bringsTheBoostBackAfterwards() {
+        attach(PHOTO_CAMERA)
+        sceneLightControl.setFlashMode(FlashMode.LOW_LIGHT_BOOST)
+        sceneLightControl.setVideoLightRequested(true)
+        lowLightBoostOff.set(null)
+
+        sceneLightControl.setVideoLightRequested(false)
+
+        verify(exactly = 2) { cameraControl.enableLowLightBoostAsync(true) }
+    }
+
     private fun attach(boundCamera: BoundCamera) {
         sceneLightControl.attach(
             control = cameraControl,
