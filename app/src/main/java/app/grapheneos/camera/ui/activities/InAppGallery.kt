@@ -658,35 +658,30 @@ class InAppGallery : AppCompatActivity() {
         val intent = this.intent
 
         val showVideosOnly = intent.getBooleanExtra(INTENT_KEY_VIDEO_ONLY_MODE, false)
-        val listOfSecureModeCapturedItems = getParcelableArrayListExtra<CapturedItem>(
-            intent, INTENT_KEY_LIST_OF_SECURE_MODE_CAPTURED_ITEMS
-        )
+        val secureFileKeys = if (isSecureMode) {
+            getParcelableArrayListExtra<CapturedItem>(
+                intent, INTENT_KEY_LIST_OF_SECURE_MODE_CAPTURED_ITEMS
+            ).orEmpty().mapTo(HashSet()) { CapturedItems.fileKey(it.uri) }
+        } else {
+            null
+        }
 
         asyncLoaderOfCapturedItems.execute {
-            val unprocessedItems: List<CapturedItem> = try {
-                CapturedItems.get(this)
+            val listing = try {
+                CapturedItems.list(this)
             } catch (_: InterruptedException) {
-                // activity was destroyed and exectutor.shutdownNow() was called, which interrupts
-                // executor threads
+                // The activity was destroyed and shut down the executor.
                 return@execute
             }
-            val setOfSecureModeCapturedItems = listOfSecureModeCapturedItems?.toHashSet()
-            val items = ArrayList<CapturedItem>(unprocessedItems.size)
-
-            unprocessedItems.forEach { item ->
-                if (showVideosOnly) {
-                    if (item.type != ITEM_TYPE_VIDEO) {
-                        return@forEach
-                    }
-                }
-
-                setOfSecureModeCapturedItems?.let {
-                    if (!it.contains(item)) {
-                        return@forEach
-                    }
-                }
-
-                items.add(item)
+            val visibleItems = if (secureFileKeys == null) {
+                listing.items
+            } else {
+                // Match files before deduplicating by timestamp, which can hide a session capture
+                // behind an older namesake in another folder.
+                listing.files.filter { CapturedItems.fileKey(it.uri) in secureFileKeys }.distinct()
+            }
+            val items = visibleItems.filterTo(ArrayList(visibleItems.size)) {
+                !showVideosOnly || it.type == ITEM_TYPE_VIDEO
             }
             items.sortByDescending { it.dateString }
 
@@ -697,7 +692,9 @@ class InAppGallery : AppCompatActivity() {
             val lastCapturedItem =
                 getParcelableExtra<CapturedItem>(intent, INTENT_KEY_LAST_CAPTURED_ITEM)
 
-            if (lastCapturedItem != null) {
+            if (lastCapturedItem != null &&
+                (secureFileKeys == null || CapturedItems.fileKey(lastCapturedItem.uri) in secureFileKeys)
+            ) {
                 val list = ArrayList<CapturedItem>()
                 list.add(lastCapturedItem)
                 GallerySliderAdapter(this, list).let {
