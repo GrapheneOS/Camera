@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -85,7 +86,7 @@ open class MoreSettings : AppCompatActivity(), TextView.OnEditorActionListener {
         binding = MoreSettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val showStorageSettings = this !is MoreSettingsSecure
+        val isSecureSession = this is MoreSettingsSecure
 
         val sIAPToggle = binding.saveImageAsPreviewToggle
 
@@ -196,6 +197,21 @@ open class MoreSettings : AppCompatActivity(), TextView.OnEditorActionListener {
             csSwitch.performClick()
         }
 
+        val recentsSetting = binding.hidePreviewInRecentsSetting
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isSecureSession) {
+            val recentsToggle = binding.hidePreviewInRecentsSwitch
+            recentsToggle.isChecked = camConfig.hidePreviewInRecents
+            recentsToggle.setOnClickListener {
+                camConfig.hidePreviewInRecents = recentsToggle.isChecked
+            }
+
+            recentsSetting.setOnClickListener {
+                recentsToggle.performClick()
+            }
+        } else {
+            recentsSetting.visibility = View.GONE
+        }
+
         val sIAPSetting = binding.saveImageAsPreviewSetting
         sIAPSetting.setOnClickListener {
             sIAPToggle.performClick()
@@ -248,7 +264,7 @@ open class MoreSettings : AppCompatActivity(), TextView.OnEditorActionListener {
             highResToggle.performClick()
         }
 
-        if (!showStorageSettings) {
+        if (isSecureSession) {
             binding.storageLocationSettings.visibility = View.GONE
         }
 
