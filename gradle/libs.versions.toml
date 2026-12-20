@@ -6,7 +6,7 @@ ksp = "2.3.15"
 appcompat = "1.8.0"
 camerax = "1.7.0"
 constraintlayout = "2.2.2"
-coreKtx = "1.19.1"
+coreKtx = "1.20.0"
 material = "1.14.0"
 zxing = "3.6.0"
 
