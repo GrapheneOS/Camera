@@ -99,6 +99,7 @@ internal class GalleryEffectHandlerImpl(
     private fun openMap(location: GeoCoordinates) {
         val coordinates = "${location.latitude},${location.longitude}"
         val intent = Intent(Intent.ACTION_VIEW, "geo:$coordinates?q=$coordinates".toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         try {
             activity.startActivity(intent)

@@ -5,10 +5,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.components.levelindicator.model.LevelIndicatorMode
@@ -24,6 +30,7 @@ private val SHADOW_RADIUS = 1.dp
  * @param roll how far the horizon is turned clockwise, in degrees; pointed up or down, the
  * direction the phone leans in.
  * @param pitch how far the camera points above the horizon, in degrees, 90 pointing straight up.
+ * @param alpha The opacity from 0 to 1; haptics only run at full opacity.
  */
 @Composable
 internal fun LevelIndicator(
@@ -31,6 +38,7 @@ internal fun LevelIndicator(
     roll: () -> Float,
     pitch: () -> Float,
     modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
     colors: LevelIndicatorColors = LevelIndicatorColors.fromTheme(),
 ) {
     val rotation = LocalContentRotation.current
@@ -39,14 +47,24 @@ internal fun LevelIndicator(
         roll = roll,
         pitch = pitch,
     )
+    val currentAlpha by rememberUpdatedState(alpha)
+    val isOpaque by remember { derivedStateOf { currentAlpha() == 1f } }
     val labels = rememberLevelIndicatorLabels(
         shadowColor = colors.shadowColor,
         shadowRadius = SHADOW_RADIUS,
     )
 
+    if (isOpaque) {
+        LevelIndicatorHapticEffect(motion = motion)
+    }
+
     Spacer(
         modifier = modifier
             .size(size = LEVEL_LINE_LENGTH)
+            .graphicsLayer {
+                this.alpha = currentAlpha()
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
             .drawWithCache {
                 val paint = LevelPaint(
                     shadowColor = colors.shadowColor,

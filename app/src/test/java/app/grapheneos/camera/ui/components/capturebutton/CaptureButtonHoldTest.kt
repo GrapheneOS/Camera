@@ -234,6 +234,24 @@ class CaptureButtonHoldTest {
     }
 
     @Test
+    fun captureButton_holdTurnedOffWhileHeld_cancelsItAndIgnoresTheTarget() {
+        fixture.holdTargets = listOf(LOCK)
+        fixture.setContent()
+
+        fixture.hold()
+        fixture.isHoldEnabled = false
+        composeRule.waitForIdle()
+        fixture.button().performTouchInput {
+            moveBy(Offset(x = -LOCK.distance.toPx() - SLACK, y = 0f))
+            up()
+        }
+
+        assertEquals(listOf(CaptureButtonHoldEnd.Cancelled), fixture.holdEnds)
+        assertFalse(fixture.holdState.isHeld)
+        assertEquals(0, fixture.clicks)
+    }
+
+    @Test
     fun captureButton_touchCancelledAtATarget_cancelsInsteadOfCommitting() {
         fixture.holdTargets = listOf(LOCK)
         fixture.setContent()

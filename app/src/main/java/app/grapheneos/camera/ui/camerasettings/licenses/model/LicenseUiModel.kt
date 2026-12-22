@@ -5,7 +5,7 @@ import androidx.compose.runtime.Immutable
 @Immutable
 internal data class LicenseUiModel(
     val name: String,
-    val coordinates: String,
     val text: String,
+    val coordinates: String? = null,
     val url: String? = null,
 )

@@ -66,7 +66,7 @@ private fun LicensesContent(
                 libraries = uiState.libraries,
                 listState = listState,
                 scrollBehavior = listScrollBehavior,
-                onLibraryClick = { onAction(Action.LibraryClicked(it.coordinates)) },
+                onLibraryClick = { onAction(Action.LibraryClicked(it.id)) },
                 onNavigateBack = onNavigateBack,
             )
 

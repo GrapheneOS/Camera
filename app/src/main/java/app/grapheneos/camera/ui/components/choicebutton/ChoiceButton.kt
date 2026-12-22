@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import app.grapheneos.camera.ui.components.motion.LocalContentRotation
@@ -84,6 +85,7 @@ internal fun ChoiceButton(
     enabled: Boolean = true,
     colors: ChoiceButtonColors = ChoiceButtonColors.fromSurfaceTheme(),
     interactionSource: MutableInteractionSource? = null,
+    minSize: Dp = CHOICE_BUTTON_SIZE,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
@@ -108,8 +110,8 @@ internal fun ChoiceButton(
     Box(
         modifier = modifier
             .defaultMinSize(
-                minWidth = CHOICE_BUTTON_SIZE,
-                minHeight = CHOICE_BUTTON_SIZE,
+                minWidth = minSize,
+                minHeight = minSize,
             )
             .drawBehind {
                 drawRoundRect(

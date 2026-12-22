@@ -46,6 +46,17 @@ class PreviewDragTrackerTest {
     }
 
     @Test
+    fun aRejectedDrag_leavesTheRestOfTheMovementToTheSwipes() {
+        tracker.down(x = 0f, y = 0f, canDragVertically = true)
+        tracker.move(x = 0f, y = 80f)
+
+        tracker.reject()
+        tracker.move(x = 0f, y = 120f)
+
+        assertFalse(tracker.isDraggingVertically)
+    }
+
+    @Test
     fun stop_reportsWhetherADragWasStopped() {
         tracker.down(x = 0f, y = 0f, canDragVertically = true)
         tracker.move(x = 0f, y = 80f)

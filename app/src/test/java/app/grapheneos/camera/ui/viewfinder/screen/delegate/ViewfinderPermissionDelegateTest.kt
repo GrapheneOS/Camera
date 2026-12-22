@@ -25,7 +25,7 @@ class ViewfinderPermissionDelegateTest {
 
     private val permissionRepository = mockk<PermissionRepository>()
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     private val granted = mutableSetOf<AppPermission>()
 

@@ -1,58 +1,29 @@
 package app.grapheneos.camera.ui.viewfinder.screen
 
 import android.animation.ValueAnimator
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.Animation
-import android.view.animation.LinearInterpolator
-import android.view.animation.RotateAnimation
 import android.widget.ImageView
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.AspectRatio
-import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.ui.activities.MainActivity
-import app.grapheneos.camera.ui.core.theme.cameraColorScheme
-import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.FlipCameraUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.PreviewUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.QrUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.RecordingUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SelfTimerUiModel
-import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ThirdOptionUiModel
 import app.grapheneos.camera.util.setBlurBitmapCompat
-import com.google.android.material.color.MaterialColors
 
 internal class ViewfinderViewRenderer(
     private val activity: MainActivity,
-    private val onAction: (ViewfinderAction) -> Unit,
 ) {
 
-    private val modeStripRenderer by lazy {
-        ViewfinderModeStripRenderer(
-            tabs = activity.tabLayout,
-            onAction = onAction,
-        )
-    }
-
-    private var renderedThumbnailLoaderVisible = false
     private var renderedAspectRatio: AspectRatio? = null
     private var renderedSensorOrientationDegrees: Int? = null
-    private var renderedIconRotation: Float? = null
     private var renderedKeepScreenOn = false
     private var renderedSelfIlluminating = false
-    private var litFraction = 0f
-    private var settingsPanelFraction = 0f
-    private val panelTextColor by lazy { panelTextColor() }
-    private var renderedThumbnail: Bitmap? = null
-    private var renderedLensFacing: LensFacing? = null
     private var renderedLastFrameVisible: Boolean? = null
     private var renderedStreaming: Boolean? = null
     private var blursLastFrame = true
@@ -62,16 +33,8 @@ internal class ViewfinderViewRenderer(
     fun render(state: ViewfinderUiState) {
         renderPreview(state)
         renderQr(state.qr)
-        modeStripRenderer.render(state.modeTabs)
-        renderCancelButton(state.cancelButtonVisible)
-        renderCaptureButton(state.captureButton)
-        renderFlipCamera(state.flipCamera)
-        renderThirdOption(state.thirdOption)
-        renderSelfTimer(state.selfTimer)
-        renderRecording(state.recording)
         renderKeepScreenOn(state.keepScreenOn)
         renderSelfIllumination(state.isSelfIlluminating)
-        renderRotation(state.iconRotationDegrees)
         renderSettingsPanelAvailability(state.isSettingsPanelAvailable)
     }
 
@@ -86,11 +49,6 @@ internal class ViewfinderViewRenderer(
     }
 
     private fun renderCaptureResult(result: CaptureResultUiModel) {
-        val binding = activity.binding
-        binding.flipCameraIconContent.visibility = visibleOrInvisible(!result.visible)
-        binding.retakeIcon.visibility = visibleOrInvisible(result.visible)
-        binding.confirmButton.visibility = visibleOrInvisible(result.visible)
-
         val isNewResult = result.visible &&
             (!renderedResultVisible || result.image !== renderedResultImage)
         renderedResultVisible = result.visible
@@ -159,69 +117,6 @@ internal class ViewfinderViewRenderer(
         activity.qrScanToggles.visibility = visibleOrGone(qr.scanTogglesVisible)
     }
 
-    private fun renderCancelButton(visible: Boolean) {
-        activity.cancelButtonView.visibility = visibleOrInvisible(visible)
-    }
-
-    private fun renderCaptureButton(captureButton: CaptureButtonUiModel) {
-        activity.captureButton.render(captureButton)
-    }
-
-    private fun renderFlipCamera(flipCamera: FlipCameraUiModel) {
-        activity.flipCameraCircle.visibility = visibleOrInvisible(flipCamera.visible)
-        activity.setFlipCameraIcon(
-            icon = flipCamera.icon,
-            description = flipCamera.description,
-        )
-
-        if (renderedLensFacing != null && flipCamera.lensFacing != renderedLensFacing) {
-            spinFlipCamera()
-        }
-        renderedLensFacing = flipCamera.lensFacing
-    }
-
-    private fun spinFlipCamera() {
-        val spin = RotateAnimation(
-            0f,
-            HALF_TURN_DEGREES,
-            Animation.RELATIVE_TO_SELF,
-            0.5f,
-            Animation.RELATIVE_TO_SELF,
-            0.5f,
-        )
-        spin.duration = LENS_SWITCH_DURATION
-        spin.interpolator = LinearInterpolator()
-
-        activity.flipCameraCircle.startAnimation(spin)
-    }
-
-    private fun renderThirdOption(thirdOption: ThirdOptionUiModel) {
-        activity.thirdOption.visibility = visibleOrInvisible(thirdOption.visible)
-        activity.setThirdCircleIcon(
-            icon = thirdOption.icon,
-            description = thirdOption.description,
-        )
-
-        renderThumbnailLoader(thirdOption.thumbnailLoaderVisible)
-        renderThumbnail(thirdOption.thumbnail)
-    }
-
-    private fun renderSelfTimer(selfTimer: SelfTimerUiModel) {
-        val isRunning = selfTimer.remaining != null
-
-        activity.cbText.text = selfTimer.badge
-        activity.cbText.visibility = visibleOrInvisible(selfTimer.badgeVisible)
-        activity.cbCross.visibility = visibleOrInvisible(isRunning)
-    }
-
-    private fun renderRecording(recording: RecordingUiModel) {
-        activity.micOffIcon.visibility = visibleOrGone(recording.micOffIconVisible)
-        activity.muteToggle.visibility = visibleOrGone(recording.muteToggleVisible)
-        activity.setMuteToggleState(muted = recording.isMuted)
-        activity.timerView.visibility = visibleOrGone(recording.timerVisible)
-        activity.timerView.text = recording.timerText
-    }
-
     private fun renderKeepScreenOn(keepScreenOn: Boolean) {
         if (keepScreenOn == renderedKeepScreenOn) return
         renderedKeepScreenOn = keepScreenOn
@@ -241,9 +136,7 @@ internal class ViewfinderViewRenderer(
     }
 
     private fun animateSelfIllumination(lit: Boolean) {
-        val tabLayout = activity.tabLayout
         val light = activity.getColor(R.color.self_illumination_light)
-        val indicator = MaterialColors.getColor(tabLayout, androidx.appcompat.R.attr.colorPrimary)
 
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SELF_ILLUMINATION_DURATION
@@ -253,15 +146,8 @@ internal class ViewfinderViewRenderer(
                     else -> 1f - animator.animatedFraction
                 }
                 val background = ColorUtils.blendARGB(Color.BLACK, light, fraction)
-                litFraction = fraction
 
                 activity.previewView.setBackgroundColor(background)
-                activity.rootView.setBackgroundColor(background)
-                activity.bottomOverlay.setBackgroundColor(background)
-                renderTabTextColors()
-                tabLayout.setSelectedTabIndicatorColor(
-                    ColorUtils.blendARGB(indicator, Color.BLACK, fraction),
-                )
             }
             start()
         }
@@ -271,35 +157,6 @@ internal class ViewfinderViewRenderer(
         activity.gestureHandler.isSettingsPanelAvailable = available
     }
 
-    fun renderSettingsPanelFraction(fraction: Float) {
-        settingsPanelFraction = fraction
-        renderTabTextColors()
-    }
-
-    private fun renderTabTextColors() {
-        val tabLayout = activity.tabLayout
-        val selectedText = MaterialColors.getColor(
-            tabLayout,
-            com.google.android.material.R.attr.colorOnPrimary,
-        )
-        val text = ColorUtils.blendARGB(Color.WHITE, panelTextColor, settingsPanelFraction)
-
-        tabLayout.setTabTextColors(
-            ColorUtils.blendARGB(text, Color.BLACK, litFraction),
-            ColorUtils.blendARGB(selectedText, Color.WHITE, litFraction),
-        )
-    }
-
-    private fun panelTextColor(): Int {
-        val nightMode = activity.resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK
-
-        return cameraColorScheme(
-            context = activity,
-            darkTheme = nightMode == Configuration.UI_MODE_NIGHT_YES,
-        ).onSurface.toArgb()
-    }
-
     private fun renderScreenBrightness(lit: Boolean) {
         val attributes = activity.window.attributes
         attributes.screenBrightness = when {
@@ -307,20 +164,6 @@ internal class ViewfinderViewRenderer(
             else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
         activity.window.attributes = attributes
-    }
-
-    private fun renderThumbnailLoader(visible: Boolean) {
-        if (visible == renderedThumbnailLoaderVisible) return
-        renderedThumbnailLoaderVisible = visible
-
-        activity.previewLoader.visibility = visibleOrGone(visible)
-    }
-
-    private fun renderThumbnail(thumbnail: Bitmap?) {
-        if (thumbnail === renderedThumbnail) return
-        renderedThumbnail = thumbnail
-
-        activity.imagePreview.setImageBitmap(thumbnail)
     }
 
     private fun renderBoundPreview(preview: PreviewUiModel) {
@@ -341,49 +184,6 @@ internal class ViewfinderViewRenderer(
         }
     }
 
-    private fun renderRotation(degrees: Float) {
-        if (degrees != renderedIconRotation) {
-            renderedIconRotation = degrees
-
-            rotatingIcons().forEach { icon ->
-                rotate(icon, degrees)
-            }
-        }
-    }
-
-    private fun rotatingIcons(): List<View> {
-        return listOf(
-            activity.flipCameraCircle,
-            activity.cancelButtonView,
-            activity.thirdOption,
-            activity.micOffIcon,
-            activity.muteToggle,
-        )
-    }
-
-    @Suppress("MagicNumber")
-    private fun rotate(
-        view: View,
-        degrees: Float,
-    ) {
-        view.animate().cancel()
-
-        // Ensuring that the rotation seems continuous
-        if (view.rotation == 0f && degrees == 270f) {
-            view.rotation = 360f
-        }
-
-        if (view.rotation == 270f && degrees == 0f) {
-            view.rotation = -90f
-        }
-
-        view.animate()
-            .rotation(degrees)
-            .setDuration(ROTATION_DURATION)
-            .setInterpolator(LinearInterpolator())
-            .start()
-    }
-
     private fun visibleOrInvisible(visible: Boolean): Int {
         return when {
             visible -> View.VISIBLE
@@ -399,9 +199,6 @@ internal class ViewfinderViewRenderer(
     }
 
     private companion object {
-        private const val ROTATION_DURATION = 400L
         private const val SELF_ILLUMINATION_DURATION = 300L
-        private const val LENS_SWITCH_DURATION = 400L
-        private const val HALF_TURN_DEGREES = 180f
     }
 }

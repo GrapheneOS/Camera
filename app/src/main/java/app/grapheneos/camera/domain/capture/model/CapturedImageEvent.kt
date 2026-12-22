@@ -11,6 +11,8 @@ sealed interface CapturedImageEvent {
 
     data object StorageLocationNotFound : CapturedImageEvent
 
+    data object ThumbnailSkipped : CapturedImageEvent
+
     data class CaptureFailed(
         val errorCode: Int,
         val cause: Throwable,
@@ -22,6 +24,7 @@ sealed interface CapturedImageEvent {
 
     data class ThumbnailReady(
         val thumbnail: Bitmap?,
+        val item: CapturedItem,
     ) : CapturedImageEvent
 
     data class SaveFailed(

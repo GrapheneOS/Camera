@@ -28,6 +28,7 @@ internal class VideoPlayerLauncherImpl @Inject constructor() : VideoPlayerLaunch
             else -> VideoPlayerActivity::class.java
         }
         val intent = Intent(activity, player)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtras(videoPlayerArguments(uri))
 
         activity.startActivity(intent)

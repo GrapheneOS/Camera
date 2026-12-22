@@ -1,13 +1,14 @@
 package app.grapheneos.camera.ui.viewfinder.screen.model.state
 
+import app.grapheneos.camera.domain.capture.model.PictureTakerState
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
 import kotlin.time.Duration
 
 data class ViewfinderCaptureState(
     val result: ViewfinderCaptureResult? = null,
     val isShutterHeld: Boolean = false,
-    val isTakingPicture: Boolean = false,
-    val isSavingPicture: Boolean = false,
-    val selfTimerRemaining: Duration? = null,
+    val picture: PictureTakerState = PictureTakerState(),
+    val selfTimer: SelfTimerState = SelfTimerState.Inactive,
 ) {
 
     fun hasResult(): Boolean {
@@ -15,6 +16,13 @@ data class ViewfinderCaptureState(
     }
 
     fun isSelfTimerRunning(): Boolean {
-        return selfTimerRemaining != null
+        return selfTimer is SelfTimerState.Running
+    }
+
+    fun selfTimerRemaining(): Duration? {
+        return when (selfTimer) {
+            is SelfTimerState.Inactive -> null
+            is SelfTimerState.Running -> selfTimer.remaining
+        }
     }
 }

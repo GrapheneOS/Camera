@@ -19,6 +19,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.LevelUiState
 internal fun PreviewLevel(
     level: State<LevelUiState>,
     modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
 ) {
     val visible by remember(level) { derivedStateOf { level.value.visible } }
     val mode by remember(level) { derivedStateOf { level.value.mode } }
@@ -31,6 +32,7 @@ internal fun PreviewLevel(
                 roll = { level.value.rollDegrees },
                 pitch = { level.value.pitchDegrees },
                 modifier = modifier,
+                alpha = alpha,
             )
         }
     }

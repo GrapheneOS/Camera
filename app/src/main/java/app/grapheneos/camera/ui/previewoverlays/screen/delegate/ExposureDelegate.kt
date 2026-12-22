@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.delegate
 
+import app.grapheneos.camera.data.accessibility.repository.RecommendedTimeouts
 import app.grapheneos.camera.data.camera.session.ExposureControl
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.ui.core.screen.StateHolder
@@ -14,7 +15,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -36,6 +36,7 @@ internal interface ExposureDelegate {
 
 internal class ExposureDelegateImpl @Inject constructor(
     private val exposureControl: ExposureControl,
+    private val recommendedTimeouts: RecommendedTimeouts,
 ) : ExposureDelegate {
 
     private lateinit var stateHolder: StateHolder<PreviewOverlaysState>
@@ -64,6 +65,7 @@ internal class ExposureDelegateImpl @Inject constructor(
 
     override fun onAction(action: ExposureAction) {
         when (action) {
+            is ExposureAction.ButtonClicked -> onButtonClicked()
             is ExposureAction.ValueChanged -> onValueChanged(action.value)
             is ExposureAction.ResetClicked -> onResetClicked()
             is ExposureAction.PressChanged -> onPressChanged(action.isPressed)
@@ -77,77 +79,59 @@ internal class ExposureDelegateImpl @Inject constructor(
     override suspend fun trackExposure() {
         coroutineScope {
             launch { trackCameraExposure() }
-            launch { trackFocusRequests() }
             trackPanelTimeout()
         }
     }
 
+    private fun onButtonClicked() {
+        when {
+            state.isExposureActive() -> hidePanel(state.exposure.idle())
+            else -> showPanel()
+        }
+    }
+
     private fun onValueChanged(value: Float) {
+        if (!state.isExposureActive() || !value.isFinite()) return
         val exposure = state.exposure.value ?: return
-        if (!state.isExposureVisible() || !value.isFinite()) return
 
         val index = (value / exposure.compensationStep).roundToInt()
             .coerceIn(exposure.compensationRange)
-        setCompensationIndex(
-            index = index,
-            isAdjusted = state.exposure.isAdjusted || index != exposure.compensationIndex,
-        )
+        setCompensationIndex(index)
     }
 
     private fun onResetClicked() {
-        if (!state.isExposureVisible()) return
+        if (!state.isExposureActive()) return
 
-        setCompensationIndex(
-            index = 0,
-            isAdjusted = false,
-        )
+        setCompensationIndex(index = 0)
     }
 
     private fun onPressChanged(isPressed: Boolean) {
         if (isPressed == state.exposure.isPressed) return
-        if (isPressed && !state.isExposureVisible()) return
+        if (isPressed && !state.isExposureActive()) return
 
-        updateExposure { exposure ->
-            exposure.copy(
-                isPressed = isPressed,
-                interactionId = exposure.interactionId + 1,
-            )
-        }
+        updateExposure { exposure -> exposure.withPressed(isPressed) }
     }
 
     private suspend fun trackCameraExposure() {
         exposureControl.exposure.collect { value ->
             when (value) {
                 null -> hidePanel(state.exposure.reset())
-                else -> updateExposure { exposure ->
-                    exposure.copy(
-                        value = value,
-                        isAdjusted = exposure.isAdjusted || value.isCompensated(),
-                    )
-                }
+                else -> updateExposure { exposure -> exposure.withValue(value) }
             }
         }
-    }
-
-    private suspend fun trackFocusRequests() {
-        stateHolder.state
-            .map { state -> state.focus.selection?.requestId }
-            .distinctUntilChanged()
-            .filterNotNull()
-            .collect { showPanel() }
     }
 
     private suspend fun trackPanelTimeout() {
         stateHolder.state
             .map { state ->
                 state.exposure.takeIf { exposure ->
-                    state.isExposureVisible() && !exposure.isPressed
+                    state.isExposureActive() && !exposure.isPressed
                 }
             }
             .distinctUntilChanged()
             .collectLatest { exposure ->
                 if (exposure != null) {
-                    delay(PANEL_VISIBILITY_DURATION)
+                    delay(recommendedTimeouts.forControls(PANEL_VISIBILITY_DURATION))
                     hidePanel(state.exposure.idle())
                 }
             }
@@ -161,11 +145,9 @@ internal class ExposureDelegateImpl @Inject constructor(
 
         stateHolder.update { state ->
             state.copy(
-                activeControl = PreviewControl.Exposure,
-                exposure = state.exposure.copy(
+                requestedControl = PreviewControl.Exposure,
+                exposure = ExposureState(
                     value = value,
-                    isPressed = false,
-                    isAdjusted = state.exposure.isAdjusted || value.isCompensated(),
                     interactionId = state.exposure.interactionId + 1,
                 ),
             )
@@ -175,30 +157,21 @@ internal class ExposureDelegateImpl @Inject constructor(
     private fun hidePanel(exposure: ExposureState) {
         stateHolder.update { state ->
             state.copy(
-                activeControl = when (state.activeControl) {
+                requestedControl = when (state.requestedControl) {
                     PreviewControl.Exposure -> PreviewControl.Zoom
-                    else -> state.activeControl
+                    else -> state.requestedControl
                 },
                 exposure = exposure,
             )
         }
     }
 
-    private fun setCompensationIndex(
-        index: Int,
-        isAdjusted: Boolean,
-    ) {
+    private fun setCompensationIndex(index: Int) {
         exposureControl.setCompensationIndex(index)
 
         val value = exposureControl.exposure.value ?: return
-        val isApplied = value.compensationIndex == index
         updateExposure { exposure ->
-            exposure.copy(
-                value = value,
-                isAdjusted = when {
-                    isApplied -> isAdjusted
-                    else -> exposure.isAdjusted
-                },
+            exposure.withValue(value).copy(
                 interactionId = exposure.interactionId + 1,
             )
         }

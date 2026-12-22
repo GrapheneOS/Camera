@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -40,17 +41,17 @@ import app.grapheneos.camera.ui.components.text.inkCenteringOffsetY
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.theme.TABULAR_FIGURES
 
-private val STOP_SIZE = 48.dp
+private val STOP_SIZE = 44.dp
 private val LABEL_SIZE = 16.dp
 
 private const val SELECTED_LABEL_SCALE = 1.15f
 
 /**
  * The selected stop is the last one at or below [value], or the first one below all of them. It
- * shows [value] followed by [valueSuffix], or its preset when [showCurrentValue] is false.
- * The others show only their number. [onStopClick] reports a tapped stop, and [value] changes
- * only when the caller sets it. A first stop below 1× keeps its slot when its ratio changes, with
- * its label crossfading; other stops that come or go grow in or shrink away.
+ * shows [value] followed by [valueSuffix]; the others show only their number. [onStopClick]
+ * reports a tapped stop, and [value] changes only when the caller sets it. A first stop below 1×
+ * keeps its slot when its ratio changes, with its label crossfading; other stops that come or go
+ * grow in or shrink away.
  */
 @Composable
 internal fun ZoomStops(
@@ -60,9 +61,9 @@ internal fun ZoomStops(
     onStopClick: (Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    showCurrentValue: Boolean = true,
     customActions: List<CustomAccessibilityAction> = emptyList(),
     colors: PillSelectorColors = PillSelectorColors.fromTheme(),
+    selectedStopFocusRequester: FocusRequester? = null,
 ) {
     val stopList = remember(stops) { ZoomStopList(stops = stops) }
     val selectedIndex = stopList.selectedIndex(value = value)
@@ -84,12 +85,12 @@ internal fun ZoomStops(
         modifier = modifier,
         enabled = enabled,
         colors = colors,
+        selectedItemFocusRequester = selectedStopFocusRequester,
     ) { stop ->
         ZoomStopContent(
             stop = stop,
             isSelected = stop == selectedStop,
             currentValue = { currentValue.value },
-            showCurrentValue = showCurrentValue,
             valueSuffix = valueSuffix,
             customActions = customActions,
             format = format,
@@ -104,7 +105,6 @@ private fun ZoomStopContent(
     stop: Float,
     isSelected: Boolean,
     currentValue: () -> Float,
-    showCurrentValue: Boolean,
     valueSuffix: String,
     customActions: List<CustomAccessibilityAction>,
     format: ZoomFormat,
@@ -117,7 +117,7 @@ private fun ZoomStopContent(
     ) { shownStop ->
         val number = format.format(
             value = when {
-                isSelected && showCurrentValue -> currentValue()
+                isSelected -> currentValue()
                 else -> shownStop
             },
         )

@@ -2,17 +2,22 @@ package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.CameraCapabilities
+import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.ModeSlot
+import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
 import app.grapheneos.camera.ui.core.model.QuickSetting
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
+import app.grapheneos.camera.ui.viewfinder.screen.model.input.ViewfinderInteractions
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -31,7 +36,7 @@ interface ViewfinderSettingsDelegate {
     /** Emits after each write of a setting the camera binds with, once the state holds it. */
     fun rebindRequests(): Flow<Unit>
 
-    fun toggleScanAllCodes()
+    fun setScanAllCodes(enabled: Boolean)
     fun setIncludeAudio(enabled: Boolean)
     fun selectModeSlot(slot: ModeSlot)
 
@@ -47,6 +52,12 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
 ) : ViewfinderSettingsDelegate {
 
     private lateinit var stateHolder: ViewfinderStateHolder
+
+    private val state: ViewfinderState
+        get() = stateHolder.state.value
+
+    private val interactions: ViewfinderInteractions
+        get() = stateHolder.interactions.value
 
     private val currentSlot = MutableStateFlow<ModeSlot?>(null)
 
@@ -73,8 +84,12 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
     }
 
     override suspend fun trackSettingsPanelAvailability() {
-        stateHolder.state
-            .map { state -> state.isSettingsPanelOpen && !state.isSettingsPanelAvailable() }
+        combine(
+            stateHolder.state,
+            stateHolder.interactions,
+        ) { state, interactions ->
+            state.isSettingsPanelOpen && !interactions.canOpenQuickSettings
+        }
             .distinctUntilChanged()
             .collect { isOpenWhileUnavailable ->
                 if (isOpenWhileUnavailable) {
@@ -106,8 +121,8 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
         ).map { reload() }
     }
 
-    override fun toggleScanAllCodes() {
-        update { it.copy(scanAllCodes = !it.scanAllCodes) }
+    override fun setScanAllCodes(enabled: Boolean) {
+        update { it.copy(scanAllCodes = enabled) }
     }
 
     override fun setIncludeAudio(enabled: Boolean) {
@@ -117,19 +132,22 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
     override fun selectModeSlot(slot: ModeSlot) {
         currentSlot.value = slot
 
-        val modeSettings = settingsRepository.modeSettings(slot)
-
-        stateHolder.update { it.copy(modeSettings = modeSettings) }
+        stateHolder.update {
+            it.copy(
+                modeSettings = settingsRepository.modeSettings(slot),
+                quickVideoQuality = quickVideoQuality(slot),
+            )
+        }
     }
 
     override fun openSettingsPanel(highlight: QuickSetting?) {
-        if (!stateHolder.state.value.isSettingsPanelAvailable()) return
+        if (!interactions.canOpenQuickSettings) return
 
         stateHolder.postNavEvent(NavEvent.OpenSettingsPanel(highlight = highlight))
     }
 
     override fun closeSettingsPanel() {
-        if (!stateHolder.state.value.isSettingsPanelOpen) return
+        if (!state.isSettingsPanelOpen) return
 
         stateHolder.postNavEvent(NavEvent.CloseSettingsPanel)
     }
@@ -139,9 +157,8 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
     }
 
     override fun openCameraSettings(capabilities: CameraCapabilities) {
-        val state = stateHolder.state.value
         when {
-            state.recording.isActive() -> stateHolder.postEffect(
+            !interactions.canOpenCameraSettings -> stateHolder.postEffect(
                 Effect.ShowMessage(R.string.camera_settings_unavailable_during_recording),
             )
 
@@ -156,8 +173,13 @@ internal class ViewfinderSettingsDelegateImpl @Inject constructor(
             it.copy(
                 settings = settingsRepository.settings.value,
                 modeSettings = slot?.let(settingsRepository::modeSettings) ?: it.modeSettings,
+                quickVideoQuality = slot?.let(::quickVideoQuality) ?: it.quickVideoQuality,
             )
         }
+    }
+
+    private fun quickVideoQuality(slot: ModeSlot): VideoQuality {
+        return settingsRepository.modeSettings(slot.copy(mode = CameraMode.VIDEO)).videoQuality
     }
 
     private fun update(transform: (CameraSettings) -> CameraSettings) {

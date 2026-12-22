@@ -18,6 +18,7 @@ import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonTarg
 
 internal fun Modifier.captureButtonInput(
     enabled: Boolean,
+    isHoldTurnedOff: Boolean,
     holdTargets: List<CaptureButtonTarget>,
     listener: CaptureButtonGestureListener,
     keyHandler: CaptureButtonKeyHandler,
@@ -58,7 +59,7 @@ internal fun Modifier.captureButtonInput(
             enabled = enabled,
             interactionSource = interactionSource,
         )
-        .pointerInput(interactionSource) {
+        .pointerInput(interactionSource, isHoldTurnedOff) {
             detectCaptureButtonGestures(
                 interactionSource = interactionSource,
                 listener = listener,

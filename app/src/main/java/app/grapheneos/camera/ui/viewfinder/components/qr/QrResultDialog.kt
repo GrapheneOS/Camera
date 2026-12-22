@@ -32,6 +32,7 @@ fun showQrResultDialog(
     if (activity.packageManager.resolveActivity(intentView, 0L) != null) {
         dialogBinding.openWith.setOnClickListener {
             val chooser = Intent.createChooser(intentView, activity.getString(R.string.open_with))
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             activity.startActivity(chooser)
         }
     } else {
@@ -89,7 +90,7 @@ fun showQrResultDialog(
             Intent.createChooser(
                 shareIntent,
                 activity.getString(R.string.share_text_via),
-            ),
+            ).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
     }
 

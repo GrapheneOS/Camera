@@ -15,12 +15,13 @@ internal class LicensesUiStateMapperImpl @Inject constructor() : LicensesUiState
 
     override fun map(state: LicensesState): LicensesUiState {
         val licenses = state.licenses
-        val openLibrary = licenses.libraries.find { it.coordinates == state.openCoordinates }
+        val openLibrary = licenses.libraries.find { it.id == state.openLibraryId }
 
         return LicensesUiState(
             libraries = licenses.libraries
                 .map {
                     LibraryUiModel(
+                        id = it.id,
                         name = it.name,
                         coordinates = it.coordinates,
                     )
@@ -29,8 +30,8 @@ internal class LicensesUiStateMapperImpl @Inject constructor() : LicensesUiState
             openLicense = openLibrary?.let { library ->
                 LicenseUiModel(
                     name = library.name,
-                    coordinates = library.coordinates,
                     text = licenses.licenses[library.license].orEmpty(),
+                    coordinates = library.coordinates,
                     url = library.url,
                 )
             },

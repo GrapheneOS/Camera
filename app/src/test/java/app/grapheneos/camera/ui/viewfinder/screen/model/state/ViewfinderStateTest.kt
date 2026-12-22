@@ -8,8 +8,8 @@ import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import com.google.zxing.BarcodeFormat
-import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,10 +27,6 @@ class ViewfinderStateTest {
                 val state = state(mode = mode, requiresVideoModeOnly = requiresVideoModeOnly)
 
                 assertEquals(mode == CameraMode.VIDEO, state.isVideoMode())
-                assertEquals(
-                    mode != CameraMode.VIDEO && mode != CameraMode.QR_SCAN,
-                    state.isPhotoMode(),
-                )
             }
         }
     }
@@ -38,7 +34,7 @@ class ViewfinderStateTest {
     @Test
     fun aspectRatio_inPhotoMode_isTheStoredOne() {
         val state = state(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             settings = CameraSettings(aspectRatio = AspectRatio.RATIO_16_9),
         )
 
@@ -114,21 +110,15 @@ class ViewfinderStateTest {
     }
 
     @Test
-    fun isSettingsPanelAvailable_outsideTheSelfTimerAndQrMode() {
-        val photo = state()
+    fun selfIlluminate_duringAQuickVideo_followsTheRecordingLight() {
+        val enabled = ModeSettings(flashMode = FlashMode.SELF_ILLUMINATION)
+        val front = ViewfinderSessionState(lensFacing = LensFacing.FRONT)
+        val recording = ViewfinderRecordingState(operation = VideoRecordingState.Recording())
+        val unlit = state(modeSettings = enabled, session = front).copy(recording = recording)
+        val lit = state(session = front).copy(recording = recording.copy(isLightEnabled = true))
 
-        assertTrue(photo.isSettingsPanelAvailable())
-        assertTrue(
-            photo
-                .copy(recording = ViewfinderRecordingState(phase = RecordingPhase.STARTING))
-                .isSettingsPanelAvailable(),
-        )
-        assertFalse(
-            photo
-                .copy(capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds))
-                .isSettingsPanelAvailable(),
-        )
-        assertFalse(state(mode = CameraMode.QR_SCAN).isSettingsPanelAvailable())
+        assertFalse(unlit.selfIlluminates())
+        assertTrue(lit.selfIlluminates())
     }
 
     @Test
@@ -154,7 +144,7 @@ class ViewfinderStateTest {
     }
 
     private fun state(
-        mode: CameraMode = CameraMode.CAMERA,
+        mode: CameraMode = CameraMode.PHOTO,
         requiresVideoModeOnly: Boolean = false,
         settings: CameraSettings = CameraSettings(),
         modeSettings: ModeSettings = ModeSettings(),

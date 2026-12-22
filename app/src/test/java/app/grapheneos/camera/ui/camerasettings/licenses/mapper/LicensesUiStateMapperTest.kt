@@ -17,14 +17,19 @@ class LicensesUiStateMapperTest {
         libraries = listOf(
             OpenSourceLibrary(
                 name = "Camera Core",
-                coordinates = "androidx.camera:camera-core:1.6.2",
                 license = "Apache-2.0",
+                coordinates = "androidx.camera:camera-core:1.6.2",
                 url = "https://developer.android.com",
             ),
             OpenSourceLibrary(
                 name = "Jakarta Dependency Injection",
-                coordinates = "jakarta.inject:jakarta.inject-api:2.0.1",
                 license = "jakarta.inject:jakarta.inject-api",
+                coordinates = "jakarta.inject:jakarta.inject-api:2.0.1",
+            ),
+            OpenSourceLibrary(
+                name = "Material Symbols",
+                license = "Apache-2.0",
+                url = "https://github.com/google/material-design-icons",
             ),
         ),
         licenses = mapOf(
@@ -40,12 +45,18 @@ class LicensesUiStateMapperTest {
         assertEquals(
             listOf(
                 LibraryUiModel(
+                    id = "androidx.camera:camera-core:1.6.2",
                     name = "Camera Core",
                     coordinates = "androidx.camera:camera-core:1.6.2",
                 ),
                 LibraryUiModel(
+                    id = "jakarta.inject:jakarta.inject-api:2.0.1",
                     name = "Jakarta Dependency Injection",
                     coordinates = "jakarta.inject:jakarta.inject-api:2.0.1",
+                ),
+                LibraryUiModel(
+                    id = "Material Symbols",
+                    name = "Material Symbols",
                 ),
             ),
             uiState.libraries,
@@ -58,15 +69,34 @@ class LicensesUiStateMapperTest {
         val uiState = mapper.map(
             LicensesState(
                 licenses = licenses,
-                openCoordinates = "jakarta.inject:jakarta.inject-api:2.0.1",
+                openLibraryId = "jakarta.inject:jakarta.inject-api:2.0.1",
             ),
         )
 
         assertEquals(
             LicenseUiModel(
                 name = "Jakarta Dependency Injection",
-                coordinates = "jakarta.inject:jakarta.inject-api:2.0.1",
                 text = "Apache License\n\nNotices for Jakarta",
+                coordinates = "jakarta.inject:jakarta.inject-api:2.0.1",
+            ),
+            uiState.openLicense,
+        )
+    }
+
+    @Test
+    fun aLibraryWithoutCoordinates_opensByItsName() {
+        val uiState = mapper.map(
+            LicensesState(
+                licenses = licenses,
+                openLibraryId = "Material Symbols",
+            ),
+        )
+
+        assertEquals(
+            LicenseUiModel(
+                name = "Material Symbols",
+                text = "Apache License",
+                url = "https://github.com/google/material-design-icons",
             ),
             uiState.openLicense,
         )

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.grapheneos.camera.ui.components.motion.ProvideContentRotation
+import app.grapheneos.camera.ui.core.theme.SelfIlluminationTheme
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
 
 @Composable
@@ -16,7 +17,11 @@ internal fun ViewfinderOverlay(
     ProvideContentRotation(
         degrees = uiState.iconRotationDegrees,
     ) {
-        content(uiState)
+        RecordingHaptics(isRecording = uiState.recording.isActive) {
+            SelfIlluminationTheme(selfIlluminating = uiState.isSelfIlluminating) {
+                content(uiState)
+            }
+        }
     }
     ViewfinderDialogs(
         dialog = uiState.dialog,

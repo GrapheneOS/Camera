@@ -2,22 +2,32 @@ package app.grapheneos.camera.ui.viewfinder.screen.mapper
 
 import android.net.Uri
 import androidx.core.graphics.createBitmap
-import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
+import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.CameraSettings
-import app.grapheneos.camera.data.settings.model.GridType
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
+import app.grapheneos.camera.domain.capture.model.PictureTakerState
+import app.grapheneos.camera.domain.capture.model.RecordingAudio
+import app.grapheneos.camera.domain.capture.model.SelfTimerState
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
-import app.grapheneos.camera.ui.viewfinder.screen.model.state.RecordingPhase
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoInput
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureResult
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderCaptureState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderRecordingState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderSessionState
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonKind
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureButtonUiModel
 import app.grapheneos.camera.ui.viewfinder.screen.model.ui.CaptureResultUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.EndButtonUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.ShutterRowUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.StartButtonUiModel
+import app.grapheneos.camera.ui.viewfinder.screen.model.ui.SubSettingUiModel
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
@@ -32,43 +42,157 @@ import org.robolectric.RobolectricTestRunner
 class ViewfinderUiStateMapperTest {
 
     private val mapper: ViewfinderUiStateMapper = ViewfinderUiStateMapperImpl()
+    private val interactionsMapper = ViewfinderInteractionsMapperImpl()
 
     @Test
-    fun captureButton_marksTheRecordingItStopsWhileItIsUnderway() {
-        assertFalse(map().captureButton.recording)
-        assertTrue(
-            map(recording = ViewfinderRecordingState(phase = RecordingPhase.STARTING))
-                .captureButton.recording,
+    fun videoCaptureButton_stopsTheRecordingFromTheMomentItStarts() {
+        val idle = map(mode = CameraMode.VIDEO)
+        val starting = map(
+            mode = CameraMode.VIDEO,
+            operation = VideoRecordingState.Starting(),
+        )
+        val recording = map(
+            mode = CameraMode.VIDEO,
+            operation = VideoRecordingState.Recording(),
+        )
+
+        assertEquals(
+            CaptureButtonKind.Video(isRecording = false, includesAudio = true),
+            idle.shutterRow.captureButton.kind,
         )
         assertEquals(
-            R.string.stop_recording,
-            map(
-                mode = CameraMode.VIDEO,
-                recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
-            ).captureButton.description,
+            CaptureButtonKind.Video(isRecording = true, includesAudio = true),
+            starting.shutterRow.captureButton.kind,
+        )
+        assertEquals(
+            CaptureButtonKind.Video(isRecording = true, includesAudio = true),
+            recording.shutterRow.captureButton.kind,
         )
     }
 
     @Test
-    fun aCaptureResult_takesTheShutterOffTheScreen() {
+    fun aCaptureResult_offersToConfirmOrRetakeIt() {
         val image = createBitmap(1, 1)
         val shown = map(
             capture = ViewfinderCaptureState(result = ViewfinderCaptureResult.Photo(image)),
         )
 
-        assertFalse(shown.captureButton.visible)
+        assertEquals(CaptureButtonKind.Confirm, shown.shutterRow.captureButton.kind)
+        assertEquals(StartButtonUiModel.Retake, shown.shutterRow.startButton)
         assertEquals(CaptureResultUiModel(visible = true, image = image), shown.captureResult)
 
         assertEquals(CaptureResultUiModel(), map().captureResult)
-        assertTrue(map().captureButton.visible)
+        assertEquals(PHOTO, map().shutterRow.captureButton.kind)
     }
 
     @Test
-    fun aHeldShutter_staysOffTheScreen() {
-        val held = map(capture = ViewfinderCaptureState(isShutterHeld = true))
+    fun anExtensionMode_showsItsExtensionOnTheShutter() {
+        assertEquals(
+            CaptureButtonKind.Photo(extensionMode = ExtensionMode.NIGHT),
+            map(mode = CameraMode.NIGHT).shutterRow.captureButton.kind,
+        )
+    }
 
-        assertFalse(held.captureButton.visible)
-        assertFalse(held.captureButton.enabled)
+    @Test
+    fun photoCaptureButton_recordsOnHoldOnlyWhereAVideoIsBound() {
+        val supported = map(session = ViewfinderSessionState(canRecord = true))
+
+        assertTrue(supported.shutterRow.captureButton.recordsOnHold)
+        assertFalse(supported.recording.isHeldOnShutter)
+        assertFalse(map().shutterRow.captureButton.recordsOnHold)
+    }
+
+    @Test
+    fun aHeldQuickVideo_leavesOnlyTheStopAndTheTimer() {
+        val held = map(
+            operation = VideoRecordingState.Recording(),
+            quickVideo = QuickVideoPhase.Held(QuickVideoInput.SHUTTER),
+        )
+
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = null,
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.QuickVideo(isLocked = false),
+                    recordsOnHold = true,
+                ),
+                endButton = null,
+            ),
+            held.shutterRow,
+        )
+        assertTrue(held.controlsHidden)
+        assertFalse(held.isSettingsPanelAvailable)
+        assertTrue(held.recording.timerVisible)
+        assertTrue(held.recording.isHeldOnShutter)
+        assertFalse(held.modeTabs.visible)
+    }
+
+    @Test
+    fun aHeldQuickVideo_hidesTheControlsOnlyOnceItRecords() {
+        val starting = map(
+            operation = VideoRecordingState.Starting(),
+            quickVideo = QuickVideoPhase.Held(QuickVideoInput.SHUTTER),
+        )
+
+        assertFalse(starting.controlsHidden)
+        assertTrue(starting.recording.isHeldOnShutter)
+        assertFalse(starting.shutterRow.captureButton.isProcessing)
+        assertNull(starting.shutterRow.startButton)
+        assertNull(starting.shutterRow.endButton)
+    }
+
+    @Test
+    fun aQuickVideoHeldOnAVolumeKey_cannotBeLockedFromTheShutter() {
+        val held = map(
+            operation = VideoRecordingState.Starting(),
+            quickVideo = QuickVideoPhase.Held(QuickVideoInput.VOLUME_KEY),
+        )
+
+        assertNull(held.shutterRow.endButton)
+        assertFalse(held.shutterRow.captureButton.recordsOnHold)
+        assertFalse(held.recording.isHeldOnShutter)
+    }
+
+    @Test
+    fun aReleasedQuickVideo_turnsTheShutterBackAtOnce() {
+        val released = map(
+            operation = VideoRecordingState.Recording(),
+            quickVideo = QuickVideoPhase.Released,
+        )
+
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = null,
+                captureButton = CaptureButtonUiModel(kind = PHOTO),
+                endButton = null,
+            ),
+            released.shutterRow,
+        )
+        assertFalse(released.controlsHidden)
+        assertFalse(released.recording.timerVisible)
+        assertFalse(released.recording.isHeldOnShutter)
+    }
+
+    @Test
+    fun aLockedQuickVideo_takesTheRecordingLayout() {
+        val locked = map(
+            operation = VideoRecordingState.Recording(),
+            quickVideo = QuickVideoPhase.Locked,
+        )
+
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = StartButtonUiModel.PauseResume(isPaused = false),
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.QuickVideo(isLocked = true),
+                ),
+                endButton = EndButtonUiModel.Snapshot,
+            ),
+            locked.shutterRow,
+        )
+        assertFalse(locked.controlsHidden)
+        assertFalse(locked.recording.isHeldOnShutter)
+        assertFalse(locked.modeTabs.visible)
     }
 
     @Test
@@ -79,11 +203,12 @@ class ViewfinderUiStateMapperTest {
 
     @Test
     fun recordingTimer_showsTheRecordedDuration() {
-        assertEquals("00:00", map().recording.timerText)
+        assertEquals(Duration.ZERO, map().recording.duration)
         assertEquals(
-            "01:05",
-            map(recording = ViewfinderRecordingState(duration = 65.seconds))
-                .recording.timerText,
+            65.seconds,
+            map(operation = VideoRecordingState.Recording(duration = 65.seconds))
+                .recording
+                .duration,
         )
     }
 
@@ -92,11 +217,11 @@ class ViewfinderUiStateMapperTest {
         assertTrue(map().modeTabs.visible)
         assertFalse(map(showsCameraModeTabs = false).modeTabs.visible)
         assertFalse(
-            map(recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING))
+            map(operation = VideoRecordingState.Recording())
                 .modeTabs.visible,
         )
         assertFalse(
-            map(capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds)).modeTabs.visible,
+            map(capture = ViewfinderCaptureState(selfTimer = COUNTDOWN)).modeTabs.visible,
         )
     }
 
@@ -105,11 +230,11 @@ class ViewfinderUiStateMapperTest {
         val state = map(mode = CameraMode.QR_SCAN)
 
         assertTrue(state.qr.overlayVisible)
-        assertFalse(state.thirdOption.visible)
-        assertFalse(state.cancelButtonVisible)
-        assertEquals(R.drawable.torch_off_button, state.captureButton.icon)
-        assertEquals(R.string.turn_torch_on, state.captureButton.description)
-        assertEquals(android.R.color.transparent, state.captureButton.background)
+        assertNull(state.shutterRow.endButton)
+        assertEquals(
+            CaptureButtonKind.Torch(isEnabled = false),
+            state.shutterRow.captureButton.kind,
+        )
     }
 
     @Test
@@ -141,29 +266,34 @@ class ViewfinderUiStateMapperTest {
         )
 
         assertFalse(scanningAll.qr.scanTogglesVisible)
-        assertEquals(R.drawable.cancel, scanningAll.flipCamera.icon)
-        assertEquals(R.string.stop_scanning_all_formats, scanningAll.flipCamera.description)
+        assertEquals(
+            StartButtonUiModel.ScanAllCodes(isEnabled = true),
+            scanningAll.shutterRow.startButton,
+        )
 
         assertTrue(scanningSome.qr.scanTogglesVisible)
-        assertEquals(R.drawable.auto, scanningSome.flipCamera.icon)
-        assertEquals(R.string.scan_all_formats, scanningSome.flipCamera.description)
+        assertEquals(
+            StartButtonUiModel.ScanAllCodes(isEnabled = false),
+            scanningSome.shutterRow.startButton,
+        )
     }
 
     @Test
-    fun videoMode_announcesRecordingAndKeepsTheFlipCameraIcon() {
+    fun videoMode_offersToStartRecordingAndKeepsTheLensSwitch() {
         val state = map(mode = CameraMode.VIDEO)
 
-        assertEquals(R.drawable.recording, state.captureButton.icon)
-        assertEquals(R.string.start_recording, state.captureButton.description)
-        assertEquals(R.drawable.flip_camera, state.flipCamera.icon)
-        assertEquals(R.drawable.cbutton_bg, state.captureButton.background)
+        assertEquals(
+            CaptureButtonKind.Video(isRecording = false, includesAudio = true),
+            state.shutterRow.captureButton.kind,
+        )
+        assertEquals(EndButtonUiModel.LensSwitch(), state.shutterRow.endButton)
     }
 
     @Test
     fun icons_turnAgainstTheDeviceRelativeToTheDisplay() {
-        val state = mapper.map(
+        val state = mapState(
             ViewfinderState(
-                mode = CameraMode.CAMERA,
+                mode = CameraMode.PHOTO,
                 requiresVideoModeOnly = false,
                 deviceOrientation = DeviceOrientation.DEGREES_90,
                 displayRotation = DeviceOrientation.DEGREES_270,
@@ -176,9 +306,9 @@ class ViewfinderUiStateMapperTest {
 
     @Test
     fun icons_withoutAutoRotate_stayUpright() {
-        val state = mapper.map(
+        val state = mapState(
             ViewfinderState(
-                mode = CameraMode.CAMERA,
+                mode = CameraMode.PHOTO,
                 requiresVideoModeOnly = false,
                 deviceOrientation = DeviceOrientation.DEGREES_90,
                 autoRotateEnabled = false,
@@ -190,14 +320,14 @@ class ViewfinderUiStateMapperTest {
 
     @Test
     fun icons_duringARecording_keepTheOrientationItStartedIn() {
-        val state = mapper.map(
+        val state = mapState(
             ViewfinderState(
                 mode = CameraMode.VIDEO,
                 requiresVideoModeOnly = false,
                 deviceOrientation = DeviceOrientation.DEGREES_90,
                 autoRotateEnabled = true,
                 recording = ViewfinderRecordingState(
-                    phase = RecordingPhase.RECORDING,
+                    operation = VideoRecordingState.Recording(),
                     orientationAtStart = DeviceOrientation.DEGREES_0,
                 ),
             ),
@@ -216,12 +346,15 @@ class ViewfinderUiStateMapperTest {
         val state = map(mode = CameraMode.VIDEO, requiresVideoModeOnly = true)
 
         assertEquals(CameraMode.VIDEO, state.mode)
-        assertEquals(R.drawable.recording, state.captureButton.icon)
+        assertEquals(
+            CaptureButtonKind.Video(isRecording = false, includesAudio = true),
+            state.shutterRow.captureButton.kind,
+        )
         assertEquals(AspectRatio.RATIO_16_9, state.preview.aspectRatio)
     }
 
     @Test
-    fun micMutedIcon_isOnlyForAVideoModeRecordingWithoutAudio() {
+    fun videoCaptureButton_saysWhetherTheRecordingIncludesAudio() {
         val silentVideo = map(
             mode = CameraMode.VIDEO,
             settings = CameraSettings(includeAudio = false),
@@ -230,46 +363,15 @@ class ViewfinderUiStateMapperTest {
             mode = CameraMode.VIDEO,
             settings = CameraSettings(includeAudio = true),
         )
-        val photo = map(
-            mode = CameraMode.CAMERA,
-            settings = CameraSettings(includeAudio = false),
+
+        assertEquals(
+            CaptureButtonKind.Video(isRecording = false, includesAudio = false),
+            silentVideo.shutterRow.captureButton.kind,
         )
-        val qr = map(
-            mode = CameraMode.QR_SCAN,
-            settings = CameraSettings(includeAudio = false),
+        assertEquals(
+            CaptureButtonKind.Video(isRecording = false, includesAudio = true),
+            audibleVideo.shutterRow.captureButton.kind,
         )
-
-        assertTrue(silentVideo.recording.micOffIconVisible)
-        assertFalse(audibleVideo.recording.micOffIconVisible)
-        assertFalse(photo.recording.micOffIconVisible)
-        assertFalse(qr.recording.micOffIconVisible)
-    }
-
-    @Test
-    fun selfTimerBadge_isHiddenWhereNoCountdownRuns() {
-        val photo = map(settings = CameraSettings(selfTimerDuration = SOME_SECONDS.seconds))
-        val video = map(
-            mode = CameraMode.VIDEO,
-            settings = CameraSettings(selfTimerDuration = SOME_SECONDS.seconds),
-        )
-        val qr = map(
-            mode = CameraMode.QR_SCAN,
-            settings = CameraSettings(selfTimerDuration = SOME_SECONDS.seconds),
-        )
-
-        assertTrue(photo.selfTimer.badgeVisible)
-        assertEquals("${SOME_SECONDS}s", photo.selfTimer.badge)
-
-        assertFalse(video.selfTimer.badgeVisible)
-        assertFalse(qr.selfTimer.badgeVisible)
-    }
-
-    @Test
-    fun selfTimerBadge_unset_isEmptyAndHidden() {
-        val state = map(settings = CameraSettings(selfTimerDuration = Duration.ZERO))
-
-        assertEquals("", state.selfTimer.badge)
-        assertFalse(state.selfTimer.badgeVisible)
     }
 
     @Test
@@ -277,89 +379,133 @@ class ViewfinderUiStateMapperTest {
         val state = map(
             mode = CameraMode.QR_SCAN,
             settings = CameraSettings(scanAllCodes = true),
-            session = ViewfinderSessionState(isTorchOn = true),
+            session = ViewfinderSessionState(isTorchEnabled = true),
         )
 
-        assertEquals(R.drawable.torch_on_button, state.captureButton.icon)
-        assertEquals(R.string.turn_torch_off, state.captureButton.description)
+        assertEquals(CaptureButtonKind.Torch(isEnabled = true), state.shutterRow.captureButton.kind)
     }
 
     @Test
-    fun captureButton_isDisabledWhileAPictureIsTaken() {
-        val taking = map(capture = ViewfinderCaptureState(isTakingPicture = true))
+    fun captureButton_whileAPictureIsTaken_isDisabledAndProcessesOnlyAnExtension() {
+        val capture = ViewfinderCaptureState(picture = PictureTakerState(isTaking = true))
+        val taking = map(capture = capture)
+        val takingNight = map(
+            mode = CameraMode.NIGHT,
+            capture = capture,
+        )
 
-        assertFalse(taking.captureButton.enabled)
-        assertTrue(map().captureButton.enabled)
+        assertFalse(taking.shutterRow.captureButton.enabled)
+        assertFalse(taking.shutterRow.captureButton.isProcessing)
+        assertTrue(takingNight.shutterRow.captureButton.isProcessing)
+        assertTrue(taking.isTakingPicture)
+        assertTrue(map().shutterRow.captureButton.enabled)
+        assertFalse(map().isTakingPicture)
+    }
+
+    @Test
+    fun captureButton_whileASnapshotIsTaken_stillStopsTheRecording() {
+        val state = map(
+            mode = CameraMode.VIDEO,
+            capture = ViewfinderCaptureState(picture = PictureTakerState(isTaking = true)),
+            operation = VideoRecordingState.Recording(),
+        )
+
+        assertTrue(state.shutterRow.captureButton.enabled)
+        assertFalse(state.shutterRow.captureButton.isProcessing)
     }
 
     @Test
     fun selfTimerCountdown_hidesTheControlsItWouldRaceAndOffersToCancel() {
         val state = map(
             settings = CameraSettings(selfTimerDuration = 5.seconds),
-            capture = ViewfinderCaptureState(selfTimerRemaining = 3.seconds),
+            capture = ViewfinderCaptureState(
+                selfTimer = SelfTimerState.Running(remaining = 3.seconds, total = 5.seconds),
+            ),
         )
 
-        assertFalse(state.thirdOption.visible)
-        assertFalse(state.cancelButtonVisible)
-        assertFalse(state.flipCamera.visible)
-        assertFalse(state.selfTimer.badgeVisible)
-        assertEquals(3.seconds, state.selfTimer.remaining)
-        assertEquals(R.string.cancel_timer, state.captureButton.description)
+        assertNull(state.shutterRow.startButton)
+        assertNull(state.shutterRow.endButton)
+        assertTrue(state.controlsHidden)
+        assertEquals(3.seconds, requireNotNull(state.selfTimerRemaining))
+        assertEquals(
+            CaptureButtonKind.SelfTimer(remaining = 3.seconds, total = 5.seconds),
+            state.shutterRow.captureButton.kind,
+        )
     }
 
     @Test
-    fun noSelfTimerCountdown_leavesTheShutterAndBadge() {
+    fun noSelfTimerCountdown_leavesTheSideButtonsAndTheShutter() {
         val state = map(settings = CameraSettings(selfTimerDuration = 5.seconds))
 
-        assertTrue(state.thirdOption.visible)
-        assertTrue(state.cancelButtonVisible)
-        assertTrue(state.flipCamera.visible)
-        assertTrue(state.selfTimer.badgeVisible)
-        assertNull(state.selfTimer.remaining)
-        assertEquals(R.string.capture, state.captureButton.description)
+        assertEquals(EndButtonUiModel.LensSwitch(), state.shutterRow.endButton)
+        assertEquals(StartButtonUiModel.Gallery(), state.shutterRow.startButton)
+        assertNull(state.selfTimerRemaining)
+        assertEquals(PHOTO, state.shutterRow.captureButton.kind)
     }
 
     @Test
-    fun thumbnailLoader_isShownOnlyWhileAPictureIsSaved() {
-        val saving = map(capture = ViewfinderCaptureState(isSavingPicture = true))
-
-        assertTrue(saving.thirdOption.thumbnailLoaderVisible)
-        assertFalse(map().thirdOption.thumbnailLoaderVisible)
-    }
-
-    @Test
-    fun recording_keepsItsControlsWhenASettingChanges() {
-        val state = map(
-            mode = CameraMode.VIDEO,
-            settings = CameraSettings(gridType = GridType.GOLDEN_RATIO),
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
+    fun galleryButton_waitsOnlyWhileAThumbnailIsOnItsWay() {
+        val awaiting = map(
+            capture = ViewfinderCaptureState(
+                picture = PictureTakerState(isAwaitingThumbnail = true),
+            ),
         )
 
-        assertFalse(state.cancelButtonVisible)
-        assertTrue(state.thirdOption.visible)
-        assertEquals(R.drawable.recording, state.captureButton.icon)
-        assertEquals(R.string.stop_recording, state.captureButton.description)
-        assertEquals(R.drawable.pause, state.flipCamera.icon)
-        assertEquals(R.string.pause_recording, state.flipCamera.description)
+        assertEquals(
+            StartButtonUiModel.Gallery(isAwaitingThumbnail = true),
+            awaiting.shutterRow.startButton,
+        )
+        assertEquals(StartButtonUiModel.Gallery(), map().shutterRow.startButton)
     }
 
     @Test
-    fun startingRecording_isActiveButKeepsTheIdleControls() {
+    fun recording_offersPauseStopAndSnapshotAndShowsTheTimer() {
         val state = map(
             mode = CameraMode.VIDEO,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.STARTING),
+            operation = VideoRecordingState.Recording(),
         )
 
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = StartButtonUiModel.PauseResume(isPaused = false),
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.Video(isRecording = true, includesAudio = true),
+                ),
+                endButton = EndButtonUiModel.Snapshot,
+            ),
+            state.shutterRow,
+        )
+        assertTrue(state.recording.timerVisible)
+        assertTrue(state.keepScreenOn)
+    }
+
+    @Test
+    fun startingRecording_offersOnlyTheStopAndKeepsTheScreenOn() {
+        val state = map(
+            mode = CameraMode.VIDEO,
+            operation = VideoRecordingState.Starting(),
+        )
+
+        assertEquals(
+            ShutterRowUiModel(
+                startButton = StartButtonUiModel.Gallery(enabled = false),
+                captureButton = CaptureButtonUiModel(
+                    kind = CaptureButtonKind.Video(isRecording = true, includesAudio = true),
+                ),
+                endButton = EndButtonUiModel.LensSwitch(enabled = false),
+            ),
+            state.shutterRow,
+        )
         assertTrue(state.recording.isActive)
-        assertTrue(state.cancelButtonVisible)
-        assertEquals(R.string.start_recording, state.captureButton.description)
+        assertTrue(state.keepScreenOn)
+        assertFalse(state.recording.timerVisible)
     }
 
     @Test
     fun isRecordingActive_holdsOnlyWhileARecordingIsUnderway() {
         val recording = map(
             mode = CameraMode.VIDEO,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
+            operation = VideoRecordingState.Recording(),
         )
 
         assertTrue(recording.recording.isActive)
@@ -370,92 +516,53 @@ class ViewfinderUiStateMapperTest {
     fun recordingWithAudio_offersTheMuteToggle() {
         val state = map(
             mode = CameraMode.VIDEO,
-            settings = CameraSettings(includeAudio = true),
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING, isMuted = true),
+            operation = VideoRecordingState.Recording(audio = RecordingAudio.MUTED),
         )
 
-        assertTrue(state.recording.muteToggleVisible)
-        assertTrue(state.recording.isMuted)
+        assertEquals(RecordingAudio.MUTED, state.recording.audio)
+        assertEquals(SubSettingUiModel.Audio(isMuted = true), state.subSetting)
     }
 
     @Test
     fun recordingWithoutAudio_hidesTheMuteToggle() {
         val state = map(
             mode = CameraMode.VIDEO,
+            operation = VideoRecordingState.Recording(audio = RecordingAudio.NONE),
+        )
+
+        assertEquals(RecordingAudio.NONE, state.recording.audio)
+        assertNull(state.subSetting)
+    }
+
+    @Test
+    fun startingRecordingWithoutAudio_saysSoAndHidesTheMuteToggle() {
+        val state = map(
+            mode = CameraMode.VIDEO,
+            operation = VideoRecordingState.Starting(),
             settings = CameraSettings(includeAudio = false),
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
         )
 
-        assertFalse(state.recording.muteToggleVisible)
+        assertEquals(RecordingAudio.NONE, state.recording.audio)
+        assertNull(state.subSetting)
     }
 
     @Test
-    fun startingRecording_hidesTheMuteToggleUntilItStarts() {
-        val state = map(
-            mode = CameraMode.VIDEO,
-            settings = CameraSettings(includeAudio = true),
-            recording = ViewfinderRecordingState(phase = RecordingPhase.STARTING),
-        )
-
-        assertFalse(state.recording.muteToggleVisible)
-    }
-
-    @Test
-    fun recording_turnsTheGalleryButtonIntoAShutterAndShowsTheTimer() {
-        val state = map(
-            mode = CameraMode.VIDEO,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
-        )
-
-        assertEquals(R.drawable.camera_shutter, state.thirdOption.icon)
-        assertEquals(R.string.capture, state.thirdOption.description)
-        assertTrue(state.recording.timerVisible)
-        assertTrue(state.keepScreenOn)
-    }
-
-    @Test
-    fun startingRecording_keepsTheScreenOnBeforeTheChromeChanges() {
-        val state = map(
-            mode = CameraMode.VIDEO,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.STARTING),
-        )
-
-        assertTrue(state.keepScreenOn)
-        assertEquals(R.drawable.option_circle, state.thirdOption.icon)
-        assertFalse(state.recording.timerVisible)
-    }
-
-    @Test
-    fun noRecording_opensTheGalleryAndLetsTheScreenSleep() {
+    fun noRecording_hidesTheTimerAndLetsTheScreenSleep() {
         val state = map(mode = CameraMode.VIDEO)
 
-        assertEquals(R.drawable.option_circle, state.thirdOption.icon)
-        assertEquals(R.string.open_gallery, state.thirdOption.description)
         assertFalse(state.recording.timerVisible)
         assertFalse(state.keepScreenOn)
     }
 
     @Test
-    fun pausedRecording_offersToResume() {
+    fun pausedRecording_offersToResumeAndSaysItIsPaused() {
         val state = map(
             mode = CameraMode.VIDEO,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING, isPaused = true),
+            operation = VideoRecordingState.Recording(isPaused = true),
         )
 
-        assertEquals(R.drawable.play, state.flipCamera.icon)
-        assertEquals(R.string.resume_recording, state.flipCamera.description)
-    }
-
-    @Test
-    fun aPauseWithoutARecording_leavesTheLensSwitch() {
-        val state = map(
-            mode = CameraMode.VIDEO,
-            recording = ViewfinderRecordingState(isPaused = true),
-        )
-
-        assertEquals(R.drawable.flip_camera, state.flipCamera.icon)
-        assertEquals(R.string.start_recording, state.captureButton.description)
-        assertTrue(state.cancelButtonVisible)
+        assertEquals(StartButtonUiModel.PauseResume(isPaused = true), state.shutterRow.startButton)
+        assertTrue(state.recording.isPaused)
     }
 
     @Test
@@ -468,8 +575,10 @@ class ViewfinderUiStateMapperTest {
             ),
         )
 
-        assertFalse(waiting.thirdOption.visible)
-        assertFalse(reviewing.thirdOption.visible)
+        assertNull(waiting.shutterRow.startButton)
+        assertEquals(EndButtonUiModel.LensSwitch(), waiting.shutterRow.endButton)
+        assertEquals(StartButtonUiModel.Retake, reviewing.shutterRow.startButton)
+        assertNull(reviewing.shutterRow.endButton)
     }
 
     @Test
@@ -483,7 +592,7 @@ class ViewfinderUiStateMapperTest {
             mode = CameraMode.VIDEO,
             isCaptureSession = true,
             requiresVideoModeOnly = true,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
+            operation = VideoRecordingState.Recording(),
         )
         val reviewing = map(
             mode = CameraMode.VIDEO,
@@ -494,39 +603,36 @@ class ViewfinderUiStateMapperTest {
             ),
         )
 
-        assertFalse(waiting.thirdOption.visible)
-        assertFalse(recording.thirdOption.visible)
-        assertFalse(recording.cancelButtonVisible)
-        assertTrue(reviewing.thirdOption.visible)
+        assertEquals(EndButtonUiModel.LensSwitch(), waiting.shutterRow.endButton)
+        assertNull(recording.shutterRow.endButton)
+        assertEquals(EndButtonUiModel.PlayResult, reviewing.shutterRow.endButton)
         assertTrue(reviewing.captureResult.visible)
     }
 
     @Test
-    fun videoOnlySession_hidesTheThirdOptionWhileRecording() {
+    fun videoOnlySession_hidesTheEndButtonWhileRecording() {
         val idle = map(mode = CameraMode.VIDEO, requiresVideoModeOnly = true)
         val recording = map(
             mode = CameraMode.VIDEO,
             requiresVideoModeOnly = true,
-            recording = ViewfinderRecordingState(phase = RecordingPhase.RECORDING),
+            operation = VideoRecordingState.Recording(),
         )
 
-        assertTrue(idle.thirdOption.visible)
-        assertFalse(recording.thirdOption.visible)
+        assertEquals(StartButtonUiModel.Gallery(), idle.shutterRow.startButton)
+        assertNull(recording.shutterRow.endButton)
     }
 
     @Test
     fun cameraState_isPublishedForTheViews() {
-        val modes = setOf(CameraMode.CAMERA, CameraMode.VIDEO)
-
         val state = map(
             session = ViewfinderSessionState(
                 sensorOrientationDegrees = 270,
-                availableModes = modes,
+                availableModes = setOf(CameraMode.PHOTO, CameraMode.VIDEO),
             ),
         )
 
         assertEquals(270, state.preview.sensorOrientationDegrees)
-        assertEquals(modes, state.modeTabs.availableModes)
+        assertEquals(listOf(CameraMode.PHOTO), state.modeTabs.modes)
     }
 
     @Test
@@ -537,19 +643,40 @@ class ViewfinderUiStateMapperTest {
     }
 
     @Test
-    fun flipCamera_showsTheBoundLensInEveryMode() {
+    fun lensFacing_isTheBoundLensInEveryMode() {
         val front = ViewfinderState(
-            mode = CameraMode.CAMERA,
+            mode = CameraMode.PHOTO,
             requiresVideoModeOnly = false,
             session = ViewfinderSessionState(lensFacing = LensFacing.FRONT),
         )
 
-        assertEquals(LensFacing.FRONT, mapper.map(front).flipCamera.lensFacing)
-        assertEquals(
-            LensFacing.FRONT,
-            mapper.map(front.copy(mode = CameraMode.QR_SCAN)).flipCamera.lensFacing,
+        assertEquals(LensFacing.FRONT, mapState(front).lensFacing)
+        assertEquals(LensFacing.FRONT, mapState(front.copy(mode = CameraMode.QR_SCAN)).lensFacing)
+        assertEquals(LensFacing.BACK, map().lensFacing)
+    }
+
+    @Test
+    fun cancelButton_isOnlyForACaptureSessionThatIsNotBusy() {
+        val counting = map(
+            isCaptureSession = true,
+            capture = ViewfinderCaptureState(selfTimer = COUNTDOWN),
         )
-        assertEquals(LensFacing.BACK, map().flipCamera.lensFacing)
+        val starting = map(
+            mode = CameraMode.VIDEO,
+            isCaptureSession = true,
+            operation = VideoRecordingState.Starting(),
+        )
+        val recording = map(
+            mode = CameraMode.VIDEO,
+            isCaptureSession = true,
+            operation = VideoRecordingState.Recording(),
+        )
+
+        assertFalse(map().cancelButtonVisible)
+        assertTrue(map(isCaptureSession = true).cancelButtonVisible)
+        assertFalse(counting.cancelButtonVisible)
+        assertTrue(starting.cancelButtonVisible)
+        assertFalse(recording.cancelButtonVisible)
     }
 
     @Test
@@ -558,17 +685,18 @@ class ViewfinderUiStateMapperTest {
     }
 
     private fun map(
-        mode: CameraMode = CameraMode.CAMERA,
+        mode: CameraMode = CameraMode.PHOTO,
         requiresVideoModeOnly: Boolean = false,
         isCaptureSession: Boolean = false,
         showsCameraModeTabs: Boolean = true,
         settings: CameraSettings = CameraSettings(),
         session: ViewfinderSessionState = ViewfinderSessionState(),
         capture: ViewfinderCaptureState = ViewfinderCaptureState(),
-        recording: ViewfinderRecordingState = ViewfinderRecordingState(),
+        operation: VideoRecordingState = VideoRecordingState.Idle,
+        quickVideo: QuickVideoPhase? = null,
         keepsScreenAwake: Boolean = false,
     ): ViewfinderUiState {
-        return mapper.map(
+        return mapState(
             ViewfinderState(
                 mode = mode,
                 requiresVideoModeOnly = requiresVideoModeOnly,
@@ -577,13 +705,24 @@ class ViewfinderUiStateMapperTest {
                 settings = settings,
                 session = session,
                 capture = capture,
-                recording = recording,
+                recording = ViewfinderRecordingState(
+                    operation = operation,
+                    quickVideo = quickVideo,
+                ),
                 keepsScreenAwake = keepsScreenAwake,
             ),
         )
     }
 
+    private fun mapState(state: ViewfinderState): ViewfinderUiState {
+        return mapper.map(
+            state = state,
+            interactions = interactionsMapper.map(state),
+        )
+    }
+
     private companion object {
-        const val SOME_SECONDS = 3
+        val COUNTDOWN = SelfTimerState.Running(remaining = 3.seconds, total = 3.seconds)
+        val PHOTO = CaptureButtonKind.Photo(extensionMode = null)
     }
 }

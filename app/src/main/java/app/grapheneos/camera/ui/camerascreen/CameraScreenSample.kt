@@ -1,6 +1,5 @@
 package app.grapheneos.camera.ui.camerascreen
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,7 +39,10 @@ import app.grapheneos.camera.data.camera.model.BoundCamera
 import app.grapheneos.camera.data.camera.model.HighFrameRateLimit
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
+import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
@@ -71,11 +73,13 @@ import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.R
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsInsets
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsState
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsUiState
-import app.grapheneos.camera.ui.statusbar.screen.StatusBarContent
+import app.grapheneos.camera.ui.statusbar.components.StatusBar
 import app.grapheneos.camera.ui.statusbar.screen.mapper.StatusBarUiStateMapperImpl
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarState
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarUiState
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
+import app.grapheneos.camera.ui.viewfinder.components.ViewfinderModeGroupToggle
+import app.grapheneos.camera.ui.viewfinder.components.cameraModeLabel
 
 private const val SCREEN_WIDTH_DP = 376
 private const val SCREEN_HEIGHT_DP = 835
@@ -83,14 +87,14 @@ private const val PREVIEW_ASPECT_RATIO = 3f / 4f
 
 private val TOP_BAR_HEIGHT = 62.dp
 private val NAVIGATION_BAR_HEIGHT = 24.dp
-private val BOTTOM_ROW_BOTTOM_PADDING = 20.dp
+private val BOTTOM_ROW_BOTTOM_PADDING = 30.dp
 private val BOTTOM_ROW_HEIGHT = 48.dp
 private val MODES_BOTTOM_PADDING = 24.dp
-private val SHUTTER_ROW_BOTTOM_PADDING = 18.dp
+private val SHUTTER_ROW_BOTTOM_PADDING = 30.dp
 private val CONTROLS_PADDING = 8.dp
 
 private val SAMPLE_MODES = listOf(
-    CameraMode.CAMERA,
+    CameraMode.PHOTO,
     CameraMode.VIDEO,
 )
 private val SAMPLE_QUALITIES = listOf(VideoQuality.UHD, VideoQuality.FHD, VideoQuality.HD)
@@ -161,60 +165,79 @@ private fun SampleLayers(
     sheetState: QuickSettingsSheetState,
     rowHighlight: RowHighlightState,
 ) {
-    val background by animateColorAsState(
-        targetValue = when {
-            state.statusBar.isSelfIlluminating -> MaterialTheme.cameraColors.selfIllumination
-            else -> Color.Black
-        },
-    )
+    SelfIlluminationTheme(selfIlluminating = state.isSelfIlluminating) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(color = MaterialTheme.cameraColors.background),
+        ) {
+            val previewBottom = maxHeight - TOP_BAR_HEIGHT - maxWidth / PREVIEW_ASPECT_RATIO
+            var shutterRow by remember { mutableStateOf(0.dp) }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(color = background),
-    ) {
-        val previewBottom = maxHeight - TOP_BAR_HEIGHT - maxWidth / PREVIEW_ASPECT_RATIO
-        var shutterRow by remember { mutableStateOf(0.dp) }
-
-        Column(modifier = Modifier.fillMaxSize()) {
-            StatusBarContent(
-                uiState = state.statusBar,
-                enabled = sheetState.isHidden,
-                onItemClick = state::openSheet,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(TOP_BAR_HEIGHT),
-            )
-            SampleViewfinder(
+            Column(modifier = Modifier.fillMaxSize()) {
+                StatusBar(
+                    items = state.statusBar.items,
+                    enabled = sheetState.isHidden,
+                    onItemClick = state::openSheet,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(TOP_BAR_HEIGHT)
+                        .graphicsLayer { alpha = sheetState.hiddenFraction() },
+                )
+                SampleViewfinder(
+                    state = state,
+                    modifier = Modifier.clickable { state.closeSheet() },
+                )
+            }
+            SampleBottomRow(
                 state = state,
-                modifier = Modifier.clickable { state.closeSheet() },
-            )
-        }
-        SelfIlluminationTheme(selfIlluminating = state.statusBar.isSelfIlluminating) {
-            ViewfinderBottomRow(
-                isVideoMode = state.quickSettings.isVideoMode,
-                onQuickSettingsClick = { state.openSheet(highlight = null) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(bottom = NAVIGATION_BAR_HEIGHT + BOTTOM_ROW_BOTTOM_PADDING),
             )
+            SampleSheet(
+                state = state,
+                sheetState = sheetState,
+                rowHighlight = rowHighlight,
+                insets = QuickSettingsInsets(
+                    previewTop = TOP_BAR_HEIGHT,
+                    previewBottom = previewBottom,
+                    shutterRow = shutterRow,
+                ),
+            )
+            SampleShutterControls(
+                state = state,
+                onShutterRowPlaced = { top -> shutterRow = maxHeight - top },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+            ViewfinderModeGroupToggle(
+                selected = SAMPLE_MODES[state.modeIndex].group,
+                onSelected = state::selectModeGroup,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = NAVIGATION_BAR_HEIGHT + BOTTOM_ROW_BOTTOM_PADDING),
+                buttonColors = animatePanelIconButtonColors(onPanel = true),
+            )
         }
-        SampleSheet(
-            state = state,
-            sheetState = sheetState,
-            rowHighlight = rowHighlight,
-            insets = QuickSettingsInsets(
-                previewTop = TOP_BAR_HEIGHT,
-                previewBottom = previewBottom,
-                shutterRow = shutterRow,
-            ),
-        )
-        SampleShutterControls(
-            state = state,
-            onShutterRowPlaced = { top -> shutterRow = maxHeight - top },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
+}
+
+@Composable
+private fun SampleBottomRow(
+    state: CameraScreenSampleState,
+    modifier: Modifier = Modifier,
+) {
+    ViewfinderBottomRow(
+        modeGroup = SAMPLE_MODES[state.modeIndex].group,
+        subSetting = null,
+        exposureButtonVisible = true,
+        onQuickSettingsClick = { state.openSheet(highlight = null) },
+        onQuickSettingsLongClick = {},
+        onSubSettingClick = {},
+        onExposureClick = {},
+        modifier = modifier,
+        buttonColors = animatePanelIconButtonColors(onPanel = true),
+    )
 }
 
 @Composable
@@ -224,22 +247,16 @@ private fun SampleSheet(
     rowHighlight: RowHighlightState,
     insets: QuickSettingsInsets,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = insets.previewTop)
-            .clipToBounds(),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        QuickSettingsContent(
-            uiState = state.quickSettings,
-            sheetState = sheetState,
-            rowHighlight = rowHighlight,
-            insets = insets,
-            onSettle = state::settleSheet,
-            onAction = state::onQuickSettingsAction,
-        )
-    }
+    QuickSettingsContent(
+        uiState = state.quickSettings,
+        sheetState = sheetState,
+        rowHighlight = rowHighlight,
+        insets = insets,
+        recordingAudio = null,
+        onSettle = state::settleSheet,
+        onAction = state::onQuickSettingsAction,
+        onRecordingMutedChange = {},
+    )
 }
 
 @Composable
@@ -312,7 +329,7 @@ private fun SampleShutterControls(
         }
         Spacer(modifier = Modifier.height(SHUTTER_ROW_BOTTOM_PADDING))
         ModeSelector(
-            labels = SAMPLE_MODES.map { mode -> mode.name },
+            labels = SAMPLE_MODES.map { mode -> stringResource(cameraModeLabel(mode)) },
             selectedIndex = state.modeIndex,
             onModeSelected = state::selectMode,
             modifier = Modifier.fillMaxWidth(),
@@ -324,7 +341,7 @@ private fun SampleShutterControls(
 @Stable
 private class CameraScreenSampleState {
 
-    var modeIndex by mutableIntStateOf(SAMPLE_MODES.indexOf(CameraMode.CAMERA))
+    var modeIndex by mutableIntStateOf(SAMPLE_MODES.indexOf(CameraMode.PHOTO))
         private set
     var isFront by mutableStateOf(false)
         private set
@@ -372,6 +389,11 @@ private class CameraScreenSampleState {
             )
         }
 
+    val isSelfIlluminating: Boolean
+        get() {
+            return quickSettings.flash?.selected == FlashMode.SELF_ILLUMINATION
+        }
+
     val flashUnitLabel: String
         get() {
             return "Flash unit: ${onOff(hasFlashUnit)}"
@@ -395,6 +417,15 @@ private class CameraScreenSampleState {
 
     fun selectMode(index: Int) {
         modeIndex = index
+    }
+
+    fun selectModeGroup(group: ModeGroup) {
+        val mode = when (group) {
+            ModeGroup.PHOTO -> CameraMode.PHOTO
+            ModeGroup.VIDEO -> CameraMode.VIDEO
+        }
+
+        modeIndex = SAMPLE_MODES.indexOf(mode)
     }
 
     fun flipLens() {
@@ -472,7 +503,6 @@ private class CameraScreenSampleState {
 
         return BoundCamera(
             mode = mode,
-            isVideoMode = mode.isVideo,
             lensFacing = when {
                 isFront -> LensFacing.FRONT
                 else -> LensFacing.BACK
@@ -480,7 +510,9 @@ private class CameraScreenSampleState {
             hasFlashUnit = hasFlashUnit,
             videoQualities = SAMPLE_QUALITIES,
             isLowLightBoostSupported = isLowLightBoostSupported,
-            highFrameRate = SAMPLE_HIGH_FRAME_RATES[highFrameRateIndex].takeIf { mode.isVideo },
+            highFrameRate = SAMPLE_HIGH_FRAME_RATES[highFrameRateIndex].takeIf {
+                mode.category == CameraModeCategory.VIDEO
+            },
         )
     }
 

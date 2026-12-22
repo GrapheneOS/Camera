@@ -19,11 +19,14 @@ import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderRecordingDe
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderScreenWakeDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderSettingsDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapper
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -67,7 +70,7 @@ open class ViewfinderViewModelTestBase {
 
     @Before
     fun setUp() {
-        every { modeDelegate.defaultMode } returns CameraMode.CAMERA
+        every { modeDelegate.defaultMode } returns CameraMode.PHOTO
         every { cameraDelegate.cameraEvents } returns cameraEvents
         every { captureDelegate.captureEvents } returns captureEvents
         every { recordingDelegate.recordingEvents } returns recordingEvents
@@ -99,6 +102,8 @@ open class ViewfinderViewModelTestBase {
             modeSwitchDelegate = modeSwitchDelegate,
             uiStateMapper = uiStateMapper,
             cameraBindSettingsMapper = cameraBindSettingsMapper,
+            swipeOutcomeMapper = SwipeOutcomeMapperImpl(),
+            interactionsMapper = ViewfinderInteractionsMapperImpl(),
         )
 
         viewModels += viewModel
@@ -120,5 +125,9 @@ open class ViewfinderViewModelTestBase {
         }
 
         return effects
+    }
+
+    protected fun setQuickVideo(phase: QuickVideoPhase) {
+        stateHolder.update { it.copy(recording = it.recording.copy(quickVideo = phase)) }
     }
 }

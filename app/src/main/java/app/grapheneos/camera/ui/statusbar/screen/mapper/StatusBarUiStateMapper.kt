@@ -3,6 +3,7 @@ package app.grapheneos.camera.ui.statusbar.screen.mapper
 import app.grapheneos.camera.data.camera.mapper.CameraFlashMapper
 import app.grapheneos.camera.data.camera.mapper.VideoQualityMapper
 import app.grapheneos.camera.data.camera.model.BoundCamera
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarState
 import app.grapheneos.camera.ui.statusbar.screen.model.StatusBarUiState
@@ -35,7 +36,6 @@ internal class StatusBarUiStateMapperImpl @Inject constructor(
                 camera = camera,
                 flashMode = flash.selectedMode,
             ),
-            isSelfIlluminating = flash.isSelfIlluminating(),
         )
     }
 
@@ -51,10 +51,10 @@ internal class StatusBarUiStateMapperImpl @Inject constructor(
             if (flashMode != FlashMode.OFF) {
                 add(StatusItemUiModel.Flash(mode = flashMode))
             }
-            if (!camera.isVideoMode && selfTimer != Duration.ZERO) {
+            if (camera.mode.category == CameraModeCategory.PHOTO && selfTimer != Duration.ZERO) {
                 add(StatusItemUiModel.SelfTimer(duration = selfTimer))
             }
-            if (camera.isVideoMode) {
+            if (camera.mode.category == CameraModeCategory.VIDEO) {
                 val quality = videoQualityMapper.map(
                     camera = camera,
                     requestedQuality = state.modeSettings.videoQuality,

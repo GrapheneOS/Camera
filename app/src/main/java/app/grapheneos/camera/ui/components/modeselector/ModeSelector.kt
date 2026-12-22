@@ -30,6 +30,9 @@ import app.grapheneos.camera.ui.components.motion.animateEnabledAlpha
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 
 /**
+ * [onSettleStarted] is called as soon as the strip heads for a mode after a release or a tap, the
+ * selected one included, before it has moved there. A drag that interrupts such a settle and is
+ * then canceled lets it finish.
  * [onModeSelected] is called once the strip has settled on another mode after a release or a tap;
  * the caller sets [selectedIndex] to it at once, since the strip animates to any other value.
  * [ModeSelectorState.settleNow] finishes a settle at once, for a capture, and so does leaving
@@ -43,6 +46,7 @@ internal fun ModeSelector(
     selectedIndex: Int,
     onModeSelected: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
+    onSettleStarted: (index: Int) -> Unit = {},
     enabled: Boolean = true,
     switching: Boolean = false,
     state: ModeSelectorState = rememberModeSelectorState(initialIndex = selectedIndex),
@@ -59,6 +63,7 @@ internal fun ModeSelector(
         state = state,
         labels = labels,
         selectedIndex = selectedIndex,
+        onSettleStarted = onSettleStarted,
         onModeSelected = onModeSelected,
     )
     ModeSelectorLayers(
@@ -87,6 +92,7 @@ private fun ModeSelectorLayers(
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.labelLarge.copy(color = colors.contentColor)
+    val itemHeight = modeSelectorItemHeight()
     val itemActions = remember(labels, state, enabled, selectedIndex) {
         val selectActions = labels.mapIndexed { index, label ->
             CustomAccessibilityAction(label = label) {
@@ -114,6 +120,7 @@ private fun ModeSelectorLayers(
                     index = index,
                     selected = index == selectedIndex,
                     enabled = enabled,
+                    height = itemHeight,
                     state = state,
                     style = style,
                     highlightColor = colors.selectedContainerColor,

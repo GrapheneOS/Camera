@@ -153,7 +153,7 @@ class ModeSettingsMapperTest {
             val stored = requireNotNull(
                 mapper.map(
                     flashMode = flashMode,
-                    mode = CameraMode.CAMERA,
+                    mode = CameraMode.PHOTO,
                 ),
             )
 
@@ -174,8 +174,8 @@ class ModeSettingsMapperTest {
     }
 
     private companion object {
-        val BACK_PHOTO = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.BACK)
-        val FRONT_PHOTO = ModeSlot(mode = CameraMode.CAMERA, lensFacing = LensFacing.FRONT)
+        val BACK_PHOTO = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.BACK)
+        val FRONT_PHOTO = ModeSlot(mode = CameraMode.PHOTO, lensFacing = LensFacing.FRONT)
         val BACK_VIDEO = ModeSlot(mode = CameraMode.VIDEO, lensFacing = LensFacing.BACK)
     }
 }

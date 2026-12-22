@@ -2,6 +2,7 @@ package app.grapheneos.camera.ui.previewoverlays.screen
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
 import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ExposureDelegate
@@ -40,6 +41,7 @@ internal interface PreviewOverlaysScreenModel {
 @HiltViewModel
 internal class PreviewOverlaysViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
+    cameraAdjustmentRepository: CameraAdjustmentRepository,
     uiStateMapper: PreviewOverlaysUiStateMapper,
     private val focusDelegate: FocusDelegate,
     private val levelDelegate: LevelDelegate,
@@ -52,6 +54,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
     private val stateHolder = StateHolder(
         initial = PreviewOverlaysState(
             settings = settingsRepository.settings.value,
+            cameraAdjustments = cameraAdjustmentRepository.adjustments.value,
         ),
     )
 
@@ -85,6 +88,11 @@ internal class PreviewOverlaysViewModel @Inject constructor(
                 updatePreview { state -> state.copy(settings = settings) }
             }
         }
+        viewModelScope.launch {
+            cameraAdjustmentRepository.adjustments.collect { adjustments ->
+                stateHolder.update { state -> state.copy(cameraAdjustments = adjustments) }
+            }
+        }
     }
 
     override fun onAction(action: Action) {
@@ -110,6 +118,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
             is PreviewAction.DisplayRotationChanged -> onRotationChanged(action)
             is PreviewAction.PreviewContentChanged -> onContentChanged(action)
             is PreviewAction.PreviewFlashVisibilityChanged -> onFlashChanged(action)
+            is PreviewAction.PreviewCoveredChanged -> onCoveredChanged(action)
         }
     }
 
@@ -123,6 +132,10 @@ internal class PreviewOverlaysViewModel @Inject constructor(
 
     private fun onFlashChanged(action: PreviewAction.PreviewFlashVisibilityChanged) {
         updatePreview { state -> state.copy(isPreviewFlashVisible = action.visible) }
+    }
+
+    private fun onCoveredChanged(action: PreviewAction.PreviewCoveredChanged) {
+        updatePreview { state -> state.copy(isPreviewCovered = action.isCovered) }
     }
 
     private fun updatePreview(transform: (PreviewOverlaysState) -> PreviewOverlaysState) {
@@ -145,7 +158,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
                     previous = previous,
                     current = current,
                 ),
-            ).withVisibleControlActive()
+            ).withResolvedControlRequest()
         }
     }
 

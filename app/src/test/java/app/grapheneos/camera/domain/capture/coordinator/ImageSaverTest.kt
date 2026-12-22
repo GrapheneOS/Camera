@@ -67,6 +67,15 @@ class ImageSaverTest {
     }
 
     @Test
+    fun onCaptureSuccess_withNobodyToShowTheThumbnailTo_saysItWasSkipped() {
+        runTest {
+            captureImage()
+
+            assertEquals(CapturedImageEvent.ThumbnailSkipped, events.last())
+        }
+    }
+
+    @Test
     fun onCaptureSuccess_withAnUnreadableImage_reportsTheStageThatFailed() {
         runTest {
             every { jpegExtractor.extract(any(), any()) } throws IOException("unreadable")
@@ -120,15 +129,13 @@ class ImageSaverTest {
                 includeLocation = false,
                 saveAsPreviewed = false,
                 removeExif = false,
-                targetThumbnailWidth = 1,
-                targetThumbnailHeight = 1,
             ),
             metadata = CaptureMetadata(
                 reversedHorizontal = false,
                 location = null,
             ),
             jpegQuality = JPEG_QUALITY,
-            needsThumbnail = { false },
+            thumbnailSize = { null },
             onEvent = { events += it },
             storeCapturedImage = storeCapturedImage,
             exifMapper = exifMapper,

@@ -61,7 +61,7 @@ class ManualControlTest {
         attach(CameraMode.MANUAL)
         control.setIso(800)
 
-        attach(CameraMode.CAMERA)
+        attach(CameraMode.PHOTO)
 
         assertEquals(ManualSettings(), written.captured)
         assertNull(control.camera.value)

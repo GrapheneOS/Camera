@@ -6,7 +6,7 @@ internal object JsonRenderer {
 
     fun render(
         licenses: List<RenderedLicense>,
-        extras: List<Pair<ExtraNotice, NoticeBlock>>,
+        extras: List<ExtraLicense>,
     ): String {
         val entries = (licenses.map(::libraryEntry) + extras.map(::extraEntry))
             .sortedWith(BY_NAME)
@@ -66,15 +66,15 @@ internal object JsonRenderer {
         )
     }
 
-    private fun extraEntry(extra: Pair<ExtraNotice, NoticeBlock>): Entry {
-        val (notice, block) = extra
+    private fun extraEntry(extra: ExtraLicense): Entry {
+        val notice = extra.notice
 
         return Entry(
             name = notice.name,
             coordinates = null,
-            url = null,
+            url = notice.url,
             licenseId = notice.spdxId ?: notice.name,
-            text = block.body,
+            text = extra.text,
             isBundledText = false,
         )
     }

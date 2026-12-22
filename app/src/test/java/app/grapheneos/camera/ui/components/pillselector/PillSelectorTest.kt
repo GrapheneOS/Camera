@@ -92,6 +92,24 @@ class PillSelectorTest {
     }
 
     @Test
+    fun pillSelector_anotherItemTapped_ticks() {
+        setContent()
+
+        item(label = "C").performClick()
+
+        composeRule.runOnIdle { assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics) }
+    }
+
+    @Test
+    fun pillSelector_selectedItemTapped_doesNotTick() {
+        setContent()
+
+        item(label = "A").performClick()
+
+        composeRule.runOnIdle { assertEquals(emptyList<HapticFeedbackType>(), haptics) }
+    }
+
+    @Test
     fun pillSelector_selectedIndexChanged_movesTheSelection() {
         setContent()
 

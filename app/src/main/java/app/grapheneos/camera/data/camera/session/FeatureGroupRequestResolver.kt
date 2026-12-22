@@ -2,7 +2,6 @@ package app.grapheneos.camera.data.camera.session
 
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.featuregroup.GroupableFeature
-import androidx.camera.lifecycle.ProcessCameraProvider
 import app.grapheneos.camera.data.camera.model.FeatureGroupRequest
 import app.grapheneos.camera.data.camera.model.HighFrameRateProbeKey
 import app.grapheneos.camera.data.camera.model.HighFrameRateSupport
@@ -17,18 +16,17 @@ import javax.inject.Inject
 interface FeatureGroupRequestResolver {
 
     fun resolve(
-        provider: ProcessCameraProvider,
         cameraInfo: CameraInfo?,
         lensFacing: LensFacing,
         aspectRatio: AspectRatio,
         video: VideoBindSettings?,
-        videoQualityFeature: GroupableFeature?,
         features: LensFeatures,
     ): VideoFeatureGroup
 }
 
 internal class FeatureGroupRequestResolverImpl @Inject constructor(
     private val highFrameRateSupportResolver: HighFrameRateSupportResolver,
+    private val videoQualitySupport: VideoQualitySupport,
 ) : FeatureGroupRequestResolver {
 
     // CameraX 1.6.0's SessionConfig throws an IllegalArgumentException at construction time
@@ -55,48 +53,80 @@ internal class FeatureGroupRequestResolverImpl @Inject constructor(
     // feature-group round. HDR is never applied off the group either: the strict quality
     // selector there would fail the bind at any quality the camera can't record in HLG.
     override fun resolve(
-        provider: ProcessCameraProvider,
         cameraInfo: CameraInfo?,
         lensFacing: LensFacing,
         aspectRatio: AspectRatio,
         video: VideoBindSettings?,
-        videoQualityFeature: GroupableFeature?,
         features: LensFeatures,
     ): VideoFeatureGroup {
         if (video == null) return VideoFeatureGroup(request = FeatureGroupRequest.Unused)
 
-        val requestsStabilization = video.stabilization && features.isVideoStabilizationSupported
+        val videoQualityFeature = videoQualitySupport.groupableFeature(
+            quality = video.quality,
+            cameraInfo = cameraInfo,
+        )
         val requestsHdr = video.hdr && features.isHdrVideoSupported
-        val highFrameRate = cameraInfo
-            ?.takeIf { features.isHighFrameRateSupported }
-            ?.let {
-                highFrameRateSupportResolver.resolve(
-                    provider = provider,
-                    cameraInfo = it,
-                    key = HighFrameRateProbeKey(
-                        lensFacing = lensFacing,
-                        videoQualityFeature = videoQualityFeature,
-                        hdrVideo = requestsHdr,
-                    ),
-                    aspectRatio = aspectRatio,
-                )
-            }
+        val highFrameRate = highFrameRate(
+            cameraInfo = cameraInfo,
+            key = HighFrameRateProbeKey(
+                lensFacing = lensFacing,
+                videoQualityFeature = videoQualityFeature,
+                hdrVideo = requestsHdr,
+            ),
+            aspectRatio = aspectRatio,
+            features = features,
+        )
+
+        return VideoFeatureGroup(
+            request = request(
+                video = video,
+                features = features,
+                videoQualityFeature = videoQualityFeature,
+                requestsHdr = requestsHdr,
+                highFrameRate = highFrameRate,
+            ),
+            highFrameRate = highFrameRate,
+        )
+    }
+
+    private fun highFrameRate(
+        cameraInfo: CameraInfo?,
+        key: HighFrameRateProbeKey,
+        aspectRatio: AspectRatio,
+        features: LensFeatures,
+    ): HighFrameRateSupport? {
+        return when {
+            cameraInfo == null || !features.isHighFrameRateSupported -> null
+
+            else -> highFrameRateSupportResolver.resolve(
+                cameraInfo = cameraInfo,
+                key = key,
+                aspectRatio = aspectRatio,
+            )
+        }
+    }
+
+    private fun request(
+        video: VideoBindSettings,
+        features: LensFeatures,
+        videoQualityFeature: GroupableFeature?,
+        requestsHdr: Boolean,
+        highFrameRate: HighFrameRateSupport?,
+    ): FeatureGroupRequest {
+        val requestsStabilization = video.stabilization && features.isVideoStabilizationSupported
         val requestsHighFrameRate = video.frameRate == VideoFrameRate.FPS_60 &&
             highFrameRate == HighFrameRateSupport.Supported
         val requestsAny = requestsStabilization || requestsHdr || requestsHighFrameRate
 
-        return VideoFeatureGroup(
-            request = when {
-                requestsAny -> FeatureGroupRequest.Requested(
-                    videoQualityFeature = videoQualityFeature,
-                    stabilization = requestsStabilization,
-                    hdr = requestsHdr,
-                    highFrameRate = requestsHighFrameRate,
-                )
+        return when {
+            requestsAny -> FeatureGroupRequest.Requested(
+                videoQualityFeature = videoQualityFeature,
+                stabilization = requestsStabilization,
+                hdr = requestsHdr,
+                highFrameRate = requestsHighFrameRate,
+            )
 
-                else -> FeatureGroupRequest.Unused
-            },
-            highFrameRate = highFrameRate,
-        )
+            else -> FeatureGroupRequest.Unused
+        }
     }
 }

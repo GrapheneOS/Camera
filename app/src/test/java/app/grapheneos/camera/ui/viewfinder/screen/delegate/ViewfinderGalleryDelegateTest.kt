@@ -8,6 +8,7 @@ import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.media.model.CapturedItem
 import app.grapheneos.camera.data.media.model.CapturedItemType
 import app.grapheneos.camera.data.media.repository.CapturedItemRepository
+import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.domain.gallery.coordinator.CapturedItemSession
 import app.grapheneos.camera.domain.media.usecase.RevertToMediaStoreLocation
@@ -20,7 +21,8 @@ import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderHost
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderDialog
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
-import app.grapheneos.camera.ui.viewfinder.screen.model.input.ThumbnailSize
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderGalleryState
+import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderThumbnail
 import io.mockk.CapturingSlot
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -50,7 +52,9 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderGalleryDelegateTest {
 
-    private val capturedItemSession = mockk<CapturedItemSession>(relaxed = true)
+    private val capturedItemSession = mockk<CapturedItemSession>(relaxed = true) {
+        every { lastCapturedItem } returns ITEM
+    }
 
     private val capturedItemRepository = mockk<CapturedItemRepository>()
 
@@ -67,7 +71,7 @@ class ViewfinderGalleryDelegateTest {
 
     private val loadedItem: CapturingSlot<CapturedItem> = slot()
 
-    private val stateHolder = viewfinderStateHolder(mode = CameraMode.CAMERA)
+    private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
     @Test
     fun refreshThumbnail_loadsTheLastCapturedItemOnceTheSessionIsPrepared() {
@@ -96,6 +100,125 @@ class ViewfinderGalleryDelegateTest {
     }
 
     @Test
+    fun refreshThumbnail_ofTheItemAlreadyShown_keepsItsBitmap() {
+        runTest {
+            every { capturedItemSession.lastCapturedItem } returns ITEM
+            val delegate = createDelegate(
+                loadedThumbnail = loadingInTurn(THUMBNAIL, createBitmap(1, 1)),
+            )
+
+            delegate.refreshThumbnail()
+            delegate.refreshThumbnail()
+
+            assertSame(THUMBNAIL, thumbnail())
+        }
+    }
+
+    @Test
+    fun refreshThumbnail_ofANewItem_replacesTheBitmap() {
+        runTest {
+            val reloaded = createBitmap(1, 1)
+            every { capturedItemSession.lastCapturedItem } returnsMany listOf(ITEM, NEXT_ITEM)
+            val delegate = createDelegate(
+                loadedThumbnail = loadingInTurn(THUMBNAIL, reloaded),
+            )
+
+            delegate.refreshThumbnail()
+            delegate.refreshThumbnail()
+
+            assertSame(reloaded, thumbnail())
+        }
+    }
+
+    @Test
+    fun refreshThumbnail_showsTheLastItemAsStored() {
+        runTest {
+            every { capturedItemSession.lastCapturedItem } returns ITEM
+            val delegate = createDelegate()
+
+            delegate.refreshThumbnail()
+
+            assertEquals(
+                ViewfinderThumbnail.Stored(
+                    bitmap = THUMBNAIL,
+                    item = ITEM,
+                ),
+                gallery().thumbnail,
+            )
+        }
+    }
+
+    @Test
+    fun showRecordingThumbnail_showsTheSavedVideoAsCaptured() {
+        runTest {
+            val delegate = createDelegate()
+
+            delegate.showRecordingThumbnail(ITEM)
+
+            assertEquals(
+                ViewfinderThumbnail.Captured(
+                    bitmap = THUMBNAIL,
+                    item = ITEM,
+                ),
+                gallery().thumbnail,
+            )
+        }
+    }
+
+    @Test
+    fun showRecordingThumbnail_thatFailsToLoad_clearsThePreviousOne() {
+        runTest {
+            val delegate = createDelegate(loadedThumbnail = { null })
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
+
+            delegate.showRecordingThumbnail(NEXT_ITEM)
+
+            assertEquals(ViewfinderThumbnail.Empty, gallery().thumbnail)
+        }
+    }
+
+    @Test
+    fun showThumbnail_ofACapture_showsItAsCaptured() {
+        runTest {
+            val delegate = createDelegate()
+
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
+
+            assertTrue(gallery().thumbnail is ViewfinderThumbnail.Captured)
+        }
+    }
+
+    @Test
+    fun showThumbnail_ofAPhotoCapturedBeforeTheLastItem_isDropped() {
+        runTest {
+            every { capturedItemSession.lastCapturedItem } returns NEXT_ITEM
+            val delegate = createDelegate()
+
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
+
+            assertEquals(ViewfinderThumbnail.Loading, gallery().thumbnail)
+        }
+    }
+
+    @Test
+    fun beforeTheFirstLoad_theThumbnailIsLoading() {
+        runTest {
+            createDelegate()
+
+            assertEquals(ViewfinderThumbnail.Loading, gallery().thumbnail)
+        }
+    }
+
+    @Test
     fun bind_followsTheStoredLastCapturedItem() {
         runTest {
             createDelegate()
@@ -107,9 +230,12 @@ class ViewfinderGalleryDelegateTest {
     @Test
     fun refreshThumbnail_withNothingCaptured_clearsIt() {
         runTest {
-            every { capturedItemSession.lastCapturedItem } returns null
             val delegate = createDelegate()
-            delegate.showThumbnail(THUMBNAIL)
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
+            every { capturedItemSession.lastCapturedItem } returns null
 
             delegate.refreshThumbnail()
 
@@ -121,9 +247,15 @@ class ViewfinderGalleryDelegateTest {
     fun showThumbnail_withoutOne_clearsTheThumbnailOfThePreviousCapture() {
         runTest {
             val delegate = createDelegate()
-            delegate.showThumbnail(THUMBNAIL)
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
 
-            delegate.showThumbnail(null)
+            delegate.showThumbnail(
+                thumbnail = null,
+                item = ITEM,
+            )
 
             assertNull(thumbnail())
         }
@@ -138,7 +270,10 @@ class ViewfinderGalleryDelegateTest {
             val captured = createBitmap(2, 2)
 
             delegate.refreshThumbnail()
-            delegate.showThumbnail(captured)
+            delegate.showThumbnail(
+                thumbnail = captured,
+                item = ITEM,
+            )
             loaded.complete(THUMBNAIL)
 
             assertSame(captured, thumbnail())
@@ -153,7 +288,10 @@ class ViewfinderGalleryDelegateTest {
             val delegate = createDelegate()
 
             delegate.openGallery()
-            delegate.showThumbnail(THUMBNAIL)
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
             delegate.openGallery()
 
             assertEquals(
@@ -215,9 +353,11 @@ class ViewfinderGalleryDelegateTest {
             val effects = collectEffects(stateHolder)
             val delegate = createDelegate()
 
-            every { capturedItemSession.lastCapturedItem } returns null
             delegate.shareLastCapturedItem()
-            every { capturedItemSession.lastCapturedItem } returns ITEM
+            delegate.showThumbnail(
+                thumbnail = THUMBNAIL,
+                item = ITEM,
+            )
             delegate.shareLastCapturedItem()
 
             assertEquals(
@@ -275,7 +415,11 @@ class ViewfinderGalleryDelegateTest {
     }
 
     private fun thumbnail(): Bitmap? {
-        return stateHolder.state.value.gallery.thumbnail
+        return (gallery().thumbnail as? ViewfinderThumbnail.Shown)?.bitmap
+    }
+
+    private fun gallery(): ViewfinderGalleryState {
+        return stateHolder.state.value.gallery
     }
 
     private fun TestScope.createDelegate(
@@ -318,6 +462,12 @@ class ViewfinderGalleryDelegateTest {
         return delegate
     }
 
+    private fun loadingInTurn(vararg thumbnails: Bitmap): suspend () -> Bitmap? {
+        val remaining = ArrayDeque(thumbnails.toList())
+
+        return { remaining.removeFirst() }
+    }
+
     private companion object {
         val THUMBNAIL: Bitmap = createBitmap(1, 1)
         val THUMBNAIL_SIZE = ThumbnailSize(width = 64, height = 64)
@@ -325,6 +475,11 @@ class ViewfinderGalleryDelegateTest {
         val ITEM = CapturedItem(
             type = CapturedItemType.IMAGE,
             dateString = "20260920_120000_000",
+            uri = Uri.EMPTY,
+        )
+        val NEXT_ITEM = CapturedItem(
+            type = CapturedItemType.IMAGE,
+            dateString = "20260920_120001_000",
             uri = Uri.EMPTY,
         )
     }

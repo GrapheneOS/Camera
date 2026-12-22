@@ -21,11 +21,12 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class HighFrameRateSupportResolverTest {
 
+    private val cameraProbeCache = CameraProbeCacheImpl()
+
     private val resolver = HighFrameRateSupportResolverImpl(
         cameraSessionPlanFactory = CameraSessionPlanFactoryImpl(CameraXConstantsMapperImpl()),
+        cameraProbeCache = cameraProbeCache,
     )
-
-    private val provider = mockk<ProcessCameraProvider>()
 
     private val probed = mutableListOf<Set<GroupableFeature>>()
 
@@ -74,17 +75,14 @@ class HighFrameRateSupportResolverTest {
 
         resolve(key = UHD_HDR)
         resolve(key = UHD_HDR)
-        resolve(key = UHD_HDR, provider = mockk())
+        cameraProbeCache.adopt(mockk<ProcessCameraProvider>())
+        resolve(key = UHD_HDR)
 
         assertEquals(listOf(UHD_HDR_AT_HIGH_FRAME_RATE, UHD_HDR_AT_HIGH_FRAME_RATE), probed)
     }
 
-    private fun resolve(
-        key: HighFrameRateProbeKey,
-        provider: ProcessCameraProvider = this.provider,
-    ): HighFrameRateSupport {
+    private fun resolve(key: HighFrameRateProbeKey): HighFrameRateSupport {
         return resolver.resolve(
-            provider = provider,
             cameraInfo = cameraInfo,
             key = key,
             aspectRatio = AspectRatio.RATIO_16_9,

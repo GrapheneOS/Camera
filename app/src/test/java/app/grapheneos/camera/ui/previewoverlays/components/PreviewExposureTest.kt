@@ -31,7 +31,7 @@ class PreviewExposureTest {
     @Test
     fun draggingTheScale_reportsTheChangeBeforeRelease() {
         showExposure()
-        val bar = composeRule.onNodeWithContentDescription("Exposure compensation")
+        val bar = composeRule.onNodeWithContentDescription("Brightness")
 
         bar.performTouchInput {
             down(center)

@@ -54,12 +54,6 @@ internal fun rememberLevelIndicatorMotion(
         LevelZone.isVertical(pitch = shownPitch.value)
     }
 
-    LevelIndicatorHapticEffect(
-        mode = mode,
-        roll = shownRoll,
-        pitch = shownPitch,
-    )
-
     return remember(
         mode,
         shownRoll,

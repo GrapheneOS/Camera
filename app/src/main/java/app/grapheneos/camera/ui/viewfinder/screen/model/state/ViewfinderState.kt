@@ -2,9 +2,12 @@ package app.grapheneos.camera.ui.viewfinder.screen.model.state
 
 import app.grapheneos.camera.data.core.model.AspectRatio
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.CameraModeCategory
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
+import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
@@ -15,10 +18,12 @@ import com.google.zxing.BarcodeFormat
 data class ViewfinderState(
     val mode: CameraMode,
     val requiresVideoModeOnly: Boolean,
+    val lastPhotoMode: CameraMode = CameraMode.PHOTO,
     val isCaptureSession: Boolean = false,
     val showsCameraModeTabs: Boolean = false,
     val settings: CameraSettings = CameraSettings(),
     val modeSettings: ModeSettings = ModeSettings(),
+    val quickVideoQuality: VideoQuality = SettingsDefaults.VIDEO_QUALITY,
     val session: ViewfinderSessionState = ViewfinderSessionState(),
     val modeStrip: ViewfinderModeStripState = ViewfinderModeStripState(),
     val preview: ViewfinderPreviewState = ViewfinderPreviewState(),
@@ -36,26 +41,36 @@ data class ViewfinderState(
 ) {
 
     fun isQrMode(): Boolean {
-        return mode.isQr
+        return mode.category == CameraModeCategory.QR
     }
 
     fun isVideoMode(): Boolean {
-        return mode.isVideo
+        return mode.category == CameraModeCategory.VIDEO
+    }
+
+    fun hidesControls(): Boolean {
+        return capture.isSelfTimerRunning() || recording.hidesControls()
     }
 
     fun modeStripTarget(): CameraMode {
         return modeStrip.pendingMode ?: mode
     }
 
-    fun isPhotoMode(): Boolean {
-        return !isQrMode() && !isVideoMode()
+    fun stripGroup(): ModeGroup {
+        return modeStripTarget().group
+    }
+
+    fun stripModes(): List<CameraMode> {
+        val group = stripGroup()
+
+        return session.availableModes.filter { it.group == group }
     }
 
     fun aspectRatio(): AspectRatio {
-        return when {
-            isVideoMode() -> AspectRatio.RATIO_16_9
-            isQrMode() -> AspectRatio.RATIO_4_3
-            else -> settings.aspectRatio
+        return when (mode.category) {
+            CameraModeCategory.PHOTO -> settings.aspectRatio
+            CameraModeCategory.VIDEO -> AspectRatio.RATIO_16_9
+            CameraModeCategory.QR -> AspectRatio.RATIO_4_3
         }
     }
 
@@ -78,16 +93,23 @@ data class ViewfinderState(
         return settings.geoTagging && AppPermission.LOCATION !in missingPermissions
     }
 
+    fun includesAudio(): Boolean {
+        return settings.includeAudio && AppPermission.MICROPHONE !in missingPermissions
+    }
+
     fun lacksMicrophone(): Boolean {
         return settings.includeAudio && AppPermission.MICROPHONE in missingPermissions
     }
 
     fun selfIlluminates(): Boolean {
-        return modeSettings.flashMode == FlashMode.SELF_ILLUMINATION &&
-            session.lensFacing == LensFacing.FRONT
-    }
+        return when {
+            session.lensFacing != LensFacing.FRONT -> false
 
-    fun isSettingsPanelAvailable(): Boolean {
-        return !(capture.isSelfTimerRunning() || isQrMode())
+            mode.category == CameraModeCategory.PHOTO && recording.isActive() -> {
+                recording.isLightEnabled
+            }
+
+            else -> modeSettings.flashMode == FlashMode.SELF_ILLUMINATION
+        }
     }
 }

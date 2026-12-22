@@ -19,7 +19,7 @@ class BlinkTimerLightTest {
 
     private val torch = mockk<TorchControl>(relaxed = true) {
         every { isAvailable } returns true
-        every { isOn } returns false
+        every { isEnabled } returns false
         every { isStrengthSupported } returns true
         every { strengthLevel } returns USER_STRENGTH_LEVEL
     }
@@ -72,7 +72,7 @@ class BlinkTimerLightTest {
     @Test
     fun aTorchTheUserTurnedOn_isLeftAlone() {
         runTest {
-            every { torch.isOn } returns true
+            every { torch.isEnabled } returns true
 
             blinkTimerLight(flashes = 1)
 

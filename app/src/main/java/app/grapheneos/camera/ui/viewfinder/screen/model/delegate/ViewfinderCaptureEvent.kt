@@ -15,6 +15,7 @@ sealed interface ViewfinderCaptureEvent {
 
     data class ThumbnailReady(
         val thumbnail: Bitmap?,
+        val item: CapturedItem,
     ) : ViewfinderCaptureEvent
 
     data class Saved(

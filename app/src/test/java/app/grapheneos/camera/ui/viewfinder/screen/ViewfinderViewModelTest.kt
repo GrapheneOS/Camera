@@ -2,9 +2,16 @@ package app.grapheneos.camera.ui.viewfinder.screen
 
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.BindOutcome
+import app.grapheneos.camera.data.camera.model.CameraBindSettings
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
+import app.grapheneos.camera.data.core.model.ModeGroup
+import app.grapheneos.camera.domain.capture.model.VideoRecordingState
+import app.grapheneos.camera.testutil.cameraEntryPoint
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapperImpl
+import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
+import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CaptureAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.DialogAction
@@ -19,10 +26,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,7 +60,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
             verify(exactly = 1) {
                 cameraDelegate.initialize(
                     forced = true,
-                    extensionMode = CameraMode.CAMERA.extensionMode,
+                    extensionMode = CameraMode.PHOTO.extensionMode,
                 )
             }
             verify(exactly = 0) { cameraDelegate.canBeginBind(forced = any()) }
@@ -150,14 +155,23 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
             every { cameraDelegate.canBeginBind(forced = any()) } returns true
             every { cameraDelegate.selectLens(isQrMode = any(), extensionMode = any()) } returns
                 ViewfinderBindTarget(qrLensFacing = null)
-            every { cameraDelegate.bindCamera(any()) } returnsMany listOf(
-                BindOutcome.EXTENSION_UNUSABLE,
-                BindOutcome.BOUND,
-            )
+            val settingsMapper = CameraBindSettingsMapperImpl()
+            every { cameraBindSettingsMapper.map(state = any(), target = any()) } answers {
+                settingsMapper.map(state = firstArg(), target = secondArg())
+            }
+            every {
+                cameraDelegate.bindCamera(match { it.mode == CameraMode.NIGHT })
+            } returns BindOutcome.EXTENSION_UNUSABLE
+            every {
+                cameraDelegate.bindCamera(match { it.mode == CameraMode.PHOTO })
+            } returns BindOutcome.BOUND
 
             viewModel.onAction(CameraAction.ModeSelected(CameraMode.NIGHT))
 
-            assertEquals(CameraMode.CAMERA, stateHolder.state.value.mode)
+            val requests = mutableListOf<CameraBindSettings>()
+            verify(exactly = 2) { cameraDelegate.bindCamera(capture(requests)) }
+            assertEquals(listOf(CameraMode.NIGHT, CameraMode.PHOTO), requests.map { it.mode })
+            assertEquals(CameraMode.PHOTO, stateHolder.state.value.mode)
             assertEquals(
                 listOf(ViewfinderScreenEffect.ShowMessage(R.string.extension_mode_unavailable)),
                 effects,
@@ -175,7 +189,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
                 it.copy(
                     modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.VIDEO),
                     session = it.session.copy(
-                        availableModes = setOf(CameraMode.CAMERA, CameraMode.VIDEO),
+                        availableModes = setOf(CameraMode.PHOTO, CameraMode.VIDEO),
                     ),
                 )
             }
@@ -191,14 +205,92 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
+    fun modeGroupSelected_isLeftToTheModeSwitch() {
+        runTest {
+            val viewModel = createViewModel()
+
+            viewModel.onAction(CameraAction.ModeGroupSelected(ModeGroup.VIDEO))
+
+            verify { modeSwitchDelegate.selectGroup(ModeGroup.VIDEO) }
+        }
+    }
+
+    @Test
+    fun uiState_isMappedWithTheInteractionsOfTheSameState() {
+        runTest {
+            createViewModel()
+            stateHolder.update {
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
+            }
+            val state = stateHolder.state.value
+
+            verify(exactly = 1) {
+                uiStateMapper.map(
+                    state = state,
+                    interactions = ViewfinderInteractionsMapperImpl().map(state),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun modeSelected_beforeTheModesAreKnown_selectsTheHostsMode() {
+        runTest {
+            val viewModel = createViewModel(
+                entryPoint = cameraEntryPoint(showsCameraModeTabs = false),
+            )
+
+            viewModel.onAction(CameraAction.ModeSelected(CameraMode.QR_SCAN))
+
+            verify(exactly = 1) { modeDelegate.select(CameraMode.QR_SCAN) }
+        }
+    }
+
+    @Test
+    fun modeSelected_whileARecordingStarts_leavesTheMode() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(recording = it.recording.copy(operation = VideoRecordingState.Starting()))
+            }
+
+            viewModel.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
+
+            verify(exactly = 0) { modeDelegate.select(any()) }
+        }
+    }
+
+    @Test
+    fun modeStripSettled_afterARecordingStarted_cancelsTheSwitch() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update {
+                it.copy(
+                    modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.PHOTO),
+                    session = it.session.copy(
+                        availableModes = setOf(CameraMode.PHOTO, CameraMode.VIDEO),
+                    ),
+                    mode = CameraMode.VIDEO,
+                    recording = it.recording.copy(operation = VideoRecordingState.Starting()),
+                )
+            }
+
+            viewModel.onAction(CameraAction.ModeStrip.Settled(CameraMode.PHOTO))
+
+            verify(exactly = 1) { modeSwitchDelegate.cancelSwitch() }
+            verify(exactly = 0) { modeDelegate.select(any()) }
+        }
+    }
+
+    @Test
     fun modeStripSettled_backOnTheCurrentMode_cancelsTheSwitch() {
         runTest {
             val viewModel = createViewModel()
             stateHolder.update {
-                it.copy(modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.CAMERA))
+                it.copy(modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.PHOTO))
             }
 
-            viewModel.onAction(CameraAction.ModeStrip.Settled(CameraMode.CAMERA))
+            viewModel.onAction(CameraAction.ModeStrip.Settled(CameraMode.PHOTO))
 
             verify(exactly = 1) { modeSwitchDelegate.cancelSwitch() }
             verify(exactly = 0) { modeDelegate.select(any()) }
@@ -216,7 +308,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
                 it.copy(
                     modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.VIDEO),
                     session = it.session.copy(
-                        availableModes = setOf(CameraMode.CAMERA, CameraMode.VIDEO),
+                        availableModes = setOf(CameraMode.PHOTO, CameraMode.VIDEO),
                     ),
                 )
             }
@@ -229,13 +321,28 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
+    fun captureButtonClicked_duringTheStripGlide_switchesToTheModeItIsHeadingFor() {
+        assertSwitchesToTheStripTarget(CaptureAction.CaptureButtonClicked)
+    }
+
+    @Test
+    fun captureKeyPressed_duringTheStripGlide_switchesToTheModeItIsHeadingFor() {
+        assertSwitchesToTheStripTarget(CaptureAction.CaptureKeyPressed)
+    }
+
+    @Test
+    fun screenPaused_duringTheStripGlide_switchesToTheModeItIsHeadingFor() {
+        assertSwitchesToTheStripTarget(LifecycleAction.ScreenPaused)
+    }
+
+    @Test
     fun modeStripSettled_onAModeThatDisappeared_cancelsTheSwitch() {
         runTest {
             val viewModel = createViewModel()
             stateHolder.update {
                 it.copy(
                     modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.VIDEO),
-                    session = it.session.copy(availableModes = setOf(CameraMode.CAMERA)),
+                    session = it.session.copy(availableModes = setOf(CameraMode.PHOTO)),
                 )
             }
 
@@ -330,6 +437,28 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
             viewModel.onAction(LifecycleAction.ScreenResumed)
 
             verify(exactly = 1) { galleryDelegate.refreshThumbnail() }
+        }
+    }
+
+    private fun assertSwitchesToTheStripTarget(action: ViewfinderAction) {
+        runTest {
+            val viewModel = createViewModel()
+            every { modeDelegate.select(any()) } returns true
+            stateHolder.update {
+                it.copy(
+                    modeStrip = ViewfinderModeStripState(pendingMode = CameraMode.VIDEO),
+                    session = it.session.copy(
+                        availableModes = setOf(CameraMode.PHOTO, CameraMode.VIDEO),
+                    ),
+                )
+            }
+
+            viewModel.onAction(action)
+
+            verifyOrder {
+                modeDelegate.select(CameraMode.VIDEO)
+                cameraDelegate.canBeginBind(forced = true)
+            }
         }
     }
 

@@ -1,17 +1,26 @@
 package app.grapheneos.camera.ui.previewoverlays.components
 
 import android.icu.text.NumberFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.MaterialTheme
@@ -20,19 +29,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.WhiteBalance
 import app.grapheneos.camera.ui.components.adjustmentbar.AdjustmentBar
-import app.grapheneos.camera.ui.components.overlayiconbutton.OVERLAY_ICON_BUTTON_SIZE
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButton
-import app.grapheneos.camera.ui.components.pillselector.PillSelector
+import app.grapheneos.camera.ui.components.pillselector.PillSelectorColors
+import app.grapheneos.camera.ui.components.ruler.RULER_SIZE
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ManualAction as Action
@@ -44,10 +58,13 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.ManualValueUiMod
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.persistentListOf
 
-private val ROW_SPACING = 8.dp
-private val EDGE_PADDING = 8.dp
+private val SECTION_SPACING = 8.dp
+private val PILL_SPACING = 4.dp
+private val PILL_SIZE = 60.dp
 private val ITEM_PADDING_HORIZONTAL = 10.dp
 private val ITEM_PADDING_VERTICAL = 6.dp
+private val HINT_MAX_WIDTH = 160.dp
+private const val UPRIGHT_ROTATION_DEGREES = -90f
 private const val NANOS_PER_SECOND = 1_000_000_000.0
 private const val LONGEST_FRACTION_SECONDS = 0.25
 
@@ -57,16 +74,22 @@ internal fun ManualControls(
     onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(space = ROW_SPACING),
+    val opened = remember {
+        MutableTransitionState(initialState = false).apply { targetState = true }
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(space = SECTION_SPACING),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = OVERLAY_ICON_BUTTON_SIZE),
-            contentAlignment = Alignment.Center,
+        ParameterSelector(
+            manual = manual,
+            onAction = onAction,
+        )
+        AnimatedVisibility(
+            visibleState = opened,
+            enter = expandHorizontally() + fadeIn(),
         ) {
             when (val adjustment = manual.adjustment) {
                 is ManualAdjustmentUiModel.Slider -> ManualSlider(
@@ -83,10 +106,6 @@ internal fun ManualControls(
                 )
             }
         }
-        ParameterSelector(
-            manual = manual,
-            onAction = onAction,
-        )
     }
 }
 
@@ -100,7 +119,10 @@ private fun ManualSlider(
     val valueDescription = valueLabel(selected.value)
     val resetDescription = stringResource(R.string.manual_reset_to_auto)
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(space = SECTION_SPACING),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         AdjustmentBar(
             value = slider.index.toFloat(),
             onValueChange = { value -> onAction(Action.StopSelected(value.roundToInt())) },
@@ -112,8 +134,7 @@ private fun ManualSlider(
                 }
             },
             modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = OVERLAY_ICON_BUTTON_SIZE + EDGE_PADDING * 2)
+                .upright()
                 .semantics {
                     contentDescription = description
                     stateDescription = valueDescription
@@ -123,10 +144,7 @@ private fun ManualSlider(
             OverlayIconButton(
                 onClick = { onAction(Action.AutoClicked) },
                 icon = Icons.Outlined.RestartAlt,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = EDGE_PADDING)
-                    .semantics { contentDescription = resetDescription },
+                modifier = Modifier.semantics { contentDescription = resetDescription },
             )
         }
     }
@@ -137,24 +155,30 @@ private fun WhiteBalanceSelector(
     whiteBalances: ManualAdjustmentUiModel.WhiteBalances,
     onAction: (Action) -> Unit,
 ) {
-    PillSelector(
-        items = whiteBalances.choices,
-        selected = whiteBalances.selected,
-        key = { it },
-        onItemSelected = { onAction(Action.WhiteBalanceSelected(it)) },
+    Column(
         modifier = Modifier
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = EDGE_PADDING),
-    ) { whiteBalance ->
-        BasicText(
-            text = stringResource(whiteBalanceLabel(whiteBalance)),
-            modifier = Modifier.padding(
-                horizontal = ITEM_PADDING_HORIZONTAL,
-                vertical = ITEM_PADDING_VERTICAL,
-            ),
-            style = MaterialTheme.typography.labelLarge,
-            color = contentColor,
-        )
+            .heightIn(max = RULER_SIZE.width)
+            .verticalScroll(rememberScrollState())
+            .selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(space = PILL_SPACING),
+    ) {
+        whiteBalances.choices.forEach { whiteBalance ->
+            ManualPill(
+                selected = whiteBalance == whiteBalances.selected,
+                onClick = { onAction(Action.WhiteBalanceSelected(whiteBalance)) },
+                modifier = Modifier.defaultMinSize(
+                    minWidth = PILL_SIZE,
+                    minHeight = PILL_SIZE,
+                ),
+            ) { contentColor ->
+                BasicText(
+                    text = stringResource(whiteBalanceLabel(whiteBalance)),
+                    modifier = Modifier.padding(horizontal = ITEM_PADDING_HORIZONTAL),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = { contentColor },
+                )
+            }
+        }
     }
 }
 
@@ -163,31 +187,63 @@ private fun ParameterSelector(
     manual: ManualUiModel,
     onAction: (Action) -> Unit,
 ) {
-    PillSelector(
-        items = manual.parameters,
-        selected = manual.selected,
-        key = { it.parameter },
-        onItemSelected = { onAction(Action.ParameterSelected(it.parameter)) },
-    ) { item ->
-        Column(
-            modifier = Modifier.padding(
-                horizontal = ITEM_PADDING_HORIZONTAL,
-                vertical = ITEM_PADDING_VERTICAL,
-            ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BasicText(
-                text = stringResource(parameterLabel(item)),
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-            )
-            BasicText(
-                text = valueLabel(item.value),
-                style = MaterialTheme.typography.labelSmall,
-                color = contentColor,
-                maxLines = 1,
-            )
+    Column(
+        modifier = Modifier.selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(space = PILL_SPACING),
+    ) {
+        manual.parameters.forEach { item ->
+            ManualPill(
+                selected = item.parameter == manual.selected.parameter,
+                onClick = { onAction(Action.ParameterSelected(item.parameter)) },
+                modifier = Modifier.size(size = PILL_SIZE),
+            ) { contentColor ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    BasicText(
+                        text = stringResource(parameterLabel(item)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = { contentColor },
+                    )
+                    BasicText(
+                        text = valueLabel(item.value),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = { contentColor },
+                        maxLines = 1,
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ManualPill(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (contentColor: Color) -> Unit,
+) {
+    val colors = PillSelectorColors.fromTheme()
+    val containerColor = when {
+        selected -> colors.selectedContainerColor
+        else -> colors.containerColor
+    }
+    val contentColor = when {
+        selected -> colors.selectedContentColor
+        else -> colors.contentColor
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape = CircleShape)
+            .background(color = containerColor)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        content(contentColor)
     }
 }
 
@@ -196,6 +252,7 @@ private fun ManualHint(text: String) {
     Text(
         text = text,
         modifier = Modifier
+            .widthIn(max = HINT_MAX_WIDTH)
             .background(
                 color = MaterialTheme.cameraColors.overlayScrim,
                 shape = CircleShape,
@@ -207,6 +264,21 @@ private fun ManualHint(text: String) {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurface,
     )
+}
+
+private fun Modifier.upright(): Modifier {
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(Constraints())
+
+        layout(width = placeable.height, height = placeable.width) {
+            placeable.placeWithLayer(
+                x = (placeable.height - placeable.width) / 2,
+                y = (placeable.width - placeable.height) / 2,
+            ) {
+                rotationZ = UPRIGHT_ROTATION_DEGREES
+            }
+        }
+    }
 }
 
 private fun parameterLabel(item: ManualParameterUiModel): Int {

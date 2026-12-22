@@ -23,6 +23,7 @@ internal class ZoomBarState(
     bindings: RulerBindings,
     private val currentScale: State<ZoomBarScale>,
     private val animateValueChanges: State<Boolean>,
+    private val holdAtStops: State<Boolean>,
 ) : RulerState(
     initialPosition = currentScale.value.position(value = initialValue),
     currentScale = currentScale,
@@ -79,6 +80,7 @@ internal class ZoomBarState(
         val scale = currentScale.value
         val to = (from + ticks).coerceIn(0f, scale.lastTick.toFloat())
         val stop = when {
+            !holdAtStops.value -> null
             scale.isStop(position = from) -> from
             else -> scale.firstStop(from = from, to = to)
         }
@@ -149,15 +151,18 @@ internal fun rememberZoomBarState(
     scale: ZoomBarScale,
     bindings: RulerBindings,
     animateValueChanges: Boolean = true,
+    holdAtStops: Boolean = true,
 ): ZoomBarState {
     val currentScale = rememberUpdatedState(scale)
     val currentAnimateValueChanges = rememberUpdatedState(animateValueChanges)
+    val currentHoldAtStops = rememberUpdatedState(holdAtStops)
     val state = remember {
         ZoomBarState(
             initialValue = value,
             bindings = bindings,
             currentScale = currentScale,
             animateValueChanges = currentAnimateValueChanges,
+            holdAtStops = currentHoldAtStops,
         )
     }
 

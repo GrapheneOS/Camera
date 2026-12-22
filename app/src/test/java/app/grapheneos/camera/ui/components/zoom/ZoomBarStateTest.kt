@@ -36,6 +36,7 @@ class ZoomBarStateTest {
     private var value by mutableFloatStateOf(1f)
     private var scale by mutableStateOf(SCALE)
     private var animateValueChanges by mutableStateOf(true)
+    private var holdAtStops by mutableStateOf(true)
     private var touchSlop = 0f
     private val changes = mutableListOf<Float>()
     private var applyChange: (Float) -> Unit = { newValue -> value = newValue }
@@ -107,6 +108,18 @@ class ZoomBarStateTest {
         setContent()
 
         drag(ticks = 1.5f)
+
+        composeRule.runOnIdle {
+            assertEquals(SCALE.position(value = 1f) + 0.5f, state.position)
+        }
+    }
+
+    @Test
+    fun state_notHoldingAtStops_movesOffAStopAtOnce() {
+        holdAtStops = false
+        setContent()
+
+        drag(ticks = 0.5f)
 
         composeRule.runOnIdle {
             assertEquals(SCALE.position(value = 1f) + 0.5f, state.position)
@@ -204,6 +217,7 @@ class ZoomBarStateTest {
                     tickSpacing = TICK_SPACING_PX,
                 ),
                 animateValueChanges = animateValueChanges,
+                holdAtStops = holdAtStops,
             )
             Box(
                 modifier = Modifier

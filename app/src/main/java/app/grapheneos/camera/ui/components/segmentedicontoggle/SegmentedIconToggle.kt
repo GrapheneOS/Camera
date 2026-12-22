@@ -31,7 +31,7 @@ import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.PREVIEW_PHOTO_CAMERA_ICON
 import app.grapheneos.camera.ui.core.preview.PREVIEW_VIDEOCAM_ICON
 
-private val OPTION_SIZE = 48.dp
+private val OPTION_SIZE = 44.dp
 private val ICON_SIZE = 24.dp
 
 /**

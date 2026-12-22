@@ -44,6 +44,8 @@ private fun ThreeStopZoomControl(
         onExpand = {},
         onStopClick = {},
         expandLabel = "Adjust zoom",
+        zoomInLabel = "Zoom in",
+        zoomOutLabel = "Zoom out",
         enabled = enabled,
     )
 }

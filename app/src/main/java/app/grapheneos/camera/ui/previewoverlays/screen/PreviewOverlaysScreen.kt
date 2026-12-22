@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -38,14 +39,15 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.PreviewOverlaysU
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val CONTROLS_GAP = 24.dp
-private val MANUAL_GAP = 12.dp
+private val CONTROLS_GAP = 8.dp
+private val MANUAL_EDGE_PADDING = 8.dp
 
 @Composable
 internal fun PreviewOverlaysScreen(
     previewBounds: DpRect,
-    shutterRowInset: Dp,
+    controlsInset: Dp,
     modifier: Modifier = Modifier,
+    uncoveredFraction: () -> Float = { 1f },
     screenModel: PreviewOverlaysScreenModel = viewModel<PreviewOverlaysViewModel>(),
 ) {
     val uiState by screenModel.uiState.collectAsStateWithLifecycle()
@@ -62,8 +64,9 @@ internal fun PreviewOverlaysScreen(
         level = level,
         zoomRatio = { zoomRatio.value },
         previewBounds = previewBounds,
-        shutterRowInset = shutterRowInset,
+        controlsInset = controlsInset,
         modifier = modifier,
+        uncoveredFraction = uncoveredFraction,
         onAction = screenModel::onAction,
     )
 }
@@ -74,8 +77,9 @@ private fun PreviewOverlaysContent(
     level: State<LevelUiState>,
     zoomRatio: () -> Float,
     previewBounds: DpRect,
-    shutterRowInset: Dp,
+    controlsInset: Dp,
     modifier: Modifier = Modifier,
+    uncoveredFraction: () -> Float = { 1f },
     onAction: (Action) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -85,23 +89,32 @@ private fun PreviewOverlaysContent(
             selfTimerRemaining = uiState.selfTimerRemaining,
             level = level,
             previewBounds = previewBounds,
+            uncoveredFraction = uncoveredFraction,
         )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = shutterRowInset + CONTROLS_GAP),
-            verticalArrangement = Arrangement.spacedBy(space = MANUAL_GAP),
-        ) {
-            uiState.manual?.let { manual ->
+        uiState.manual?.let { manual ->
+            Box(
+                modifier = Modifier
+                    .padding(top = previewBounds.top)
+                    .height(height = previewBounds.bottom - previewBounds.top)
+                    .padding(start = MANUAL_EDGE_PADDING),
+                contentAlignment = Alignment.CenterStart,
+            ) {
                 ManualControls(
                     manual = manual,
                     onAction = onAction,
                 )
             }
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = controlsInset + CONTROLS_GAP),
+        ) {
             PreviewControls(
                 control = uiState.control,
                 zoomRatio = zoomRatio,
                 onAction = onAction,
+                alpha = uncoveredFraction,
             )
         }
     }
@@ -114,6 +127,7 @@ private fun BoxScope.PreviewIndicators(
     selfTimerRemaining: Duration?,
     level: State<LevelUiState>,
     previewBounds: DpRect,
+    uncoveredFraction: () -> Float,
 ) {
     PreviewLayer(bounds = previewBounds) {
         gridPattern?.let { pattern ->
@@ -124,10 +138,14 @@ private fun BoxScope.PreviewIndicators(
         }
         PreviewLevel(
             level = level,
+            alpha = uncoveredFraction,
             modifier = Modifier.align(Alignment.Center),
         )
         focus?.let { visibleFocus ->
-            PreviewFocus(focus = visibleFocus)
+            PreviewFocus(
+                focus = visibleFocus,
+                alpha = uncoveredFraction,
+            )
         }
         selfTimerRemaining?.let { remaining ->
             SelfTimerCountdown(
@@ -161,7 +179,7 @@ private fun PreviewOverlaysPreview() {
                     right = 240.dp,
                     bottom = 320.dp,
                 ),
-                shutterRowInset = 0.dp,
+                controlsInset = 0.dp,
             )
         }
     }

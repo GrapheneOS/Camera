@@ -39,6 +39,7 @@ class ViewfinderGestureHandlerTest {
     private val isSettingsPanelShown = mockk<() -> Boolean>().also { isShown ->
         every { isShown() } returns false
     }
+    private val onSettingsPanelDragStopped = mockk<(Float) -> Unit>(relaxed = true)
     private val handler = ViewfinderGestureHandler(
         context = context,
         onAction = onAction,
@@ -55,9 +56,8 @@ class ViewfinderGestureHandlerTest {
         ),
         settingsPanelDrag = SettingsPanelDragCallbacks(
             isShown = isSettingsPanelShown,
-            onDragStarted = {},
             onDragged = {},
-            onDragStopped = {},
+            onDragStopped = onSettingsPanelDragStopped,
         ),
     )
     private val downTime = SystemClock.uptimeMillis()
@@ -151,6 +151,25 @@ class ViewfinderGestureHandlerTest {
     }
 
     @Test
+    fun aDragTheHiddenSettingsPanelRefuses_isNotReleasedToIt() {
+        handler.isSettingsPanelAvailable = true
+
+        dragDown()
+
+        verify(exactly = 0) { onSettingsPanelDragStopped(any()) }
+    }
+
+    @Test
+    fun aDragTheSettingsPanelTakes_isReleasedToIt() {
+        handler.isSettingsPanelAvailable = true
+        every { isSettingsPanelShown() } returns true
+
+        dragDown()
+
+        verify(exactly = 1) { onSettingsPanelDragStopped(any()) }
+    }
+
+    @Test
     fun anOpenSettingsPanel_preventsStartingAPinch() {
         every { isSettingsPanelShown() } returns true
         touch(MotionEvent.ACTION_DOWN)
@@ -158,6 +177,12 @@ class ViewfinderGestureHandlerTest {
         assertFalse(handler.onScaleBegin(mockk()))
 
         verify(exactly = 0) { onPinchStarted() }
+    }
+
+    private fun dragDown() {
+        touch(MotionEvent.ACTION_DOWN)
+        touch(action = MotionEvent.ACTION_MOVE, y = 150f)
+        touch(action = MotionEvent.ACTION_UP, y = 150f)
     }
 
     private fun waitForLongPress() {
@@ -170,13 +195,14 @@ class ViewfinderGestureHandlerTest {
     private fun touch(
         action: Int,
         x: Float = 50f,
+        y: Float = 50f,
     ) {
         val event = MotionEvent.obtain(
             downTime,
             SystemClock.uptimeMillis(),
             action,
             x,
-            50f,
+            y,
             0,
         )
         handler.onTouch(v = view, event = event)

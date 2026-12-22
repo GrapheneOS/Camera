@@ -35,6 +35,7 @@ internal class CameraSettingsIntentsImpl @Inject constructor() : CameraSettingsI
             else -> CameraSettingsActivity::class.java
         }
         val intent = Intent(activity, screen)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtras(cameraEntryPointArguments(entryPoint))
             .putExtras(cameraSettingsArguments(capabilities))
 
@@ -42,6 +43,9 @@ internal class CameraSettingsIntentsImpl @Inject constructor() : CameraSettingsI
     }
 
     override fun openLicenses(activity: Activity) {
-        activity.startActivity(Intent(activity, LicensesActivity::class.java))
+        val intent = Intent(activity, LicensesActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        activity.startActivity(intent)
     }
 }

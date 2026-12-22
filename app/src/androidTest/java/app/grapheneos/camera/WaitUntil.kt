@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 
 /**
  * Polls [condition] on the activity until it holds, and fails the test if it never does.
@@ -44,6 +45,8 @@ private fun pollUntil(
     // Not the wall clock, which an NTP sync part way through a run can move either way
     val deadline = SystemClock.uptimeMillis() + timeoutMs
     while (true) {
+        // A Compose test rule only lets recomposition run while Espresso syncs with it
+        Espresso.onIdle()
         if (condition()) return
         if (SystemClock.uptimeMillis() >= deadline) break
         Thread.sleep(100)

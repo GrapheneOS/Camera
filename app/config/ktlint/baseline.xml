@@ -24,13 +24,6 @@
         <error line="3" column="45" source="standard:class-signature" />
         <error line="3" column="69" source="standard:class-signature" />
     </file>
-    <file name="src/main/java/app/grapheneos/camera/ui/viewfinder/components/BottomTabLayout.kt">
-        <error line="17" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="19" column="23" source="standard:parameter-list-wrapping" />
-        <error line="19" column="23" source="standard:class-signature" />
-        <error line="19" column="50" source="standard:trailing-comma-on-declaration-site" />
-        <error line="31" column="22" source="standard:argument-list-wrapping" />
-    </file>
     <file name="src/main/java/app/grapheneos/camera/ui/viewfinder/components/qr/QRToggle.kt">
         <error line="59" column="27" source="standard:property-naming" />
         <error line="60" column="27" source="standard:property-naming" />

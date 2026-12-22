@@ -5,10 +5,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import app.grapheneos.camera.data.camera.session.SnapshotProbeCache
+import app.grapheneos.camera.data.camera.model.SnapshotProbeKey
+import app.grapheneos.camera.data.camera.session.CameraProbeCache
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.VideoQuality
-import app.grapheneos.camera.di.camera.SnapshotProbeCacheEntryPoint
+import app.grapheneos.camera.di.camera.CameraProbeCacheEntryPoint
 import app.grapheneos.camera.ui.activities.MainActivity
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.PreviewControlUiModel
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.RequiresIdleRecorder
@@ -34,13 +35,13 @@ class ModeSwitchLatencyRegressionTest {
     @get:Rule
     val screenAwake = ScreenAwakeRule()
 
-    private val snapshotProbeCache: SnapshotProbeCache by lazy {
+    private val cameraProbeCache: CameraProbeCache by lazy {
         EntryPointAccessors
             .fromApplication(
                 InstrumentationRegistry.getInstrumentation().targetContext.applicationContext,
-                SnapshotProbeCacheEntryPoint::class.java,
+                CameraProbeCacheEntryPoint::class.java,
             )
-            .snapshotProbeCache()
+            .cameraProbeCache()
     }
 
     /**
@@ -55,23 +56,27 @@ class ModeSwitchLatencyRegressionTest {
 
             var snapshotsFirstTime = false
             scenario.onActivity {
-                snapshotProbeCache.clear()
+                cameraProbeCache.clear()
 
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
 
                 assertEquals(
                     "entering video mode did not probe",
                     1,
-                    snapshotProbeCache.probeCount,
+                    snapshotProbeCount(),
                 )
                 snapshotsFirstTime = cameraSession(it).imageCapture != null
             }
 
             scenario.onActivity {
-                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.CAMERA))
+                it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.PHOTO))
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
 
-                assertEquals("the second entry probed again", 1, snapshotProbeCache.probeCount)
+                assertEquals(
+                    "the second entry probed again",
+                    1,
+                    snapshotProbeCount(),
+                )
                 assertEquals(
                     "the cached verdict answered for a different snapshot decision",
                     snapshotsFirstTime,
@@ -94,7 +99,7 @@ class ModeSwitchLatencyRegressionTest {
             awaitModeTabs(scenario)
 
             scenario.onActivity {
-                snapshotProbeCache.clear()
+                cameraProbeCache.clear()
                 it.viewfinder.onAction(CameraAction.ModeSelected(CameraMode.VIDEO))
             }
 
@@ -123,7 +128,7 @@ class ModeSwitchLatencyRegressionTest {
                     assertEquals(
                         "the new quality was answered from the old verdict",
                         2,
-                        snapshotProbeCache.probeCount
+                        snapshotProbeCount()
                     )
                 } finally {
                     selectVideoQuality(activity, original)
@@ -186,6 +191,10 @@ class ModeSwitchLatencyRegressionTest {
                 assertEquals(0.5f, zoomControl(it).zoom!!.linearZoom, 0.01f)
             }
         }
+    }
+
+    private fun snapshotProbeCount(): Int {
+        return cameraProbeCache.probedKeys.count { key -> key is SnapshotProbeKey }
     }
 
     private fun selectVideoQuality(activity: MainActivity, position: Int) {

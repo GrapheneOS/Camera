@@ -20,7 +20,7 @@ class ResolveAvailableModesTest {
     @Test
     fun invoke_aColdCache_offersOnlyTheModesThatNeedNoExtension() {
         assertEquals(
-            setOf(CameraMode.QR_SCAN, CameraMode.CAMERA, CameraMode.VIDEO),
+            setOf(CameraMode.QR_SCAN, CameraMode.PHOTO, CameraMode.VIDEO),
             availableModes(allowsQrScanning = true, extensionsAvailable = true),
         )
     }
@@ -30,7 +30,7 @@ class ResolveAvailableModesTest {
         val modes = availableModes(allowsQrScanning = false, extensionsAvailable = true)
 
         assertFalse(CameraMode.QR_SCAN in modes)
-        assertTrue(CameraMode.CAMERA in modes)
+        assertTrue(CameraMode.PHOTO in modes)
         assertTrue(CameraMode.VIDEO in modes)
     }
 
@@ -59,7 +59,7 @@ class ResolveAvailableModesTest {
         repository.record(NIGHT_BACK, usable = true)
 
         assertEquals(
-            setOf(CameraMode.QR_SCAN, CameraMode.CAMERA, CameraMode.VIDEO),
+            setOf(CameraMode.QR_SCAN, CameraMode.PHOTO, CameraMode.VIDEO),
             availableModes(allowsQrScanning = true, extensionsAvailable = false),
         )
     }
