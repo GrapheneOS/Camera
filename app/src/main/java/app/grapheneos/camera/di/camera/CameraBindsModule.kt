@@ -8,12 +8,16 @@ import app.grapheneos.camera.data.camera.mapper.CameraXConstantsMapper
 import app.grapheneos.camera.data.camera.mapper.CameraXConstantsMapperImpl
 import app.grapheneos.camera.data.camera.mapper.CameraXStateMapper
 import app.grapheneos.camera.data.camera.mapper.CameraXStateMapperImpl
+import app.grapheneos.camera.data.camera.mapper.ManualRequestMapper
+import app.grapheneos.camera.data.camera.mapper.ManualRequestMapperImpl
 import app.grapheneos.camera.data.camera.mapper.RecordingEventMapper
 import app.grapheneos.camera.data.camera.mapper.RecordingEventMapperImpl
 import app.grapheneos.camera.data.camera.mapper.VideoQualityFeatureMapper
 import app.grapheneos.camera.data.camera.mapper.VideoQualityFeatureMapperImpl
 import app.grapheneos.camera.data.camera.mapper.VideoQualityMapper
 import app.grapheneos.camera.data.camera.mapper.VideoQualityMapperImpl
+import app.grapheneos.camera.data.camera.mapper.WhiteBalanceMapper
+import app.grapheneos.camera.data.camera.mapper.WhiteBalanceMapperImpl
 import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepository
 import app.grapheneos.camera.data.camera.repository.CameraAdjustmentRepositoryImpl
 import app.grapheneos.camera.data.camera.repository.CameraProviderSource
@@ -30,6 +34,8 @@ import app.grapheneos.camera.data.camera.session.CameraProbeCache
 import app.grapheneos.camera.data.camera.session.CameraProbeCacheImpl
 import app.grapheneos.camera.data.camera.session.CameraSessionPlanFactory
 import app.grapheneos.camera.data.camera.session.CameraSessionPlanFactoryImpl
+import app.grapheneos.camera.data.camera.session.CaptureOptionsWriter
+import app.grapheneos.camera.data.camera.session.CaptureOptionsWriterImpl
 import app.grapheneos.camera.data.camera.session.ExtensionProbe
 import app.grapheneos.camera.data.camera.session.ExtensionProbeImpl
 import app.grapheneos.camera.data.camera.session.FeatureCombinationSupport
@@ -46,6 +52,10 @@ import app.grapheneos.camera.data.camera.session.LensZoomRatioReader
 import app.grapheneos.camera.data.camera.session.LensZoomRatioReaderImpl
 import app.grapheneos.camera.data.camera.session.LowLightBoostSupport
 import app.grapheneos.camera.data.camera.session.LowLightBoostSupportImpl
+import app.grapheneos.camera.data.camera.session.ManualSupport
+import app.grapheneos.camera.data.camera.session.ManualSupportImpl
+import app.grapheneos.camera.data.camera.session.MeteringTracker
+import app.grapheneos.camera.data.camera.session.MeteringTrackerImpl
 import app.grapheneos.camera.data.camera.session.PhotoResolutionSupport
 import app.grapheneos.camera.data.camera.session.PhotoResolutionSupportImpl
 import app.grapheneos.camera.data.camera.session.QuickVideoSupportProbe
@@ -56,6 +66,8 @@ import app.grapheneos.camera.data.camera.session.VideoBitrateSupport
 import app.grapheneos.camera.data.camera.session.VideoBitrateSupportImpl
 import app.grapheneos.camera.data.camera.session.VideoQualitySupport
 import app.grapheneos.camera.data.camera.session.VideoQualitySupportImpl
+import app.grapheneos.camera.domain.camera.mapper.ManualStopsMapper
+import app.grapheneos.camera.domain.camera.mapper.ManualStopsMapperImpl
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapper
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.domain.camera.usecase.ResolveAvailableModes
@@ -250,4 +262,39 @@ internal abstract class CameraBindsModule {
     abstract fun bindHighFrameRateSupportResolver(
         impl: HighFrameRateSupportResolverImpl,
     ): HighFrameRateSupportResolver
+
+    @Binds
+    @Reusable
+    abstract fun bindCaptureOptionsWriter(
+        impl: CaptureOptionsWriterImpl,
+    ): CaptureOptionsWriter
+
+    @Binds
+    @Reusable
+    abstract fun bindManualRequestMapper(
+        impl: ManualRequestMapperImpl,
+    ): ManualRequestMapper
+
+    @Binds
+    @Reusable
+    abstract fun bindManualSupport(
+        impl: ManualSupportImpl,
+    ): ManualSupport
+
+    @Binds
+    abstract fun bindMeteringTracker(
+        impl: MeteringTrackerImpl,
+    ): MeteringTracker
+
+    @Binds
+    @Reusable
+    abstract fun bindWhiteBalanceMapper(
+        impl: WhiteBalanceMapperImpl,
+    ): WhiteBalanceMapper
+
+    @Binds
+    @Reusable
+    abstract fun bindManualStopsMapper(
+        impl: ManualStopsMapperImpl,
+    ): ManualStopsMapper
 }

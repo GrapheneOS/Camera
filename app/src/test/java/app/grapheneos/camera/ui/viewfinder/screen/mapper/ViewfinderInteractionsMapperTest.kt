@@ -154,6 +154,7 @@ class ViewfinderInteractionsMapperTest {
                 CameraMode.HDR to CaptureControl.TAKE_PICTURE,
                 CameraMode.PHOTO to CaptureControl.TAKE_PICTURE,
                 CameraMode.VIDEO to CaptureControl.START_RECORDING,
+                CameraMode.MANUAL to CaptureControl.TAKE_PICTURE,
             ),
             controls,
         )

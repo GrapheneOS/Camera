@@ -12,5 +12,6 @@ internal fun storedModeName(mode: CameraMode): String {
         CameraMode.HDR -> "HDR"
         CameraMode.PHOTO -> "PHOTO"
         CameraMode.VIDEO -> "VIDEO"
+        CameraMode.MANUAL -> "MANUAL"
     }
 }

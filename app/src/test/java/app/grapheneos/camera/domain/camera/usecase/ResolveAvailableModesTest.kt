@@ -64,15 +64,28 @@ class ResolveAvailableModesTest {
         )
     }
 
+    @Test
+    fun invoke_aManualSensor_offersManualMode() {
+        val modes = availableModes(
+            allowsQrScanning = true,
+            extensionsAvailable = true,
+            manualSensorSupported = true,
+        )
+
+        assertTrue(CameraMode.MANUAL in modes)
+    }
+
     private fun availableModes(
         allowsQrScanning: Boolean,
         extensionsAvailable: Boolean,
+        manualSensorSupported: Boolean = false,
     ): Set<CameraMode> {
         val resolveAvailableModes = ResolveAvailableModesImpl(repository)
 
         return resolveAvailableModes(
             allowsQrScanning = allowsQrScanning,
             extensionsAvailable = extensionsAvailable,
+            manualSensorSupported = manualSensorSupported,
         )
     }
 

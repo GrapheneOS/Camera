@@ -6,6 +6,8 @@ import app.grapheneos.camera.ui.previewoverlays.screen.delegate.FocusDelegate
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.FocusDelegateImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.LevelDelegate
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.LevelDelegateImpl
+import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ManualDelegate
+import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ManualDelegateImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ZoomDelegate
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ZoomDelegateImpl
 import dagger.Binds
@@ -41,4 +43,9 @@ internal abstract class PreviewOverlaysViewModelBindsModule {
     abstract fun bindExposureDelegate(
         impl: ExposureDelegateImpl,
     ): ExposureDelegate
+
+    @Binds
+    abstract fun bindManualDelegate(
+        impl: ManualDelegateImpl,
+    ): ManualDelegate
 }

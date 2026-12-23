@@ -1,8 +1,11 @@
 package app.grapheneos.camera.ui.previewoverlays.screen
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -22,6 +25,7 @@ import app.grapheneos.camera.ui.components.compositiongrid.CompositionGrid
 import app.grapheneos.camera.ui.components.compositiongrid.model.CompositionGridPattern
 import app.grapheneos.camera.ui.core.preview.CameraPreviewColumn
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
+import app.grapheneos.camera.ui.previewoverlays.components.ManualControls
 import app.grapheneos.camera.ui.previewoverlays.components.PreviewControls
 import app.grapheneos.camera.ui.previewoverlays.components.PreviewFocus
 import app.grapheneos.camera.ui.previewoverlays.components.PreviewLayer
@@ -36,6 +40,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val CONTROLS_GAP = 8.dp
+private val MANUAL_EDGE_PADDING = 8.dp
 
 @Composable
 internal fun PreviewOverlaysScreen(
@@ -86,15 +91,32 @@ private fun PreviewOverlaysContent(
             previewBounds = previewBounds,
             uncoveredFraction = uncoveredFraction,
         )
-        PreviewControls(
-            control = uiState.control,
-            zoomRatio = zoomRatio,
-            onAction = onAction,
+        uiState.manual?.let { manual ->
+            Box(
+                modifier = Modifier
+                    .padding(top = previewBounds.top)
+                    .height(height = previewBounds.bottom - previewBounds.top)
+                    .padding(start = MANUAL_EDGE_PADDING),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                ManualControls(
+                    manual = manual,
+                    onAction = onAction,
+                )
+            }
+        }
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = controlsInset + CONTROLS_GAP),
-            alpha = uncoveredFraction,
-        )
+        ) {
+            PreviewControls(
+                control = uiState.control,
+                zoomRatio = zoomRatio,
+                onAction = onAction,
+                alpha = uncoveredFraction,
+            )
+        }
     }
 }
 
