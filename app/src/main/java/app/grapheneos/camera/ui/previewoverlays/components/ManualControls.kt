@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -46,7 +45,6 @@ import app.grapheneos.camera.data.camera.model.WhiteBalance
 import app.grapheneos.camera.ui.components.adjustmentbar.AdjustmentBar
 import app.grapheneos.camera.ui.components.overlayiconbutton.OverlayIconButton
 import app.grapheneos.camera.ui.components.pillselector.PillSelectorColors
-import app.grapheneos.camera.ui.components.ruler.RULER_SIZE
 import app.grapheneos.camera.ui.core.preview.CameraPreviewViewfinder
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ManualAction as Action
@@ -61,6 +59,7 @@ import kotlinx.collections.immutable.persistentListOf
 private val SECTION_SPACING = 8.dp
 private val PILL_SPACING = 4.dp
 private val PILL_SIZE = 60.dp
+private val CHOICE_HEIGHT = 48.dp
 private val ITEM_PADDING_HORIZONTAL = 10.dp
 private val ITEM_PADDING_VERTICAL = 6.dp
 private val HINT_MAX_WIDTH = 160.dp
@@ -157,7 +156,6 @@ private fun WhiteBalanceSelector(
 ) {
     Column(
         modifier = Modifier
-            .heightIn(max = RULER_SIZE.width)
             .verticalScroll(rememberScrollState())
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(space = PILL_SPACING),
@@ -168,7 +166,7 @@ private fun WhiteBalanceSelector(
                 onClick = { onAction(Action.WhiteBalanceSelected(whiteBalance)) },
                 modifier = Modifier.defaultMinSize(
                     minWidth = PILL_SIZE,
-                    minHeight = PILL_SIZE,
+                    minHeight = CHOICE_HEIGHT,
                 ),
             ) { contentColor ->
                 BasicText(
@@ -203,8 +201,10 @@ private fun ParameterSelector(
                         style = MaterialTheme.typography.labelLarge,
                         color = { contentColor },
                     )
+                    val fullValue = valueLabel(item.value)
                     BasicText(
-                        text = valueLabel(item.value),
+                        text = shortValueLabel(item.value),
+                        modifier = Modifier.semantics { contentDescription = fullValue },
                         style = MaterialTheme.typography.labelSmall,
                         color = { contentColor },
                         maxLines = 1,
@@ -314,6 +314,29 @@ private fun whiteBalanceLabel(whiteBalance: WhiteBalance): Int {
         WhiteBalance.CLOUDY -> R.string.white_balance_cloudy
         WhiteBalance.TWILIGHT -> R.string.white_balance_twilight
         WhiteBalance.SHADE -> R.string.white_balance_shade
+    }
+}
+
+@Composable
+private fun shortValueLabel(value: ManualValueUiModel): String {
+    return when (value) {
+        is ManualValueUiModel.Preset -> {
+            stringResource(whiteBalanceShortLabel(value.whiteBalance))
+        }
+        else -> valueLabel(value)
+    }
+}
+
+private fun whiteBalanceShortLabel(whiteBalance: WhiteBalance): Int {
+    return when (whiteBalance) {
+        WhiteBalance.AUTO -> R.string.white_balance_auto_short
+        WhiteBalance.INCANDESCENT -> R.string.white_balance_incandescent_short
+        WhiteBalance.FLUORESCENT -> R.string.white_balance_fluorescent_short
+        WhiteBalance.WARM_FLUORESCENT -> R.string.white_balance_warm_fluorescent_short
+        WhiteBalance.DAYLIGHT -> R.string.white_balance_daylight_short
+        WhiteBalance.CLOUDY -> R.string.white_balance_cloudy_short
+        WhiteBalance.TWILIGHT -> R.string.white_balance_twilight_short
+        WhiteBalance.SHADE -> R.string.white_balance_shade_short
     }
 }
 

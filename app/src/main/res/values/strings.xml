@@ -50,6 +50,14 @@
     <string name="manual_shutter_fraction">1/%1$d</string>
     <string name="manual_shutter_seconds">%1$ss</string>
     <string name="manual_auto">Auto</string>
+    <string name="white_balance_auto_short">Aut</string>
+    <string name="white_balance_incandescent_short">Inc</string>
+    <string name="white_balance_fluorescent_short">Flu</string>
+    <string name="white_balance_warm_fluorescent_short">War</string>
+    <string name="white_balance_daylight_short">Day</string>
+    <string name="white_balance_cloudy_short">Clo</string>
+    <string name="white_balance_twilight_short">Twi</string>
+    <string name="white_balance_shade_short">Sha</string>
     <string name="manual_reset_to_auto">Back to auto</string>
     <string name="manual_compensation_unavailable">EV needs auto ISO and shutter speed</string>
     <string name="white_balance_incandescent">Incandescent</string>
