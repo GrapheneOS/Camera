@@ -14,7 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import app.grapheneos.camera.ui.core.animation.follow
+import app.grapheneos.camera.ui.components.motion.follow
 import app.grapheneos.camera.ui.gallery.components.pager.gesture.ViewerTransformState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope

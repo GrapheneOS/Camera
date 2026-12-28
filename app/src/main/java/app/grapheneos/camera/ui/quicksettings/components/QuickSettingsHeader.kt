@@ -26,7 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.ModeGroup
-import app.grapheneos.camera.ui.core.animation.crossfade
+import app.grapheneos.camera.ui.components.motion.crossfade
 import app.grapheneos.camera.ui.settingvalues.modeGroupSettingsTitle
 
 private val BOTTOM_PADDING = 8.dp

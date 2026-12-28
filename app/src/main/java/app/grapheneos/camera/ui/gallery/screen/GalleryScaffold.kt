@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import app.grapheneos.camera.ui.core.animation.CONTROLS_SPEC
+import app.grapheneos.camera.ui.components.motion.CONTROLS_SPEC
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.gallery.components.bars.GALLERY_ACTION_BAR_HEIGHT
 import app.grapheneos.camera.ui.gallery.components.bars.GalleryActionBar

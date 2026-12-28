@@ -16,8 +16,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import app.grapheneos.camera.ui.core.animation.CONTROLS_SPEC
-import app.grapheneos.camera.ui.core.animation.follow
+import app.grapheneos.camera.ui.components.motion.CONTROLS_SPEC
+import app.grapheneos.camera.ui.components.motion.follow
 import app.grapheneos.camera.ui.core.gesture.SETTLE_VELOCITY
 import kotlin.math.abs
 import kotlin.math.min

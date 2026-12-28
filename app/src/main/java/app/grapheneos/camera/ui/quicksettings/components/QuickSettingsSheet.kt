@@ -39,7 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
-import app.grapheneos.camera.ui.core.animation.SETTLE_DP_SPEC
+import app.grapheneos.camera.ui.components.motion.SETTLE_DP_SPEC
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.quicksettings.components.gesture.rememberSheetNestedScrollConnection
 import kotlin.math.roundToInt
