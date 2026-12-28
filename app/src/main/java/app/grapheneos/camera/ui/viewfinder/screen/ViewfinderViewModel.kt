@@ -71,6 +71,8 @@ interface ViewfinderScreenModel {
 
 @HiltViewModel(assistedFactory = ViewfinderViewModel.Factory::class)
 class ViewfinderViewModel @AssistedInject constructor(
+    @Assisted private val initialMode: CameraMode?,
+    @Assisted private val initialLensFacing: LensFacing?,
     @Assisted private val outputUri: Uri?,
     private val entryPoint: CameraEntryPoint,
     private val settingsDelegate: ViewfinderSettingsDelegate,
@@ -94,7 +96,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private val stateHolder = ViewfinderStateHolder(
         initial = ViewfinderState(
-            mode = modeDelegate.defaultMode,
+            mode = resolveInitialMode(),
             requiresVideoModeOnly = entryPoint.requiresVideoModeOnly,
             isCaptureSession = entryPoint.isCaptureSession,
             showsCameraModeTabs = entryPoint.showsCameraModeTabs,
@@ -122,6 +124,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     init {
         bindDelegates()
+        applyInitialLens()
         prepareCaptureSession()
         trackSources()
         collectDelegateEvents()
@@ -147,6 +150,19 @@ class ViewfinderViewModel @AssistedInject constructor(
             scope = viewModelScope,
             stateHolder = stateHolder,
         )
+    }
+
+    private fun resolveInitialMode(): CameraMode {
+        return when {
+            entryPoint.requiresVideoModeOnly -> modeDelegate.defaultMode
+            else -> initialMode ?: modeDelegate.defaultMode
+        }
+    }
+
+    private fun applyInitialLens() {
+        if (entryPoint.requiresVideoModeOnly) return
+
+        initialLensFacing?.let(cameraDelegate::setLensFacing)
     }
 
     private fun prepareCaptureSession() {
@@ -788,6 +804,10 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(outputUri: Uri?): ViewfinderViewModel
+        fun create(
+            initialMode: CameraMode?,
+            initialLensFacing: LensFacing?,
+            outputUri: Uri?,
+        ): ViewfinderViewModel
     }
 }

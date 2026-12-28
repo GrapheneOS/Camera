@@ -84,6 +84,8 @@ import app.grapheneos.camera.ui.videoplayer.navigation.VideoPlayerLauncher
 import app.grapheneos.camera.ui.viewfinder.components.qr.QROverlay
 import app.grapheneos.camera.ui.viewfinder.components.qr.QRToggle
 import app.grapheneos.camera.ui.viewfinder.components.qr.showMoreQrFormatOptions
+import app.grapheneos.camera.ui.viewfinder.navigation.CameraShortcut
+import app.grapheneos.camera.ui.viewfinder.navigation.cameraShortcutOf
 import app.grapheneos.camera.ui.viewfinder.screen.PreviewFocusCallbacks
 import app.grapheneos.camera.ui.viewfinder.screen.PreviewFrameHolder
 import app.grapheneos.camera.ui.viewfinder.screen.PreviewFrameHolderImpl
@@ -625,10 +627,23 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun viewfinderCreationExtras(): CreationExtras {
+        val shortcut = launchShortcut()
+
         return cameraEntryPointCreationExtras()
             .withCreationCallback<ViewfinderViewModel.Factory> { factory ->
-                factory.create(outputUri = outputUri)
+                factory.create(
+                    initialMode = shortcut?.mode,
+                    initialLensFacing = shortcut?.lensFacing,
+                    outputUri = outputUri,
+                )
             }
+    }
+
+    private fun launchShortcut(): CameraShortcut? {
+        return when (this::class) {
+            MainActivity::class -> cameraShortcutOf(intent)
+            else -> null
+        }
     }
 
     private fun cameraEntryPointCreationExtras(): CreationExtras {

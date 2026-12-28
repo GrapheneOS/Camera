@@ -387,6 +387,8 @@ class ViewfinderRecordingFlowTest {
         val mainDispatcher = mainDispatcherRule.testDispatcher
 
         return ViewfinderViewModel(
+            initialMode = null,
+            initialLensFacing = null,
             outputUri = null,
             entryPoint = entryPoint,
             settingsDelegate = ViewfinderSettingsDelegateImpl(settingsRepository),

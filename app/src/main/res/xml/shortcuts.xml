@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan_code"
+        android:shortcutId="scan_code"
+        android:shortcutShortLabel="@string/shortcut_scan_code">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.grapheneos.camera.ui.activities.QrTile"
+            android:targetPackage="app.grapheneos.camera" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_record_video"
+        android:shortcutId="record_video"
+        android:shortcutShortLabel="@string/shortcut_record_video">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="app.grapheneos.camera.ui.activities.MainActivity"
+            android:targetPackage="app.grapheneos.camera">
+            <categories android:name="android.intent.category.LAUNCHER" />
+            <extra
+                android:name="app.grapheneos.camera.extra.SHORTCUT"
+                android:value="record_video" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_take_selfie"
+        android:shortcutId="take_selfie"
+        android:shortcutShortLabel="@string/shortcut_take_selfie">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="app.grapheneos.camera.ui.activities.MainActivity"
+            android:targetPackage="app.grapheneos.camera">
+            <categories android:name="android.intent.category.LAUNCHER" />
+            <extra
+                android:name="app.grapheneos.camera.extra.SHORTCUT"
+                android:value="take_selfie" />
+        </intent>
+    </shortcut>
+</shortcuts>
