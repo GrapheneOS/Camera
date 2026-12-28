@@ -1,6 +1,8 @@
 package app.grapheneos.camera.ui.viewfinder.screen
 
+import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.domain.capture.model.SelfTimerState
@@ -21,6 +23,7 @@ import io.mockk.verifyOrder
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -281,14 +284,32 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun lensSwitchClicked_towardsAnUnavailableLens_doesNotRebind() {
+    fun lensSwitchClicked_towardsAnUnavailableLens_saysWhichLensIsMissing() {
         runTest {
             val viewModel = createViewModel()
-            every { cameraDelegate.switchLens(extensionMode = any()) } returns false
+            val effects = collectEffects(viewModel)
+            every { cameraDelegate.lensFacing } returns LensFacing.BACK
+            every { cameraBinding.switchLens() } returns false
 
             viewModel.onAction(CameraAction.LensSwitchClicked)
 
-            verify(exactly = 0) { cameraDelegate.canBeginBind(forced = any()) }
+            assertEquals(
+                listOf(ViewfinderScreenEffect.ShowMessage(R.string.front_camera_unavailable)),
+                effects,
+            )
+        }
+    }
+
+    @Test
+    fun lensSwitchClicked_towardsAnAvailableLens_saysNothing() {
+        runTest {
+            val viewModel = createViewModel()
+            val effects = collectEffects(viewModel)
+            every { cameraBinding.switchLens() } returns true
+
+            viewModel.onAction(CameraAction.LensSwitchClicked)
+
+            assertTrue(effects.isEmpty())
         }
     }
 
@@ -300,7 +321,7 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(CameraAction.LensSwitchClicked)
 
-            verify(exactly = 0) { cameraDelegate.switchLens(extensionMode = any()) }
+            verify(exactly = 0) { cameraBinding.switchLens() }
         }
     }
 
@@ -327,7 +348,7 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
                 viewModel.onAction(CameraAction.LensSwitchClicked)
             }
 
-            verify(exactly = 0) { cameraDelegate.switchLens(extensionMode = any()) }
+            verify(exactly = 0) { cameraBinding.switchLens() }
         }
     }
 
@@ -409,17 +430,13 @@ class ViewfinderViewModelInputTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun swipeDown_switchesTheLensAndRebinds() {
+    fun swipeDown_switchesTheLens() {
         runTest {
             val viewModel = createViewModel()
-            every { cameraDelegate.switchLens(extensionMode = any()) } returns true
 
             viewModel.onAction(CameraAction.Preview.Swiped(SwipeDirection.DOWN))
 
-            verifyOrder {
-                cameraDelegate.switchLens(extensionMode = any())
-                cameraDelegate.canBeginBind(forced = true)
-            }
+            verify(exactly = 1) { cameraBinding.switchLens() }
         }
     }
 

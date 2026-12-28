@@ -75,6 +75,7 @@ interface CameraSession {
     val cameraProvider: ProcessCameraProvider?
     val extensionsAvailable: Boolean
     val isActive: Boolean
+    val isBound: Boolean
 
     var lensFacing: LensFacing
     val camera: Camera?
@@ -84,7 +85,17 @@ interface CameraSession {
     val sensorOrientationDegrees: Int?
 
     fun setPreviewTarget(target: PreviewTarget?)
-    fun initialize(forced: Boolean, extensionMode: ExtensionMode?)
+
+    /**
+     * Calls [onReady] once the camera provider is ready, at once if it already is, or
+     * [onUnavailable] if the camera provider cannot be had.
+     */
+    fun initialize(
+        extensionMode: ExtensionMode?,
+        onReady: () -> Unit,
+        onUnavailable: () -> Unit,
+    )
+
     fun probeUnknownExtensions(onRestart: () -> Unit, onSettled: () -> Unit)
 
     fun isLensFacingSupported(lensFacing: LensFacing, extensionMode: ExtensionMode?): Boolean
@@ -154,6 +165,13 @@ internal class CameraSessionImpl @Inject constructor(
             return lifecycle.currentState != Lifecycle.State.DESTROYED
         }
 
+    override val isBound: Boolean
+        get() {
+            val currentPreview = preview ?: return false
+
+            return cameraProvider?.isBound(currentPreview) == true
+        }
+
     override var lensFacing = DEFAULT_LENS_FACING
 
     override var camera: Camera? = null
@@ -196,15 +214,19 @@ internal class CameraSessionImpl @Inject constructor(
     }
 
     override fun initialize(
-        forced: Boolean,
         extensionMode: ExtensionMode?,
+        onReady: () -> Unit,
+        onUnavailable: () -> Unit,
     ) {
-        if (cameraProvider != null) return
+        if (cameraProvider != null) {
+            onReady()
+            return
+        }
 
         cameraProviderSource.acquireProvider { provider ->
             when (provider) {
-                null -> _events.tryEmit(CameraSessionEvent.CameraProviderUnavailable)
-                else -> onCameraProviderReady(provider, forced, extensionMode)
+                null -> onUnavailable()
+                else -> onCameraProviderReady(provider, extensionMode, onReady)
             }
         }
     }
@@ -426,8 +448,8 @@ internal class CameraSessionImpl @Inject constructor(
 
     private fun onCameraProviderReady(
         provider: ProcessCameraProvider,
-        forced: Boolean,
         extensionMode: ExtensionMode?,
+        onReady: () -> Unit,
     ) {
         if (!cameraProbeCache.isProbedThrough(provider)) {
             // A different provider instance means the camera stack was reinitialized:
@@ -456,7 +478,7 @@ internal class CameraSessionImpl @Inject constructor(
                 _events.tryEmit(CameraSessionEvent.ExtensionsUnavailable)
             }
 
-            _events.tryEmit(CameraSessionEvent.ProviderReady(forced = forced))
+            onReady()
         }
     }
 
@@ -572,11 +594,6 @@ internal class CameraSessionImpl @Inject constructor(
         qrAnalyzer = analyzer
         iAnalyzer = analysis
         analysis.setAnalyzer(qrAnalysisExecutor, analyzer)
-        cameraSelector = cameraSelectorFor(
-            requireNotNull(qr.lensFacing) {
-                "QR mode needs a lens facing"
-            }
-        )
 
         useCases.add(analysis)
         qrAutofocusJob = scope.launch(mainDispatcher) {

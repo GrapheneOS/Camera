@@ -7,6 +7,7 @@ import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.SessionConfig
+import androidx.camera.core.UseCase
 import androidx.camera.core.ZoomState
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.VideoCapture
@@ -63,6 +64,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -243,6 +245,56 @@ class CameraSessionTest {
                 )
             }
             verify(exactly = 1) { torchControl.attach(camera) }
+        }
+    }
+
+    @Test
+    fun initialize_withTheProviderReady_callsBackAtOnce() {
+        runTest {
+            val session = boundSession(PHOTO_SETTINGS)
+            var isReady = false
+
+            session.initialize(
+                extensionMode = null,
+                onReady = { isReady = true },
+                onUnavailable = {},
+            )
+
+            assertTrue(isReady)
+            verify(exactly = 1) { cameraProviderSource.acquireProvider(any()) }
+        }
+    }
+
+    @Test
+    fun initialize_withoutAProvider_saysSoInsteadOfCallingBack() {
+        runTest {
+            every { cameraProviderSource.acquireProvider(any()) } answers {
+                firstArg<(ProcessCameraProvider?) -> Unit>().invoke(null)
+            }
+            var isReady = false
+            var isUnavailable = false
+
+            createSession().initialize(
+                extensionMode = null,
+                onReady = { isReady = true },
+                onUnavailable = { isUnavailable = true },
+            )
+
+            assertFalse(isReady)
+            assertTrue(isUnavailable)
+        }
+    }
+
+    @Test
+    fun isBound_onceAnotherScreenBindsTheCamera_isFalse() {
+        runTest {
+            stubBoundUseCases()
+            val first = boundSession(PHOTO_SETTINGS)
+            assertTrue(first.isBound)
+
+            boundSession(PHOTO_SETTINGS)
+
+            assertFalse(first.isBound)
         }
     }
 
@@ -478,8 +530,28 @@ class CameraSessionTest {
     }
 
     private fun TestScope.boundSession(settings: CameraBindSettings): CameraSessionImpl {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        val session = CameraSessionImpl(
+        val session = createSession()
+
+        lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+        session.setPreviewTarget(
+            PreviewTarget(
+                lifecycleOwner = lifecycleOwner,
+                surfaceProvider = mockk(relaxed = true),
+                meteringPointFactory = mockk(relaxed = true),
+            ),
+        )
+        session.initialize(
+            extensionMode = null,
+            onReady = {},
+            onUnavailable = {},
+        )
+        session.bind(settings)
+
+        return session
+    }
+
+    private fun TestScope.createSession(): CameraSessionImpl {
+        return CameraSessionImpl(
             cameraProviderSource = cameraProviderSource,
             cameraExtensions = mockk(relaxed = true),
             cameraFeatureSupport = cameraFeatureSupport,
@@ -502,23 +574,26 @@ class CameraSessionTest {
             exposureControl = exposureControl,
             sceneLightControl = sceneLightControl,
             torchControl = torchControl,
-            mainDispatcher = dispatcher,
-            qrAnalysisDispatcher = dispatcher,
+            mainDispatcher = StandardTestDispatcher(testScheduler),
+            qrAnalysisDispatcher = StandardTestDispatcher(testScheduler),
             scope = backgroundScope,
         )
+    }
 
-        lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
-        session.setPreviewTarget(
-            PreviewTarget(
-                lifecycleOwner = lifecycleOwner,
-                surfaceProvider = mockk(relaxed = true),
-                meteringPointFactory = mockk(relaxed = true),
-            ),
-        )
-        session.initialize(forced = false, extensionMode = null)
-        session.bind(settings)
-
-        return session
+    private fun stubBoundUseCases() {
+        var boundUseCases = emptyList<UseCase>()
+        every {
+            provider.bindToLifecycle(
+                any<LifecycleOwner>(),
+                any<CameraSelector>(),
+                any<SessionConfig>(),
+            )
+        } answers {
+            boundUseCases = thirdArg<SessionConfig>().useCases
+            camera
+        }
+        every { provider.unbindAll() } answers { boundUseCases = emptyList() }
+        every { provider.isBound(any<UseCase>()) } answers { firstArg<UseCase>() in boundUseCases }
     }
 
     private class TestLifecycleOwner : LifecycleOwner {
@@ -539,7 +614,6 @@ class CameraSessionTest {
             video = null,
             quickVideo = null,
             qr = QrBindSettings(
-                lensFacing = LensFacing.BACK,
                 barcodeFormats = emptySet(),
             ),
         )

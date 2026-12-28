@@ -3,13 +3,13 @@ package app.grapheneos.camera.ui.viewfinder.screen
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.BindOutcome
 import app.grapheneos.camera.data.camera.model.CameraBindSettings
+import app.grapheneos.camera.data.camera.model.PreviewTarget
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.ModeGroup
 import app.grapheneos.camera.domain.capture.model.VideoRecordingState
 import app.grapheneos.camera.testutil.cameraEntryPoint
-import app.grapheneos.camera.ui.viewfinder.screen.mapper.CameraBindSettingsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
@@ -17,8 +17,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Capture
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.DialogAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
-import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderBindTarget
-import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderModeStripState
 import io.mockk.coEvery
 import io.mockk.every
@@ -28,6 +26,8 @@ import io.mockk.verifyOrder
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,43 +37,12 @@ import org.robolectric.RobolectricTestRunner
 class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
 
     @Test
-    fun screenResumed_withTheProviderReady_startsTheBindBeforeReturning() {
+    fun screenResumed_bindsTheCameraAgain() {
         runTest {
-            every { cameraDelegate.isProviderReady } returns true
-
             val viewModel = createViewModel()
             viewModel.onAction(LifecycleAction.ScreenResumed)
 
-            verify(exactly = 1) { cameraDelegate.canBeginBind(forced = true) }
-            verify(exactly = 0) { cameraDelegate.initialize(forced = any(), extensionMode = any()) }
-        }
-    }
-
-    @Test
-    fun screenResumed_withoutAProvider_asksTheSessionForOne() {
-        runTest {
-            every { cameraDelegate.isProviderReady } returns false
-
-            val viewModel = createViewModel()
-            viewModel.onAction(LifecycleAction.ScreenResumed)
-
-            verify(exactly = 1) {
-                cameraDelegate.initialize(
-                    forced = true,
-                    extensionMode = CameraMode.PHOTO.extensionMode,
-                )
-            }
-            verify(exactly = 0) { cameraDelegate.canBeginBind(forced = any()) }
-        }
-    }
-
-    @Test
-    fun providerReady_startsTheBind() {
-        runTest {
-            createViewModel()
-            cameraEvents.emit(ViewfinderCameraEvent.ProviderReady(forced = true))
-
-            verify(exactly = 1) { cameraDelegate.canBeginBind(forced = true) }
+            verify(exactly = 1) { cameraBinding.start(forced = true) }
         }
     }
 
@@ -81,13 +50,18 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
     fun screenCreated_lendsTheScreenToTheCameraUntilTheScreenIsDestroyed() {
         runTest {
             val viewModel = createViewModel()
-            val host = mockk<ViewfinderHost>()
+            val previewTarget = mockk<PreviewTarget>()
+            val host = mockk<ViewfinderHost> {
+                every { this@mockk.previewTarget } returns previewTarget
+            }
 
             viewModel.onAction(LifecycleAction.ScreenCreated(host))
             viewModel.onAction(LifecycleAction.ScreenDestroyed)
 
             verifyOrder {
+                cameraBinding.onScreenCreated(previewTarget)
                 cameraDelegate.onScreenCreated(host)
+                cameraBinding.onScreenDestroyed()
                 cameraDelegate.onScreenDestroyed()
                 captureDelegate.onScreenDestroyed()
             }
@@ -95,23 +69,113 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
     }
 
     @Test
-    fun startCamera_forQrWithoutARearLens_saysItScansWithTheFrontOne() {
+    fun cameraBindingClient_asksForTheCurrentModeAndTheLensTheCameraUsedLast() {
+        runTest {
+            every { cameraDelegate.lensFacing } returns LensFacing.FRONT
+            createViewModel()
+            stateHolder.update { it.copy(mode = CameraMode.NIGHT) }
+
+            assertEquals(CameraMode.NIGHT.extensionMode, cameraBindingClient.extensionMode)
+            assertEquals(LensFacing.FRONT, cameraBindingClient.preferredLensFacing)
+        }
+    }
+
+    @Test
+    fun cameraBindingClient_inTheScanner_prefersTheRearLensEvenIfTheFrontLensWasSelected() {
+        runTest {
+            every { cameraDelegate.lensFacing } returns LensFacing.FRONT
+            createViewModel()
+            stateHolder.update { it.copy(mode = CameraMode.QR_SCAN) }
+
+            assertEquals(LensFacing.BACK, cameraBindingClient.preferredLensFacing)
+        }
+    }
+
+    @Test
+    fun cameraUnavailable_saysSo() {
         runTest {
             val viewModel = createViewModel()
             val effects = collectEffects(viewModel)
-            every { cameraDelegate.canBeginBind(forced = any()) } returns true
-            every { cameraDelegate.selectLens(isQrMode = any(), extensionMode = any()) } returns
-                ViewfinderBindTarget(qrLensFacing = LensFacing.FRONT)
-            every { cameraDelegate.bindCamera(any()) } returns BindOutcome.BOUND
 
-            viewModel.onAction(DialogAction.QrResultDismissed)
+            cameraBindingClient.onCameraUnavailable()
+
+            assertEquals(
+                listOf(ViewfinderScreenEffect.ShowMessage(R.string.camera_provider_init_failure)),
+                effects,
+            )
+        }
+    }
+
+    @Test
+    fun prepareBind_dropsThePictureInProgressAndBindsTheModeSettings() {
+        runTest {
+            val settings = mockk<CameraBindSettings>()
+            every { cameraBindSettingsMapper.map(any()) } returns settings
+            createViewModel()
+
+            assertSame(settings, cameraBindingClient.prepareBind())
+
+            verifyOrder {
+                captureDelegate.cancelPictureCapture()
+                settingsDelegate.selectModeSlot(any())
+                cameraDelegate.applyFlashMode(any())
+                cameraBindSettingsMapper.map(any())
+            }
+        }
+    }
+
+    @Test
+    fun prepareBind_whileAResultIsShown_keepsTheCameraAway() {
+        runTest {
+            createViewModel()
+            stateHolder.update {
+                it.copy(capture = it.capture.copy(result = mockk(relaxed = true)))
+            }
+
+            assertNull(cameraBindingClient.prepareBind())
+
+            verify(exactly = 0) { captureDelegate.cancelPictureCapture() }
+        }
+    }
+
+    @Test
+    fun lensSelected_holdsTheCurrentFrameForTheTransitionSilently() {
+        runTest {
+            val viewModel = createViewModel()
+            val effects = collectEffects(viewModel)
+
+            cameraBindingClient.onLensSelected(LensFacing.FRONT)
+
+            verify(exactly = 1) { cameraDelegate.holdPreviewFrame() }
+            assertTrue(effects.isEmpty())
+        }
+    }
+
+    @Test
+    fun lensSelected_inTheScannerWithoutARearLens_saysSo() {
+        runTest {
+            val viewModel = createViewModel()
+            stateHolder.update { it.copy(mode = CameraMode.QR_SCAN) }
+            val effects = collectEffects(viewModel)
+
+            cameraBindingClient.onLensSelected(LensFacing.FRONT)
 
             assertEquals(
                 listOf(ViewfinderScreenEffect.ShowMessage(R.string.qr_rear_camera_unavailable)),
                 effects,
             )
+        }
+    }
+
+    @Test
+    fun bindOutcome_refreshesTheSessionStateBeforeAnnouncingTheBind() {
+        runTest {
+            createViewModel()
+
+            cameraBindingClient.onBindOutcome(BindOutcome.BOUND)
+
             verifyOrder {
-                cameraDelegate.bindCamera(any())
+                cameraDelegate.refreshSessionState()
                 cameraDelegate.announceBind()
             }
         }
@@ -137,7 +201,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
 
             verifyOrder {
                 cameraDelegate.dismissQrResult()
-                cameraDelegate.canBeginBind(forced = true)
+                cameraBinding.rebind()
             }
         }
     }
@@ -152,25 +216,16 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
                 stateHolder.update { state -> state.copy(mode = mode) }
                 true
             }
-            every { cameraDelegate.canBeginBind(forced = any()) } returns true
-            every { cameraDelegate.selectLens(isQrMode = any(), extensionMode = any()) } returns
-                ViewfinderBindTarget(qrLensFacing = null)
-            val settingsMapper = CameraBindSettingsMapperImpl()
-            every { cameraBindSettingsMapper.map(state = any(), target = any()) } answers {
-                settingsMapper.map(state = firstArg(), target = secondArg())
+            val outcomes = ArrayDeque(listOf(BindOutcome.EXTENSION_UNUSABLE, BindOutcome.BOUND))
+            val requestedModes = mutableListOf<CameraMode>()
+            every { cameraBinding.rebind() } answers {
+                requestedModes.add(stateHolder.state.value.mode)
+                cameraBindingClient.onBindOutcome(outcomes.removeFirst())
             }
-            every {
-                cameraDelegate.bindCamera(match { it.mode == CameraMode.NIGHT })
-            } returns BindOutcome.EXTENSION_UNUSABLE
-            every {
-                cameraDelegate.bindCamera(match { it.mode == CameraMode.PHOTO })
-            } returns BindOutcome.BOUND
 
             viewModel.onAction(CameraAction.ModeSelected(CameraMode.NIGHT))
 
-            val requests = mutableListOf<CameraBindSettings>()
-            verify(exactly = 2) { cameraDelegate.bindCamera(capture(requests)) }
-            assertEquals(listOf(CameraMode.NIGHT, CameraMode.PHOTO), requests.map { it.mode })
+            assertEquals(listOf(CameraMode.NIGHT, CameraMode.PHOTO), requestedModes)
             assertEquals(CameraMode.PHOTO, stateHolder.state.value.mode)
             assertEquals(
                 listOf(ViewfinderScreenEffect.ShowMessage(R.string.extension_mode_unavailable)),
@@ -198,7 +253,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
 
             verifyOrder {
                 modeDelegate.select(CameraMode.VIDEO)
-                cameraDelegate.canBeginBind(forced = true)
+                cameraBinding.rebind()
                 modeSwitchDelegate.followCamera()
             }
         }
@@ -376,7 +431,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
             val rotation = DeviceOrientation.DEGREES_270
             viewModel.onAction(CameraAction.DisplayRotationChanged(rotation = rotation))
 
-            verify(exactly = 1) { cameraDelegate.setPreviewRotation(rotation) }
+            verify(exactly = 1) { cameraBinding.setPreviewRotation(rotation) }
             verify(exactly = 1) { orientationDelegate.setDisplayRotation(rotation) }
         }
     }
@@ -457,7 +512,7 @@ class ViewfinderViewModelTest : ViewfinderViewModelTestBase() {
 
             verifyOrder {
                 modeDelegate.select(CameraMode.VIDEO)
-                cameraDelegate.canBeginBind(forced = true)
+                cameraBinding.rebind()
             }
         }
     }

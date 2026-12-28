@@ -7,24 +7,17 @@ import app.grapheneos.camera.data.camera.model.QuickVideoBindSettings
 import app.grapheneos.camera.data.camera.model.VideoBindSettings
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.JpegQuality
-import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderBindTarget
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import javax.inject.Inject
 
 interface CameraBindSettingsMapper {
 
-    fun map(
-        state: ViewfinderState,
-        target: ViewfinderBindTarget,
-    ): CameraBindSettings
+    fun map(state: ViewfinderState): CameraBindSettings
 }
 
 internal class CameraBindSettingsMapperImpl @Inject constructor() : CameraBindSettingsMapper {
 
-    override fun map(
-        state: ViewfinderState,
-        target: ViewfinderBindTarget,
-    ): CameraBindSettings {
+    override fun map(state: ViewfinderState): CameraBindSettings {
         val settings = state.settings
 
         return CameraBindSettings(
@@ -49,7 +42,6 @@ internal class CameraBindSettingsMapperImpl @Inject constructor() : CameraBindSe
                 mirrorOnFrontCamera = settings.keepSelfiesAsSeen,
             ).takeIf { state.mode == CameraMode.PHOTO && !state.isCaptureSession },
             qr = QrBindSettings(
-                lensFacing = target.qrLensFacing,
                 barcodeFormats = state.barcodeFormats(),
             ).takeIf { state.isQrMode() },
         )

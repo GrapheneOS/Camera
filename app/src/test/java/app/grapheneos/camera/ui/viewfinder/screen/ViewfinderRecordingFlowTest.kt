@@ -31,6 +31,7 @@ import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.domain.sound.usecase.PlayRecordingStartSound
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.cameraEntryPoint
+import app.grapheneos.camera.ui.camerabinding.CameraBindingFactoryImpl
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderCameraDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderCaptureDelegateImpl
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderModeDelegateImpl
@@ -96,7 +97,7 @@ class ViewfinderRecordingFlowTest {
     }
     private val bindSettings = mockk<CameraBindSettings>()
     private val cameraBindSettingsMapper = mockk<CameraBindSettingsMapper> {
-        every { map(any(), any()) } returns bindSettings
+        every { map(any()) } returns bindSettings
     }
 
     private var outputCreated = CompletableDeferred(Unit)
@@ -122,6 +123,12 @@ class ViewfinderRecordingFlowTest {
         every { videoCapture } returns mockk()
         every { events } returns emptyFlow()
         every { isActive } returns true
+        every { isBound } returns true
+        every {
+            initialize(extensionMode = any(), onReady = any(), onUnavailable = any())
+        } answers {
+            secondArg<() -> Unit>().invoke()
+        }
         every { bind(any()) } returns BindOutcome.BOUND
     }
 
@@ -159,8 +166,8 @@ class ViewfinderRecordingFlowTest {
         runTest {
             prepareVideoOnlyCamera()
             val settingsMapper = CameraBindSettingsMapperImpl()
-            every { cameraBindSettingsMapper.map(state = any(), target = any()) } answers {
-                settingsMapper.map(state = firstArg(), target = secondArg())
+            every { cameraBindSettingsMapper.map(state = any()) } answers {
+                settingsMapper.map(state = firstArg())
             }
             every {
                 cameraSession.bind(match { it.mode == CameraMode.NIGHT })
@@ -339,7 +346,6 @@ class ViewfinderRecordingFlowTest {
                         it.requiresVideoModeOnly &&
                         it.modeSettings == videoSettings
                 },
-                target = any(),
             )
         }
         verify(exactly = 1) { cameraSession.bind(bindSettings) }
@@ -397,6 +403,7 @@ class ViewfinderRecordingFlowTest {
                 resolveAvailableModes = mockk(relaxed = true),
                 resolveDroppedVideoQuality = mockk(relaxed = true),
             ),
+            cameraBindingFactory = CameraBindingFactoryImpl(session = cameraSession),
             captureDelegate = ViewfinderCaptureDelegateImpl(
                 pictureTaker = PictureTakerImpl(
                     captureImage = mockk(relaxed = true),

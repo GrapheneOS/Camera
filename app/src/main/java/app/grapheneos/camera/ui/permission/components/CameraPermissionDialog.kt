@@ -1,4 +1,4 @@
-package app.grapheneos.camera.ui.viewfinder.components.dialog
+package app.grapheneos.camera.ui.permission.components
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text

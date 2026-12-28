@@ -4,7 +4,6 @@ import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.LifecycleAction
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.PermissionAction
-import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlinx.coroutines.test.runTest
@@ -18,14 +17,12 @@ class ViewfinderViewModelPermissionTest : ViewfinderViewModelTestBase() {
     @Test
     fun screenResumed_withoutTheCameraPermission_asksForItInsteadOfStartingTheCamera() {
         runTest {
-            every { cameraDelegate.isProviderReady } returns true
-
             val viewModel = createViewModel()
             stateHolder.update { it.copy(missingPermissions = setOf(AppPermission.CAMERA)) }
 
             viewModel.onAction(LifecycleAction.ScreenResumed)
 
-            verify(exactly = 0) { cameraDelegate.canBeginBind(forced = any()) }
+            verify(exactly = 0) { cameraBinding.start(forced = any()) }
             verify(exactly = 1) {
                 permissionDelegate.request(
                     permission = AppPermission.CAMERA,
@@ -38,22 +35,18 @@ class ViewfinderViewModelPermissionTest : ViewfinderViewModelTestBase() {
     @Test
     fun screenResumed_overAQrResult_keepsTheCameraItHas() {
         runTest {
-            every { cameraDelegate.isProviderReady } returns true
-
             val viewModel = createViewModel()
             stateHolder.update { it.copy(session = it.session.copy(isQrResultShown = true)) }
 
             viewModel.onAction(LifecycleAction.ScreenResumed)
 
-            verify(exactly = 1) { cameraDelegate.canBeginBind(forced = false) }
+            verify(exactly = 1) { cameraBinding.start(forced = false) }
         }
     }
 
     @Test
     fun screenResumed_whileACaptureSessionRecordingIsSaved_keepsTheCameraItHas() {
         runTest {
-            every { cameraDelegate.isProviderReady } returns true
-
             val viewModel = createViewModel()
             stateHolder.update {
                 it.copy(
@@ -66,7 +59,7 @@ class ViewfinderViewModelPermissionTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(LifecycleAction.ScreenResumed)
 
-            verify(exactly = 1) { cameraDelegate.canBeginBind(forced = false) }
+            verify(exactly = 1) { cameraBinding.start(forced = false) }
         }
     }
 
@@ -84,13 +77,12 @@ class ViewfinderViewModelPermissionTest : ViewfinderViewModelTestBase() {
     @Test
     fun cameraPermissionAnswered_leavesStartingTheCameraToTheResume() {
         runTest {
-            every { cameraDelegate.isProviderReady } returns true
-
             val viewModel = createViewModel()
             viewModel.onAction(PermissionAction.RequestAnswered(AppPermission.CAMERA))
 
             verify(exactly = 1) { permissionDelegate.refresh() }
-            verify(exactly = 0) { cameraDelegate.canBeginBind(forced = any()) }
+            verify(exactly = 0) { cameraBinding.start(forced = any()) }
+            verify(exactly = 0) { cameraBinding.rebind() }
         }
     }
 
@@ -104,7 +96,7 @@ class ViewfinderViewModelPermissionTest : ViewfinderViewModelTestBase() {
             verifyOrder {
                 permissionDelegate.refresh()
                 recordingDelegate.retryOnceStreaming()
-                cameraDelegate.canBeginBind(forced = true)
+                cameraBinding.rebind()
             }
             verify(exactly = 0) {
                 recordingDelegate.prepareRecording(includeLocation = any(), outputUri = any())
@@ -120,7 +112,7 @@ class ViewfinderViewModelPermissionTest : ViewfinderViewModelTestBase() {
 
             viewModel.onAction(PermissionAction.RequestAnswered(AppPermission.MICROPHONE))
 
-            verify(exactly = 0) { cameraDelegate.canBeginBind(forced = any()) }
+            verify(exactly = 0) { cameraBinding.rebind() }
             verify(exactly = 1) { permissionDelegate.showDialog(AppPermission.MICROPHONE) }
         }
     }

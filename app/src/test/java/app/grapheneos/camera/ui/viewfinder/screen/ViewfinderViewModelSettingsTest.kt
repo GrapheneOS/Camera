@@ -48,7 +48,6 @@ class ViewfinderViewModelSettingsTest : ViewfinderViewModelTestBase() {
         runTest {
             val rebindRequests = MutableSharedFlow<Unit>()
             every { settingsDelegate.rebindRequests() } returns rebindRequests
-            every { cameraDelegate.isProviderReady } returns false
             val viewModel = createViewModel()
 
             viewModel.onAction(LifecycleAction.ScreenResumed)
@@ -56,7 +55,7 @@ class ViewfinderViewModelSettingsTest : ViewfinderViewModelTestBase() {
             viewModel.onAction(LifecycleAction.ScreenPaused)
             rebindRequests.emit(Unit)
 
-            verify(exactly = 1) { cameraDelegate.canBeginBind(forced = true) }
+            verify(exactly = 1) { cameraBinding.rebind() }
         }
     }
 }
