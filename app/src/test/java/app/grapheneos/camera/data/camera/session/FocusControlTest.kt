@@ -6,7 +6,9 @@ import androidx.camera.core.FocusMeteringResult
 import androidx.camera.core.MeteringPointFactory
 import app.grapheneos.camera.data.camera.model.CameraFocusEvent
 import app.grapheneos.camera.data.camera.model.CameraFocusRequest
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -43,7 +45,7 @@ class FocusControlTest {
     private val action = slot<FocusMeteringAction>()
     private val control = mockk<CameraControl> {
         every { startFocusAndMetering(capture(action)) } returns result
-        every { cancelFocusAndMetering() } returns mockk(relaxed = true)
+        every { cancelFocusAndMetering() } returns Futures.immediateVoidFuture()
     }
     private val meteringPointFactory = mockk<MeteringPointFactory> {
         every { createPoint(any(), any()) } returns mockk(relaxed = true)
@@ -138,6 +140,55 @@ class FocusControlTest {
     }
 
     @Test
+    fun replacingRequest_isFocusedOnceTheLensIsReleased() {
+        runTest {
+            val release = holdRelease()
+            val focusControl = createFocusControl()
+            focus(focusControl)
+
+            focus(focusControl)
+            verify(exactly = 1) { control.startFocusAndMetering(any()) }
+            assertEquals(CameraFocusEvent.Started(requestId = 2), events.last())
+
+            release.set(null)
+
+            verify(exactly = 2) { control.startFocusAndMetering(any()) }
+        }
+    }
+
+    @Test
+    fun replacingRequest_cancelledBeforeTheRelease_isNotFocused() {
+        runTest {
+            val release = holdRelease()
+            val focusControl = createFocusControl()
+            focus(focusControl)
+            focus(focusControl)
+
+            focusControl.cancel()
+            release.set(null)
+
+            verify(exactly = 1) { control.startFocusAndMetering(any()) }
+        }
+    }
+
+    @Test
+    fun requestAfterACancel_isFocusedOnceTheLensIsReleased() {
+        runTest {
+            val release = holdRelease()
+            val focusControl = createFocusControl()
+            focus(focusControl)
+            focusControl.cancel()
+
+            focus(focusControl)
+            verify(exactly = 1) { control.startFocusAndMetering(any()) }
+
+            release.set(null)
+
+            verify(exactly = 2) { control.startFocusAndMetering(any()) }
+        }
+    }
+
+    @Test
     fun cancelledRequest_ignoresItsLateResult() {
         runTest {
             val focusControl = createFocusControl()
@@ -197,7 +248,7 @@ class FocusControlTest {
 
             advanceTimeBy(60.seconds)
 
-            verify(exactly = 0) { control.cancelFocusAndMetering() }
+            verify(exactly = 1) { control.cancelFocusAndMetering() }
             assertEquals(
                 listOf(1L),
                 events.filterIsInstance<CameraFocusEvent.Cancelled>().map { it.requestId },
@@ -267,6 +318,13 @@ class FocusControlTest {
             meteringPointFactory = meteringPointFactory,
         )
         return focusControl
+    }
+
+    private fun holdRelease(): SettableFuture<Void?> {
+        val release = SettableFuture.create<Void?>()
+        every { control.cancelFocusAndMetering() } returns release
+
+        return release
     }
 
     private fun focus(

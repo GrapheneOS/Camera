@@ -19,7 +19,6 @@ class SceneLightControlTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    @Suppress("ForbiddenVoid")
     private val lowLightBoostOff = SettableFuture.create<Void?>()
     private val cameraControl = mockk<CameraControl>(relaxed = true) {
         every { enableLowLightBoostAsync(true) } returns SettableFuture.create()
