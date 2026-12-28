@@ -14,37 +14,39 @@ class QuickSettingsSheetStateTest {
     fun initialState_followsWhetherTheSheetIsShown() {
         assertFalse(closedSheet.isShown)
         assertTrue(closedSheet.isHidden)
-        assertFalse(closedSheet.isExpanded)
+        assertEquals(0f, closedSheet.visibleFraction())
         assertEquals(1f, closedSheet.hiddenFraction())
         assertEquals(HEIGHT, closedSheet.offset())
         assertTrue(openSheet.isShown)
         assertFalse(openSheet.isHidden)
-        assertTrue(openSheet.isExpanded)
+        assertEquals(1f, openSheet.visibleFraction())
         assertEquals(0f, openSheet.hiddenFraction())
         assertEquals(0f, openSheet.offset())
     }
 
     @Test
     fun aHiddenSheet_isOnlyDraggedOpen() {
-        assertEquals(0f, closedSheet.drag(10f))
-        assertFalse(closedSheet.isDragging)
+        closedSheet.drag(10f)
+
+        assertFalse(closedSheet.sheet.isDragging)
 
         closedSheet.drag(-10f)
         openSheet.drag(10f)
 
-        assertTrue(closedSheet.isDragging)
-        assertTrue(openSheet.isDragging)
+        assertTrue(closedSheet.sheet.isDragging)
+        assertTrue(openSheet.sheet.isDragging)
         assertFalse(closedSheet.isHidden)
-        assertFalse(openSheet.isExpanded)
     }
 
     @Test
     fun drag_movesTheSheetWithTheFingerWithinItsHeight() {
-        assertEquals(-100f, closedSheet.drag(-100f))
-        assertEquals(0.25f, closedSheet.targetPosition())
-        assertEquals(-300f, closedSheet.drag(-500f))
-        assertEquals(1f, closedSheet.targetPosition())
-        assertEquals(0f, closedSheet.drag(-100f))
+        closedSheet.drag(-100f)
+
+        assertEquals(0.25f, closedSheet.sheet.targetPosition())
+
+        closedSheet.drag(-500f)
+
+        assertEquals(1f, closedSheet.sheet.targetPosition())
     }
 
     @Test
@@ -54,16 +56,26 @@ class QuickSettingsSheetStateTest {
             minFlingDistance = MIN_FLING_DISTANCE,
         )
 
-        assertEquals(0f, unlaid.drag(-100f))
-        assertEquals(0f, unlaid.targetPosition())
+        unlaid.drag(-100f)
+
+        assertEquals(0f, unlaid.sheet.targetPosition())
+    }
+
+    @Test
+    fun aHeightChangeWhileDragging_leavesTheEdgeUnderTheFinger() {
+        closedSheet.drag(-100f)
+
+        closedSheet.updateHeight(height = 2f * HEIGHT)
+
+        assertEquals(0.125f, closedSheet.sheet.targetPosition())
     }
 
     @Test
     fun slowRelease_settlesOnTheNearerSide() {
-        closedSheet.drag(-200f)
+        closedSheet.drag(-201f)
 
         assertTrue(closedSheet.release(velocity = 0f))
-        assertFalse(closedSheet.isDragging)
+        assertFalse(closedSheet.sheet.isDragging)
 
         openSheet.drag(201f)
 
@@ -103,7 +115,7 @@ class QuickSettingsSheetStateTest {
         closedSheet.show(true)
 
         assertTrue(closedSheet.isShown)
-        assertEquals(1f, closedSheet.targetPosition())
+        assertEquals(1f, closedSheet.sheet.targetPosition())
     }
 
     private fun sheetState(isShown: Boolean): QuickSettingsSheetState {

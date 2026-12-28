@@ -73,6 +73,7 @@ internal fun GalleryPager(
     val gestures = rememberViewerGestures(
         transformState = transformState,
         detailsState = detailsState,
+        detailsPosition = detailsPosition,
         onDetailsShownChange = onDetailsShownChange,
         onVideoHoldChange = onVideoHoldChange,
         onVideoSkip = onVideoSkip,
@@ -122,7 +123,6 @@ internal fun GalleryPager(
                 showsDetails = showsDetails,
                 gestures = gestures,
                 viewerTransform = viewerTransform,
-                detailsPosition = detailsPosition,
                 videoOverlay = videoOverlay,
                 onTap = onTap,
                 onVideoOutputChange = onVideoOutputChange,

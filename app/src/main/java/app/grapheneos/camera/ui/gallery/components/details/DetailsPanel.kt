@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +19,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +31,10 @@ import androidx.compose.ui.unit.round
 import app.grapheneos.camera.data.media.model.CapturedItemDetails
 import app.grapheneos.camera.data.media.model.MediaTimestamp
 import app.grapheneos.camera.data.media.model.StorageFolder
+import app.grapheneos.camera.ui.components.sheet.SHEET_SHAPE
+import app.grapheneos.camera.ui.components.sheet.SIDE_SHEET_SHAPE
+import app.grapheneos.camera.ui.components.sheet.gesture.rememberSheetScrollConnection
+import app.grapheneos.camera.ui.components.sheet.model.SheetAnchor
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.core.preview.PreviewScreenLightDark
 import app.grapheneos.camera.ui.gallery.screen.model.GalleryDetails
@@ -53,18 +54,18 @@ internal fun DetailsPanel(
     modifier: Modifier = Modifier,
 ) {
     val contentHeight = remember { mutableIntStateOf(0) }
-    val currentOnShownChange by rememberUpdatedState(onShownChange)
     val isShown by remember(detailsState, position) {
         derivedStateOf {
-            detailsState.isDragging || (position() > 0f && detailsState.isLaidOut())
+            detailsState.sheet.isDragging || (position() > 0f && detailsState.isLaidOut())
         }
     }
-    val scrollConnection = remember(detailsState) {
-        DetailsPanelScrollConnection(
-            detailsState = detailsState,
-            onShownChange = { isShown -> currentOnShownChange(isShown) },
-        )
-    }
+    val scrollConnection = rememberSheetScrollConnection(
+        sheetState = detailsState.sheet,
+        position = position,
+        onDragStopped = { velocity ->
+            onShownChange(detailsState.sheet.release(velocity) != SheetAnchor.Closed)
+        },
+    )
 
     LaunchedEffect(detailsState, isCurrentPage) {
         if (isCurrentPage) {
@@ -93,7 +94,7 @@ internal fun DetailsPanel(
                     details = details,
                     isVideo = isVideo,
                     showsDragHandle = !isSidePanel,
-                    dragHandleAlpha = { 1f - detailsState.expansionAt(position()) },
+                    dragHandleAlpha = { 1f - detailsState.sheet.expansionAt(position()) },
                     onOpenMapClick = onOpenMapClick,
                     onCopy = onCopy,
                     modifier = Modifier.onSizeChanged { size ->
@@ -115,19 +116,10 @@ private fun Modifier.panelBounds(detailsState: DetailsPanelState): Modifier {
     }
 }
 
-@Composable
 private fun panelShape(isSidePanel: Boolean): Shape {
-    val shape = MaterialTheme.shapes.extraLarge
-
     return when {
-        isSidePanel -> shape.copy(
-            topEnd = ZeroCornerSize,
-            bottomEnd = ZeroCornerSize,
-        )
-        else -> shape.copy(
-            bottomStart = ZeroCornerSize,
-            bottomEnd = ZeroCornerSize,
-        )
+        isSidePanel -> SIDE_SHEET_SHAPE
+        else -> SHEET_SHAPE
     }
 }
 

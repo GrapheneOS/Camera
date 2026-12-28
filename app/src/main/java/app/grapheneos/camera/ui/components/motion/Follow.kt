@@ -10,12 +10,14 @@ internal suspend fun <T, V : AnimationVector> Animatable<T, V>.follow(
     target: () -> T,
     isAnimated: () -> Boolean,
     animationSpec: AnimationSpec<T>,
+    initialVelocity: () -> T = { velocity },
 ) {
     snapshotFlow(target).collectLatest { value ->
         when {
             isAnimated() -> animateTo(
                 targetValue = value,
                 animationSpec = animationSpec,
+                initialVelocity = initialVelocity(),
             )
             else -> snapTo(value)
         }

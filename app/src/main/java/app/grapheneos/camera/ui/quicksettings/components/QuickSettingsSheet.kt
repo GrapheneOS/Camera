@@ -1,26 +1,19 @@
 package app.grapheneos.camera.ui.quicksettings.components
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,28 +27,22 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.R
-import app.grapheneos.camera.ui.components.motion.SETTLE_DP_SPEC
+import app.grapheneos.camera.ui.components.sheet.SHEET_HANDLE_AREA_HEIGHT
+import app.grapheneos.camera.ui.components.sheet.SHEET_SHAPE
+import app.grapheneos.camera.ui.components.sheet.SheetHandle
+import app.grapheneos.camera.ui.components.sheet.gesture.rememberSheetScrollConnection
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
-import app.grapheneos.camera.ui.quicksettings.components.gesture.rememberSheetNestedScrollConnection
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 private const val TOP_ALPHA = 0.7f
 
 private val CONTENT_FADE = 48.dp
-private val HANDLE_WIDTH = 32.dp
-private val SCROLLED_HANDLE_WIDTH = 16.dp
-private val HANDLE_HEIGHT = 4.dp
-private val HANDLE_TOP_PADDING = 16.dp
-private val HANDLE_BOTTOM_PADDING = 8.dp
-private val HANDLE_AREA_HEIGHT = HANDLE_TOP_PADDING + HANDLE_HEIGHT + HANDLE_BOTTOM_PADDING
-private val HANDLE_TOUCH_WIDTH = 64.dp
-private val HANDLE_TOUCH_HEIGHT = 48.dp
 
 /**
  * The tail doesn't take touches. The bottom [solidHeight] of the sheet is opaque to
@@ -71,10 +58,6 @@ internal fun QuickSettingsSheet(
     content: @Composable (enabled: Boolean) -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.surfaceContainer
-    val shape = MaterialTheme.shapes.extraLarge.copy(
-        bottomStart = ZeroCornerSize,
-        bottomEnd = ZeroCornerSize,
-    )
     val solidHeightPx = with(LocalDensity.current) { solidHeight.toPx() }
     val brush = remember(color, solidHeightPx) {
         SolidBottomGradient(
@@ -98,7 +81,7 @@ internal fun QuickSettingsSheet(
             onSettle = onSettle,
             modifier = Modifier
                 .weight(weight = 1f, fill = false)
-                .clip(shape = shape)
+                .clip(shape = SHEET_SHAPE)
                 .background(brush = brush),
             content = content,
         )
@@ -118,13 +101,13 @@ private fun SheetBody(
     modifier: Modifier = Modifier,
     content: @Composable (enabled: Boolean) -> Unit,
 ) {
-    val enabled = state.isShown || state.isDragging
+    val enabled = state.isShown || state.sheet.isDragging
     val scrollState = rememberScrollState()
-    val isScrolled by remember { derivedStateOf { scrollState.value > 0 } }
-    val coroutineScope = rememberCoroutineScope()
-    val nestedScrollConnection = rememberSheetNestedScrollConnection(
-        state = state,
-        onSettle = onSettle,
+    val handleDescription = stringResource(R.string.scroll_to_top)
+    val nestedScrollConnection = rememberSheetScrollConnection(
+        sheetState = state.sheet,
+        position = state::visibleFraction,
+        onDragStopped = { velocity -> onSettle(state.release(velocity)) },
     )
 
     Surface(
@@ -146,63 +129,18 @@ private fun SheetBody(
                         state = scrollState,
                         enabled = enabled,
                     )
-                    .padding(top = HANDLE_AREA_HEIGHT),
+                    .padding(top = SHEET_HANDLE_AREA_HEIGHT),
             ) {
                 content(enabled)
             }
             SheetHandle(
-                isScrolled = isScrolled,
-                onClick = { coroutineScope.launch { scrollState.animateScrollTo(0) } },
-                modifier = Modifier.align(Alignment.TopCenter),
-                enabled = enabled && isScrolled,
+                scrollState = scrollState,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .semantics { contentDescription = handleDescription },
+                enabled = enabled,
             )
         }
-    }
-}
-
-@Composable
-private fun SheetHandle(
-    isScrolled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val width by animateDpAsState(
-        targetValue = when {
-            isScrolled -> SCROLLED_HANDLE_WIDTH
-            else -> HANDLE_WIDTH
-        },
-        animationSpec = SETTLE_DP_SPEC,
-    )
-
-    Box(
-        modifier = modifier
-            .size(
-                width = HANDLE_TOUCH_WIDTH,
-                height = HANDLE_TOUCH_HEIGHT,
-            )
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                enabled = enabled,
-                onClickLabel = stringResource(R.string.quick_settings_scroll_to_top),
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(top = HANDLE_TOP_PADDING)
-                .size(
-                    width = width,
-                    height = HANDLE_HEIGHT,
-                )
-                .background(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    shape = MaterialTheme.shapes.extraSmall,
-                ),
-        )
     }
 }
 

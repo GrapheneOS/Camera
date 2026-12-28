@@ -16,6 +16,7 @@
     <string name="more_options">More Options</string>
     <string name="ok">OK</string>
     <string name="open_with">Open with</string>
+    <string name="scroll_to_top">Scroll to top</string>
     <string name="settings">Settings</string>
     <string name="show_details">Show details</string>
 
@@ -88,7 +89,6 @@
     <string name="quick_settings_video_title">Video settings</string>
     <string name="quick_settings_resolution">Resolution</string>
     <string name="quick_settings_copy_version">Copy app version</string>
-    <string name="quick_settings_scroll_to_top">Scroll to top</string>
     <string name="quick_settings_frame_rate">Frame rate</string>
     <string name="quick_settings_fps">%1$d fps</string>
     <string name="quick_settings_why_unavailable">Why some options are unavailable</string>
