@@ -61,6 +61,10 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts"/>
+
         </activity>
 
         <!-- Helps in supporting double-tap power button (in non-secure/unlocked phone state) -->

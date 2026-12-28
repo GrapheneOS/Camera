@@ -85,6 +85,16 @@ class ViewfinderCameraDelegateTest {
     }
 
     @Test
+    fun setLensFacing_updatesSessionAndState() {
+        val delegate = createAttachedDelegate()
+
+        delegate.setLensFacing(LensFacing.FRONT)
+
+        assertEquals(LensFacing.FRONT, lensFacing)
+        assertEquals(LensFacing.FRONT, stateHolder.state.value.session.lensFacing)
+    }
+
+    @Test
     fun canBeginBind_whileAlreadyBoundAndNotForced_refusesTheBind() {
         val delegate = createAttachedDelegate()
 

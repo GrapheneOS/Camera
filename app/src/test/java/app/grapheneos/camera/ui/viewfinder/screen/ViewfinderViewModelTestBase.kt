@@ -3,6 +3,7 @@ package app.grapheneos.camera.ui.viewfinder.screen
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import app.grapheneos.camera.data.core.model.CameraMode
+import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.cameraEntryPoint
@@ -83,9 +84,13 @@ open class ViewfinderViewModelTestBase {
 
     protected fun createViewModel(
         entryPoint: CameraEntryPoint = cameraEntryPoint(),
+        initialMode: CameraMode? = null,
+        initialLensFacing: LensFacing? = null,
         outputUri: Uri? = null,
     ): ViewfinderViewModel {
         val viewModel = ViewfinderViewModel(
+            initialMode = initialMode,
+            initialLensFacing = initialLensFacing,
             outputUri = outputUri,
             entryPoint = entryPoint,
             settingsDelegate = settingsDelegate,

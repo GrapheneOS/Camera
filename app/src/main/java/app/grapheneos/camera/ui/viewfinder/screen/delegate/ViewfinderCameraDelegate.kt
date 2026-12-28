@@ -45,6 +45,8 @@ interface ViewfinderCameraDelegate {
 
     fun bind(stateHolder: ViewfinderStateHolder)
 
+    fun setLensFacing(lensFacing: LensFacing)
+
     suspend fun trackSession()
 
     fun onScreenCreated(host: ViewfinderHost)
@@ -111,6 +113,13 @@ internal class ViewfinderCameraDelegateImpl @Inject constructor(
 
     override fun bind(stateHolder: ViewfinderStateHolder) {
         this.stateHolder = stateHolder
+    }
+
+    override fun setLensFacing(lensFacing: LensFacing) {
+        session.lensFacing = lensFacing
+        stateHolder.update {
+            it.copy(session = it.session.copy(lensFacing = lensFacing))
+        }
     }
 
     override suspend fun trackSession() {

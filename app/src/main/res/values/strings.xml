@@ -53,6 +53,9 @@
     <string name="turn_torch_on">Turn torch on</string>
     <string name="unmute_audio">Unmute audio</string>
     <string name="video_capture_label">Record Video</string>
+    <string name="shortcut_scan_code">Scan code</string>
+    <string name="shortcut_record_video">Video</string>
+    <string name="shortcut_take_selfie">Selfie</string>
     <string name="zoom_value_suffix" translatable="false">×</string>
     <string name="zoom_expand">Adjust zoom</string>
     <string name="zoom_in">Zoom in</string>
