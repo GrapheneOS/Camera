@@ -12,6 +12,8 @@ import app.grapheneos.camera.data.camera.session.FocusControl
 import app.grapheneos.camera.data.camera.session.FocusControlImpl
 import app.grapheneos.camera.data.camera.session.SceneLightControl
 import app.grapheneos.camera.data.camera.session.SceneLightControlImpl
+import app.grapheneos.camera.data.camera.session.TorchControl
+import app.grapheneos.camera.data.camera.session.TorchControlImpl
 import app.grapheneos.camera.data.camera.session.VideoRecordingSession
 import app.grapheneos.camera.data.camera.session.VideoRecordingSessionImpl
 import app.grapheneos.camera.data.camera.session.ZoomControl
@@ -61,6 +63,12 @@ internal abstract class CameraSessionBindsModule {
     abstract fun bindSceneLightControl(
         impl: SceneLightControlImpl,
     ): SceneLightControl
+
+    @Binds
+    @ActivityRetainedScoped
+    abstract fun bindTorchControl(
+        impl: TorchControlImpl,
+    ): TorchControl
 
     @Binds
     @ActivityRetainedScoped

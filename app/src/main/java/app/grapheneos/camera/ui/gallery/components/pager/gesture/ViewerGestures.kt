@@ -16,12 +16,14 @@ import app.grapheneos.camera.ui.mediaviewer.playback.SkipDirection
 internal fun rememberViewerGestures(
     transformState: ViewerTransformState,
     detailsState: DetailsPanelState,
+    detailsPosition: () -> Float,
     onDetailsShownChange: (Boolean) -> Unit,
     onVideoHoldChange: (Boolean) -> Unit,
     onVideoSkip: (SkipDirection) -> Unit,
 ): ViewerGestures {
     val context = LocalContext.current
     val hapticFeedback = LocalHapticFeedback.current
+    val currentDetailsPosition by rememberUpdatedState(detailsPosition)
     val currentOnDetailsShownChange by rememberUpdatedState(onDetailsShownChange)
     val currentOnVideoHoldChange by rememberUpdatedState(onVideoHoldChange)
     val currentOnVideoSkip by rememberUpdatedState(onVideoSkip)
@@ -35,6 +37,7 @@ internal fun rememberViewerGestures(
         ViewerGestures(
             transformState = transformState,
             detailsState = detailsState,
+            detailsPosition = { currentDetailsPosition() },
             minScalingSpan = ViewConfiguration.get(context).scaledMinimumScalingSpan.toFloat(),
             hapticFeedback = hapticFeedback,
             onDetailsShownChange = { isShown -> currentOnDetailsShownChange(isShown) },
@@ -48,6 +51,7 @@ internal fun rememberViewerGestures(
 internal class ViewerGestures(
     val transformState: ViewerTransformState,
     val detailsState: DetailsPanelState,
+    val detailsPosition: () -> Float,
     val minScalingSpan: Float,
     val hapticFeedback: HapticFeedback,
     val onDetailsShownChange: (Boolean) -> Unit,

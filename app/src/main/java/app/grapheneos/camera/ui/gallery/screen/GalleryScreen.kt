@@ -28,7 +28,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.grapheneos.camera.R
-import app.grapheneos.camera.ui.common.components.keepScreenOnWhen
 import app.grapheneos.camera.ui.core.effect.CollectEvents
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.core.preview.PREVIEW_COOL_ICON
@@ -60,6 +59,7 @@ import app.grapheneos.camera.ui.mediaviewer.components.HdrColorModeEffect
 import app.grapheneos.camera.ui.mediaviewer.components.SystemBarsVisibilityEffect
 import app.grapheneos.camera.ui.mediaviewer.components.ViewerLeftEffect
 import app.grapheneos.camera.ui.mediaviewer.components.animateViewerBackgroundAsState
+import app.grapheneos.camera.ui.mediaviewer.components.video.keepScreenOnWhen
 import java.time.LocalDateTime
 import kotlin.math.max
 import kotlin.time.Duration

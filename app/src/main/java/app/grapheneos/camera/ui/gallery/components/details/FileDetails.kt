@@ -35,7 +35,6 @@ import app.grapheneos.camera.data.media.model.CapturedItemDetails
 import app.grapheneos.camera.data.media.model.GeoCoordinates
 import app.grapheneos.camera.data.media.model.MediaTimestamp
 import app.grapheneos.camera.data.media.model.StorageFolder
-import app.grapheneos.camera.ui.common.components.copyOnLongClick
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.gallery.components.formatted
 import app.grapheneos.camera.ui.gallery.components.formattedTime

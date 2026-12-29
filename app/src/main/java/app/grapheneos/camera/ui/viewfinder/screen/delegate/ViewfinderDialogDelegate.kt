@@ -1,6 +1,5 @@
 package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
-import app.grapheneos.camera.R
 import app.grapheneos.camera.domain.clipboard.model.CopyTextResult
 import app.grapheneos.camera.domain.clipboard.usecase.CopyText
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderStateHolder
@@ -60,7 +59,7 @@ internal class ViewfinderDialogDelegateImpl @Inject constructor(
 
     override fun copy(text: String) {
         if (copyText(text) == CopyTextResult.Unconfirmed) {
-            stateHolder.postEffect(Effect.ShowMessage(R.string.copied_text_to_clipboard))
+            stateHolder.postEffect(Effect.TextCopied)
         }
     }
 

@@ -11,6 +11,8 @@ sealed interface ViewfinderScreenEffect {
 
     data object ShowQrFormats : ViewfinderScreenEffect
 
+    data object TextCopied : ViewfinderScreenEffect
+
     data class ShowMessage(
         @StringRes val message: Int,
     ) : ViewfinderScreenEffect
@@ -60,11 +62,6 @@ sealed interface ViewfinderScreenEffect {
     }
 
     sealed interface Recording : ViewfinderScreenEffect {
-
-        data class PlayStartSound(
-            val recordingId: Int,
-            val soundEnabled: Boolean,
-        ) : Recording
 
         data class SaveFailed(
             val errorCode: Int,

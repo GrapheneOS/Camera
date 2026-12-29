@@ -1,7 +1,10 @@
 package app.grapheneos.camera.di.core
 
 import android.os.Bundle
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 
 private const val IS_SECURE_SESSION = "entry_point_is_secure_session"
@@ -10,6 +13,15 @@ private const val IS_VIDEO_ONLY_SESSION = "entry_point_is_video_only_session"
 private const val REQUIRES_VIDEO_MODE_ONLY = "entry_point_requires_video_mode_only"
 private const val ALLOWS_QR_SCANNING = "entry_point_allows_qr_scanning"
 private const val SHOWS_CAMERA_MODE_TABS = "entry_point_shows_camera_mode_tabs"
+
+internal fun CreationExtras.withCameraEntryPoint(entryPoint: CameraEntryPoint): CreationExtras {
+    val arguments = Bundle(get(DEFAULT_ARGS_KEY) ?: Bundle.EMPTY)
+    arguments.putAll(cameraEntryPointArguments(entryPoint))
+
+    return MutableCreationExtras(this).apply {
+        set(DEFAULT_ARGS_KEY, arguments)
+    }
+}
 
 internal fun cameraEntryPointArguments(entryPoint: CameraEntryPoint): Bundle {
     return Bundle().apply {

@@ -166,6 +166,7 @@ class StalledMediaProviderRegressionTest {
             discardRecording = DiscardRecordingImpl(repository),
             resolveCaptureLocation = resolveCaptureLocation,
             playCameraSound = mockk(relaxed = true),
+            playRecordingStartSound = mockk(relaxed = true),
             capturedItemRepository = mockk(relaxed = true) {
                 every { storageLocation } returns flowOf(MEDIA_STORE_LOCATION)
             },
@@ -278,8 +279,7 @@ class StalledMediaProviderRegressionTest {
         awaitEvent("the recording is ready to start") { it == RecordedVideoEvent.ReadyToStart }
 
         onMainThread {
-            val recordingId = requireNotNull(recorder.startPaused(includeAudio = false))
-            recorder.onStartSoundPlayed(recordingId)
+            recorder.start(includeAudio = false)
             onRecordingEvent.captured(RecordingEvent.Finalized(outcome = RecordingOutcome.Saved))
         }
     }

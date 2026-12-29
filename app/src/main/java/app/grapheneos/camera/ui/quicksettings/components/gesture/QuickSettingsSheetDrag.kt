@@ -15,7 +15,7 @@ internal fun Modifier.quickSettingsSheetDrag(
         orientation = Orientation.Vertical,
         enabled = enabled,
         onDragStopped = { velocity ->
-            if (state.isDragging) {
+            if (state.sheet.isDragging) {
                 onSettle(state.release(velocity))
             }
         },

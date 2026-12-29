@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import app.grapheneos.camera.ui.components.sheet.model.SheetAnchor
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -44,7 +45,7 @@ private suspend fun PointerInputScope.detectViewerGestures(
             requireUnconsumed = false,
             pass = PointerEventPass.Initial,
         )
-        val showsDetails = gestures.detailsState.isShown()
+        val showsDetails = gestures.detailsState.sheet.isShown()
         val tracker = GestureStartTracker(
             touchSlop = touchSlop,
             minScalingSpan = gestures.minScalingSpan,
@@ -135,10 +136,10 @@ private suspend fun AwaitPointerEventScope.transformPhoto(
 }
 
 private suspend fun AwaitPointerEventScope.dragDetails(gestures: ViewerGestures) {
-    val detailsState = gestures.detailsState
+    val sheetState = gestures.detailsState.sheet
     val velocityTracker = VelocityTracker()
 
-    detailsState.startDrag()
+    sheetState.startDrag(position = gestures.detailsPosition())
     gestures.onDetailsShownChange(true)
 
     try {
@@ -146,13 +147,13 @@ private suspend fun AwaitPointerEventScope.dragDetails(gestures: ViewerGestures)
             val event = awaitPointerEvent(pass = PointerEventPass.Initial)
 
             event.changes.firstOrNull()?.let(velocityTracker::addPointerInputChange)
-            detailsState.drag(event.calculatePan().y)
+            sheetState.drag(event.calculatePan().y)
             event.consumePositionChanges()
         } while (event.changes.any { it.pressed })
     } finally {
-        val opens = detailsState.release(velocity = velocityTracker.calculateVelocity().y)
+        val anchor = sheetState.release(velocity = velocityTracker.calculateVelocity().y)
 
-        gestures.onDetailsShownChange(opens)
+        gestures.onDetailsShownChange(anchor != SheetAnchor.Closed)
     }
 }
 

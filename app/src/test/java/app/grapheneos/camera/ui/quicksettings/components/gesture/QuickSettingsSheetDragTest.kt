@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,7 +50,7 @@ class QuickSettingsSheetDragTest {
 
         composeRule.runOnIdle {
             assertEquals(emptyList<Boolean>(), settles)
-            assertFalse(state.isDragging)
+            assertFalse(state.sheet.isDragging)
         }
     }
 
@@ -63,6 +64,17 @@ class QuickSettingsSheetDragTest {
             assertEquals(emptyList<Boolean>(), settles)
             assertFalse(state.isShown)
         }
+    }
+
+    @Test
+    fun closingAfterAFastFlingThatEndedAtTheTop_hidesTheSheet() {
+        setContent(enabled = true)
+        composeRule.runOnIdle { state.drag(-HEIGHT) }
+        composeRule.runOnIdle { state.release(velocity = -FAST_FLING_VELOCITY) }
+
+        composeRule.runOnIdle { state.show(false) }
+
+        composeRule.runOnIdle { assertTrue(state.isHidden) }
     }
 
     private fun setContent(enabled: Boolean) {
@@ -85,6 +97,7 @@ class QuickSettingsSheetDragTest {
         private const val TAG = "dragArea"
         private const val HEIGHT = 400f
         private const val SETTLE_VELOCITY = 125f
+        private const val FAST_FLING_VELOCITY = 4000f
         private const val MIN_FLING_DISTANCE = 25f
     }
 }

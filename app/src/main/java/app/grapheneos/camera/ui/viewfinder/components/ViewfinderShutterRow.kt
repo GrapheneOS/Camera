@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.ui.components.capturebutton.model.CaptureButtonSize
+import app.grapheneos.camera.ui.components.motion.crossfade
 import app.grapheneos.camera.ui.components.squarebutton.SquareButtonColors
-import app.grapheneos.camera.ui.core.animation.crossfade
 import app.grapheneos.camera.ui.core.preview.CameraPreviewTheme
 import app.grapheneos.camera.ui.core.theme.cameraColors
 import app.grapheneos.camera.ui.viewfinder.components.gesture.ShutterDrag

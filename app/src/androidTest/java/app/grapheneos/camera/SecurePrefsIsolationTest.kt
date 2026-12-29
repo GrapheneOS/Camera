@@ -1,10 +1,9 @@
 package app.grapheneos.camera
 
 import android.Manifest
-import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.LensFacing
@@ -13,10 +12,12 @@ import app.grapheneos.camera.data.core.model.VideoFrameRate
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
 import app.grapheneos.camera.data.settings.store.SettingsPrefs
-import app.grapheneos.camera.di.preferences.DurableSettingsPrefsEntryPoint
+import app.grapheneos.camera.di.core.DurablePreferences
 import app.grapheneos.camera.ui.activities.MainActivity
 import app.grapheneos.camera.ui.activities.SecureMainActivity
-import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,7 +36,12 @@ import org.junit.runner.RunWith
  * were silently dropped — would satisfy every other test in this suite.
  */
 @RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
 class SecurePrefsIsolationTest {
+
+    @get:Rule
+    val hiltRule = HiltAndroidRule(this)
+
     @get:Rule
     val grantPermissions: GrantPermissionRule = GrantPermissionRule.grant(
         Manifest.permission.CAMERA,
@@ -44,11 +50,6 @@ class SecurePrefsIsolationTest {
     /** Both activities bind a camera, which a dozing or locked device cannot provide. */
     @get:Rule
     val screenAwake = ScreenAwakeRule()
-
-    private val context: Context = InstrumentationRegistry
-        .getInstrumentation()
-        .targetContext
-        .applicationContext
 
     private fun asTheOwner(block: (SettingsRepository) -> Unit) {
         inSession(MainActivity::class.java, block)
@@ -69,9 +70,13 @@ class SecurePrefsIsolationTest {
         }
     }
 
-    private val durable: DurableSettingsPrefsEntryPoint by lazy {
-        EntryPointAccessors.fromApplication(context, DurableSettingsPrefsEntryPoint::class.java)
-    }
+    @Inject
+    @DurablePreferences
+    internal lateinit var ownersSettingsPrefs: DataStore<SettingsPrefs>
+
+    @Inject
+    @DurablePreferences
+    internal lateinit var ownersSettingsRepository: SettingsRepository
 
     private lateinit var ownersSettings: CameraSettings
 
@@ -80,20 +85,21 @@ class SecurePrefsIsolationTest {
     private fun storedOnceItHolds(condition: (SettingsPrefs) -> Boolean): SettingsPrefs {
         return runBlocking {
             withTimeout(STORAGE_TIMEOUT) {
-                durable.settingsPrefs().data.first(condition)
+                ownersSettingsPrefs.data.first(condition)
             }
         }
     }
 
     private fun storedAfterEveryEarlierWrite(): SettingsPrefs {
-        durable.settingsRepository().update { it.copy(focusTimeoutSeconds = MARKER_FOCUS_TIMEOUT) }
+        ownersSettingsRepository.update { it.copy(focusTimeoutSeconds = MARKER_FOCUS_TIMEOUT) }
 
         return storedOnceItHolds { it.common.focusTimeoutSeconds == MARKER_FOCUS_TIMEOUT }
     }
 
     @Before
     fun rememberOwnersSettings() {
-        val owners = durable.settingsRepository()
+        hiltRule.inject()
+        val owners = ownersSettingsRepository
 
         ownersSettings = owners.settings.value
         ownersFrameRate = owners.modeSettings(SLOT).videoFrameRate
@@ -101,7 +107,7 @@ class SecurePrefsIsolationTest {
 
     @After
     fun restoreOwnersSettings() {
-        val owners = durable.settingsRepository()
+        val owners = ownersSettingsRepository
 
         owners.update { ownersSettings }
         owners.updateMode(SLOT) { it.copy(videoFrameRate = ownersFrameRate) }

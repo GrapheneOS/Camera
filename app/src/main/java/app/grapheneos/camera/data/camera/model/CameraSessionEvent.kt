@@ -5,12 +5,7 @@ import app.grapheneos.camera.data.core.model.LensFacing
 
 sealed interface CameraSessionEvent {
 
-    data object CameraProviderUnavailable : CameraSessionEvent
     data object ExtensionsUnavailable : CameraSessionEvent
-
-    data class ProviderReady(
-        val forced: Boolean,
-    ) : CameraSessionEvent
 
     data class QrCodeScanned(
         val text: String,

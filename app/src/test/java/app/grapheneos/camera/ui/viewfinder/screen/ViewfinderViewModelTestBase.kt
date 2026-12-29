@@ -7,6 +7,8 @@ import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.testutil.MainDispatcherRule
 import app.grapheneos.camera.testutil.cameraEntryPoint
+import app.grapheneos.camera.ui.camerabinding.CameraBinding
+import app.grapheneos.camera.ui.camerabinding.CameraBindingFactory
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderCameraDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderCaptureDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderDialogDelegate
@@ -24,7 +26,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.mapper.SwipeOutcomeMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderInteractionsMapperImpl
 import app.grapheneos.camera.ui.viewfinder.screen.mapper.ViewfinderUiStateMapper
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect
-import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.QuickVideoPhase
@@ -48,6 +49,11 @@ open class ViewfinderViewModelTestBase {
     protected val settingsDelegate = mockk<ViewfinderSettingsDelegate>(relaxed = true)
     protected val modeDelegate = mockk<ViewfinderModeDelegate>(relaxed = true)
     protected val cameraDelegate = mockk<ViewfinderCameraDelegate>(relaxed = true)
+    protected val cameraBinding = mockk<CameraBinding>(relaxed = true)
+    private val cameraBindingClientSlot = slot<CameraBinding.Client>()
+    private val cameraBindingFactory = mockk<CameraBindingFactory> {
+        every { create(capture(cameraBindingClientSlot)) } returns cameraBinding
+    }
     protected val captureDelegate = mockk<ViewfinderCaptureDelegate>(relaxed = true)
     protected val recordingDelegate = mockk<ViewfinderRecordingDelegate>(relaxed = true)
     protected val permissionDelegate = mockk<ViewfinderPermissionDelegate>(relaxed = true)
@@ -61,18 +67,20 @@ open class ViewfinderViewModelTestBase {
     protected val uiStateMapper = mockk<ViewfinderUiStateMapper>(relaxed = true)
     protected val cameraBindSettingsMapper = mockk<CameraBindSettingsMapper>(relaxed = true)
 
-    protected val cameraEvents = MutableSharedFlow<ViewfinderCameraEvent>()
     protected val captureEvents = MutableSharedFlow<ViewfinderCaptureEvent>()
     protected val recordingEvents = MutableSharedFlow<ViewfinderRecordingEvent>()
 
     protected lateinit var stateHolder: ViewfinderStateHolder
+    protected val cameraBindingClient: CameraBinding.Client
+        get() {
+            return cameraBindingClientSlot.captured
+        }
 
     private val viewModels = mutableListOf<ViewfinderViewModel>()
 
     @Before
     fun setUp() {
         every { modeDelegate.defaultMode } returns CameraMode.PHOTO
-        every { cameraDelegate.cameraEvents } returns cameraEvents
         every { captureDelegate.captureEvents } returns captureEvents
         every { recordingDelegate.recordingEvents } returns recordingEvents
     }
@@ -96,6 +104,7 @@ open class ViewfinderViewModelTestBase {
             settingsDelegate = settingsDelegate,
             modeDelegate = modeDelegate,
             cameraDelegate = cameraDelegate,
+            cameraBindingFactory = cameraBindingFactory,
             captureDelegate = captureDelegate,
             recordingDelegate = recordingDelegate,
             permissionDelegate = permissionDelegate,

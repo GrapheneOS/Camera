@@ -3,7 +3,7 @@ package app.grapheneos.camera.ui.viewfinder.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.grapheneos.camera.R
-import app.grapheneos.camera.ui.viewfinder.components.dialog.CameraPermissionDialog
+import app.grapheneos.camera.ui.permission.components.CameraPermissionDialog
 import app.grapheneos.camera.ui.viewfinder.components.dialog.MicrophonePermissionDialog
 import app.grapheneos.camera.ui.viewfinder.components.dialog.PictureFailureDetailsDialog
 import app.grapheneos.camera.ui.viewfinder.components.dialog.PictureFailureDialog

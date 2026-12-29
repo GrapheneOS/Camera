@@ -42,6 +42,9 @@ style:
   ForbiddenComment:
     active: false
 
+  ForbiddenVoid:
+    ignoreUsageInGenerics: true
+
   MagicNumber:
     ignoreCompanionObjectPropertyDeclaration: true
     ignorePropertyDeclaration: true

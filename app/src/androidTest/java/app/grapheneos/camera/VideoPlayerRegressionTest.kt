@@ -7,12 +7,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.grapheneos.camera.ui.videoplayer.VideoPlayerActivity
 import app.grapheneos.camera.ui.videoplayer.screen.videoPlayerArguments
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
 class VideoPlayerRegressionTest {
+
+    @get:Rule
+    val hiltRule = HiltAndroidRule(this)
 
     /** Launching an activity into a dozing, locked device gives it no visible window. */
     @get:Rule

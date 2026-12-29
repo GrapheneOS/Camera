@@ -29,14 +29,12 @@ class ViewfinderViewModelPictureTest : ViewfinderViewModelTestBase() {
     @Test
     fun retakeClicked_discardsTheResultBeforeRebinding() {
         runTest {
-            every { cameraDelegate.canBeginBind(forced = true) } returns true
-
             val viewModel = createViewModel()
             viewModel.onAction(CaptureAction.RetakeClicked)
 
             verifyOrder {
                 captureDelegate.discardResult()
-                cameraDelegate.canBeginBind(forced = true)
+                cameraBinding.rebind()
             }
         }
     }

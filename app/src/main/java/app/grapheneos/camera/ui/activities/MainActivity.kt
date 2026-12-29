@@ -11,7 +11,6 @@ import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import android.view.MotionEvent
-import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -19,7 +18,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
-import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
 import androidx.camera.view.PreviewView.StreamState
@@ -35,22 +33,19 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
-import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
-import androidx.lifecycle.viewmodel.MutableCreationExtras
 import app.grapheneos.camera.data.camera.model.PreviewTarget
 import app.grapheneos.camera.data.camera.session.ZoomControl
-import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.settings.repository.SettingsRepository
-import app.grapheneos.camera.data.sound.player.CameraSoundPlayer
 import app.grapheneos.camera.databinding.ActivityMainBinding
-import app.grapheneos.camera.di.core.cameraEntryPointArguments
+import app.grapheneos.camera.di.core.withCameraEntryPoint
 import app.grapheneos.camera.domain.capture.model.ThumbnailSize
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
 import app.grapheneos.camera.domain.qr.BarcodeFormats
+import app.grapheneos.camera.ui.camerabinding.deviceOrientationOf
 import app.grapheneos.camera.ui.camerascreen.CameraOverlay
 import app.grapheneos.camera.ui.camerascreen.CameraOverlayInsets
 import app.grapheneos.camera.ui.camerascreen.CameraScreenKeyHandler
@@ -60,7 +55,6 @@ import app.grapheneos.camera.ui.camerascreen.CameraScreenNavigationHandlerImpl
 import app.grapheneos.camera.ui.camerascreen.CaptureControlsLayout
 import app.grapheneos.camera.ui.camerascreen.HiddenStatusBar
 import app.grapheneos.camera.ui.camerasettings.navigation.CameraSettingsIntents
-import app.grapheneos.camera.ui.common.TunePlayer
 import app.grapheneos.camera.ui.components.focusindicator.FOCUS_INDICATOR_SIZE
 import app.grapheneos.camera.ui.components.squarebutton.SQUARE_BUTTON_SIZE
 import app.grapheneos.camera.ui.core.gesture.MIN_FLING_DISTANCE
@@ -120,9 +114,6 @@ open class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var barcodeFormats: BarcodeFormats
-
-    @Inject
-    lateinit var cameraSoundPlayer: CameraSoundPlayer
 
     @Inject
     internal lateinit var capturedItemIntents: CapturedItemIntents
@@ -196,9 +187,6 @@ open class MainActivity : AppCompatActivity() {
 
     val gestureDetector: GestureDetector
         get() = gestureHandler.gestureDetector
-
-    @set:VisibleForTesting
-    lateinit var tunePlayer: TunePlayer
 
     val previewView: PreviewView
         get() = binding.preview
@@ -392,8 +380,6 @@ open class MainActivity : AppCompatActivity() {
         )
 
         updateDisplayRotation()
-
-        tunePlayer = TunePlayer(cameraSoundPlayer = cameraSoundPlayer)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -647,14 +633,7 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun cameraEntryPointCreationExtras(): CreationExtras {
-        val defaults = defaultViewModelCreationExtras
-        val arguments = Bundle().apply {
-            defaults[DEFAULT_ARGS_KEY]?.let(::putAll)
-            putAll(cameraEntryPointArguments(cameraEntryPoint))
-        }
-
-        return MutableCreationExtras(defaults)
-            .apply { set(DEFAULT_ARGS_KEY, arguments) }
+        return defaultViewModelCreationExtras.withCameraEntryPoint(cameraEntryPoint)
     }
 
     fun showMessage(@StringRes message: Int) {
@@ -708,19 +687,10 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun updateDisplayRotation() {
-        val rotation = displayOrientation()
+        val rotation = deviceOrientationOf(displayRotation())
 
         viewfinder.onAction(CameraAction.DisplayRotationChanged(rotation = rotation))
         previewOverlays.onAction(PreviewAction.DisplayRotationChanged(rotation = rotation))
-    }
-
-    private fun displayOrientation(): DeviceOrientation {
-        return when (displayRotation()) {
-            Surface.ROTATION_90 -> DeviceOrientation.DEGREES_270
-            Surface.ROTATION_180 -> DeviceOrientation.DEGREES_180
-            Surface.ROTATION_270 -> DeviceOrientation.DEGREES_90
-            else -> DeviceOrientation.DEGREES_0
-        }
     }
 
     private fun displayRotation(): Int {

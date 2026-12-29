@@ -20,7 +20,6 @@ import app.grapheneos.camera.testutil.viewfinderStateHolder
 import app.grapheneos.camera.ui.viewfinder.screen.PreviewFrameHolder
 import app.grapheneos.camera.ui.viewfinder.screen.ViewfinderHost
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
-import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
 import com.google.zxing.BarcodeFormat
 import io.mockk.every
 import io.mockk.mockk
@@ -28,12 +27,12 @@ import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +40,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ViewfinderCameraDelegateTest {
 
@@ -58,7 +56,10 @@ class ViewfinderCameraDelegateTest {
         thumbnailSize = ThumbnailSize(width = 1, height = 1),
     )
     private val session = mockk<CameraSession>(relaxed = true)
-    private val torch = mockk<TorchControl>(relaxed = true)
+    private val torchEnabled = MutableStateFlow(false)
+    private val torch = mockk<TorchControl>(relaxed = true) {
+        every { isEnabled } returns torchEnabled
+    }
     private val resolveAvailableModes = mockk<ResolveAvailableModes>()
     private val resolveDroppedVideoQuality = mockk<ResolveDroppedVideoQuality>()
     private val sessionEvents = MutableSharedFlow<CameraSessionEvent>(extraBufferCapacity = 8)
@@ -66,16 +67,9 @@ class ViewfinderCameraDelegateTest {
 
     private val stateHolder = viewfinderStateHolder(mode = CameraMode.PHOTO)
 
-    private var lensFacing = LensFacing.BACK
-
     @Before
     fun setUp() {
-        every { session.lensFacing } answers { lensFacing }
-        every { session.lensFacing = any() } answers { lensFacing = firstArg() }
-        every {
-            session.isLensFacingSupported(lensFacing = any(), extensionMode = any())
-        } returns true
-        every { session.isActive } returns true
+        every { session.lensFacing } returns LensFacing.BACK
         every { session.events } returns sessionEvents
     }
 
@@ -90,85 +84,8 @@ class ViewfinderCameraDelegateTest {
 
         delegate.setLensFacing(LensFacing.FRONT)
 
-        assertEquals(LensFacing.FRONT, lensFacing)
+        verify(exactly = 1) { session.lensFacing = LensFacing.FRONT }
         assertEquals(LensFacing.FRONT, stateHolder.state.value.session.lensFacing)
-    }
-
-    @Test
-    fun canBeginBind_whileAlreadyBoundAndNotForced_refusesTheBind() {
-        val delegate = createAttachedDelegate()
-
-        assertFalse(delegate.canBeginBind(forced = false))
-    }
-
-    @Test
-    fun canBeginBind_withoutACameraProvider_refusesTheBindEvenWhenForced() {
-        every { session.cameraProvider } returns null
-
-        val delegate = createAttachedDelegate()
-
-        assertFalse(delegate.canBeginBind(forced = true))
-    }
-
-    @Test
-    fun selectLens_whileTheSessionIsInactive_selectsNothing() {
-        every { session.isActive } returns false
-
-        val delegate = createAttachedDelegate()
-        val target = delegate.selectLens(isQrMode = false, extensionMode = null)
-
-        assertNull(target)
-        verify(exactly = 0) { session.selectLensFacing(any()) }
-    }
-
-    @Test
-    fun selectLens_whenTheCurrentLensIsUnsupported_silentlyTakesTheOtherOne() {
-        lensUnsupported(LensFacing.BACK)
-
-        val delegate = createAttachedDelegate()
-        delegate.selectLens(isQrMode = false, extensionMode = null)
-
-        verify(exactly = 1) { session.selectLensFacing(LensFacing.FRONT) }
-    }
-
-    @Test
-    fun selectLens_holdsTheCurrentFrameForTheTransition() {
-        val delegate = createAttachedDelegate()
-        delegate.selectLens(isQrMode = false, extensionMode = null)
-
-        verify(exactly = 1) { previewFrames.holdCurrentFrame() }
-    }
-
-    @Test
-    fun selectLens_forQrWithoutARearLens_scansWithTheFrontOne() {
-        lensUnsupported(LensFacing.BACK)
-
-        val delegate = createAttachedDelegate()
-        val target = delegate.selectLens(isQrMode = true, extensionMode = null)
-
-        assertEquals(LensFacing.FRONT, target?.qrLensFacing)
-    }
-
-    @Test
-    fun switchLens_toAnUnsupportedLens_keepsTheCurrentOneAndSaysSo() {
-        lensUnsupported(LensFacing.FRONT)
-
-        val delegate = createAttachedDelegate()
-        val switched = delegate.switchLens(extensionMode = null)
-
-        assertFalse(switched)
-        assertEquals(LensFacing.BACK, lensFacing)
-        assertEquals(listOf(Effect.ShowMessage(R.string.front_camera_unavailable)), effects)
-    }
-
-    @Test
-    fun switchLens_toASupportedLens_takesIt() {
-        val delegate = createAttachedDelegate()
-        val switched = delegate.switchLens(extensionMode = null)
-
-        assertTrue(switched)
-        assertEquals(LensFacing.FRONT, lensFacing)
-        assertTrue(effects.isEmpty())
     }
 
     @Test
@@ -196,30 +113,13 @@ class ViewfinderCameraDelegateTest {
     }
 
     @Test
-    fun providerReady_isHandedOn() {
-        val delegate = createAttachedDelegate()
-        val events = mutableListOf<ViewfinderCameraEvent>()
-        scope.launch {
-            delegate.cameraEvents.collect { events += it }
-        }
-
-        sessionEvents.tryEmit(CameraSessionEvent.ProviderReady(forced = true))
-
-        assertEquals(listOf(ViewfinderCameraEvent.ProviderReady(forced = true)), events)
-    }
-
-    @Test
-    fun providerAndExtensionFailures_saySo() {
+    fun extensionFailure_saysSo() {
         createAttachedDelegate()
 
-        sessionEvents.tryEmit(CameraSessionEvent.CameraProviderUnavailable)
         sessionEvents.tryEmit(CameraSessionEvent.ExtensionsUnavailable)
 
         assertEquals(
-            listOf(
-                Effect.ShowMessage(R.string.camera_provider_init_failure),
-                Effect.ShowMessage(R.string.extensions_manager_init_failure),
-            ),
+            listOf(Effect.ShowMessage(R.string.extensions_manager_init_failure)),
             effects,
         )
     }
@@ -242,13 +142,13 @@ class ViewfinderCameraDelegateTest {
     }
 
     @Test
-    fun bindCamera_keepsTheModesAndPublishesWhatTheNewCameraSupports() {
+    fun refreshSessionState_keepsTheModesAndPublishesWhatTheNewCameraSupports() {
         val modes = setOf(CameraMode.PHOTO)
         every { session.sensorOrientationDegrees } returns SENSOR_ORIENTATION
         stateHolder.update { it.copy(session = it.session.copy(availableModes = modes)) }
 
         val delegate = createAttachedDelegate()
-        delegate.bindCamera(mockk(relaxed = true))
+        delegate.refreshSessionState()
 
         val session = stateHolder.state.value.session
         assertEquals(modes, session.availableModes)
@@ -256,13 +156,14 @@ class ViewfinderCameraDelegateTest {
     }
 
     @Test
-    fun bindCamera_leavesTheTorchOff() {
-        every { torch.isEnabled } returns true
+    fun torchState_followsWhatTheTorchReports() {
+        createAttachedDelegate()
 
-        val delegate = createAttachedDelegate()
-        delegate.toggleTorch()
-        delegate.bindCamera(mockk(relaxed = true))
+        torchEnabled.value = true
+        assertTrue(stateHolder.state.value.session.isTorchEnabled)
 
+        // A new binding starts with the torch off, and the torch reports it.
+        torchEnabled.value = false
         assertFalse(stateHolder.state.value.session.isTorchEnabled)
     }
 
@@ -271,7 +172,7 @@ class ViewfinderCameraDelegateTest {
         every { session.lensFacing } returns LensFacing.FRONT
 
         val delegate = createAttachedDelegate()
-        delegate.bindCamera(mockk(relaxed = true))
+        delegate.refreshSessionState()
         delegate.applyFlashMode(FlashMode.AUTO)
         delegate.onScreenDestroyed()
 
@@ -284,22 +185,20 @@ class ViewfinderCameraDelegateTest {
         val delegate = createAttachedDelegate()
         sessionEvents.tryEmit(CameraSessionEvent.QrCodeScanned(text = QR_TEXT))
         delegate.onScreenDestroyed()
+        delegate.holdPreviewFrame()
 
-        verify(exactly = 1) { session.setPreviewTarget(null) }
         assertFalse(stateHolder.state.value.session.isQrResultShown)
-        assertFalse(delegate.canBeginBind(forced = true))
+        verify(exactly = 0) { previewFrames.holdCurrentFrame() }
     }
 
     @Test
-    fun toggleTorch_recordsWhatTheTorchReportsAfterwards() {
-        var torchEnabled = false
-        every { torch.isEnabled } answers { torchEnabled }
-        every { torch.enable(any()) } answers { torchEnabled = firstArg() }
+    fun toggleTorch_asksForTheOppositeOfWhatTheTorchReports() {
+        torchEnabled.value = true
 
         val delegate = createAttachedDelegate()
         delegate.toggleTorch()
 
-        assertTrue(stateHolder.state.value.session.isTorchEnabled)
+        verify(exactly = 1) { torch.enable(false) }
     }
 
     @Test
@@ -336,13 +235,6 @@ class ViewfinderCameraDelegateTest {
     }
 
     @Test
-    fun previewRotation_reachesTheSession() {
-        createAttachedDelegate().setPreviewRotation(DeviceOrientation.DEGREES_90)
-
-        verify(exactly = 1) { session.setPreviewRotation(DeviceOrientation.DEGREES_90) }
-    }
-
-    @Test
     fun barcodeFormats_whenTheSettingsChangeThem_reachTheSession() {
         createAttachedDelegate()
 
@@ -359,15 +251,6 @@ class ViewfinderCameraDelegateTest {
 
         verify(exactly = 1) { session.setFlashMode(flashMode = FlashMode.AUTO, slot = any()) }
         assertEquals(FlashMode.AUTO, stateHolder.state.value.flashMode)
-    }
-
-    private fun lensUnsupported(facing: LensFacing) {
-        every {
-            session.isLensFacingSupported(
-                lensFacing = facing,
-                extensionMode = any(),
-            )
-        } returns false
     }
 
     private fun featuresSelected(): CameraSessionEvent.FeaturesSelected {

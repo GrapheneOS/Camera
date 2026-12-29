@@ -34,7 +34,6 @@ internal fun ViewerPage(
     showsDetails: Boolean,
     gestures: ViewerGestures,
     viewerTransform: ViewerTransform,
-    detailsPosition: () -> Float,
     video: GalleryVideoUiModel?,
     videoOverlay: @Composable BoxScope.() -> Unit,
     onTap: () -> Unit,
@@ -71,7 +70,7 @@ internal fun ViewerPage(
             isVideoRotated = isCurrentPage && isRotated,
             onVideoOutputChange = onVideoOutputChange,
             modifier = Modifier
-                .offset { detailsState.photoShiftAt(detailsPosition()).round() }
+                .offset { detailsState.photoShiftAt(gestures.detailsPosition()).round() }
                 .currentPageTransform(
                     isCurrentPage = isCurrentPage,
                     gestures = gestures,
@@ -87,7 +86,7 @@ internal fun ViewerPage(
         }
         DetailsPanel(
             detailsState = detailsState,
-            position = detailsPosition,
+            position = gestures.detailsPosition,
             details = details,
             isVideo = page.isVideo,
             isCurrentPage = isCurrentPage,

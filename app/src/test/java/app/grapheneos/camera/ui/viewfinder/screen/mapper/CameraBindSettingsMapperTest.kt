@@ -9,12 +9,10 @@ import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.CaptureMode
 import app.grapheneos.camera.data.core.model.FlashMode
 import app.grapheneos.camera.data.core.model.JpegQuality
-import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.VideoFrameRate
 import app.grapheneos.camera.data.core.model.VideoQuality
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.ModeSettings
-import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderBindTarget
 import app.grapheneos.camera.ui.viewfinder.screen.model.state.ViewfinderState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -50,10 +48,7 @@ class CameraBindSettingsMapperTest {
             flashMode = FlashMode.AUTO,
         )
 
-        val settings = mapper.map(
-            state = state,
-            target = ViewfinderBindTarget(qrLensFacing = null),
-        )
+        val settings = mapper.map(state)
 
         assertEquals(
             CameraBindSettings(
@@ -80,7 +75,6 @@ class CameraBindSettingsMapperTest {
     @Test
     fun quickVideo_isOnlyOfferedInThePhotoMode() {
         val photo = ViewfinderState(mode = CameraMode.PHOTO, requiresVideoModeOnly = false)
-        val target = ViewfinderBindTarget(qrLensFacing = LensFacing.BACK)
 
         val quickVideos = listOf(
             photo,
@@ -88,7 +82,7 @@ class CameraBindSettingsMapperTest {
             photo.copy(mode = CameraMode.VIDEO),
             photo.copy(mode = CameraMode.QR_SCAN),
             photo.copy(mode = CameraMode.NIGHT),
-        ).map { state -> mapper.map(state = state, target = target).quickVideo }
+        ).map { state -> mapper.map(state).quickVideo }
 
         assertNotNull(quickVideos[0])
         assertEquals(listOf(null, null, null, null), quickVideos.drop(1))
@@ -111,10 +105,7 @@ class CameraBindSettingsMapperTest {
             ),
         )
 
-        val settings = mapper.map(
-            state = state,
-            target = ViewfinderBindTarget(qrLensFacing = null),
-        )
+        val settings = mapper.map(state)
 
         assertEquals(
             VideoBindSettings(
@@ -131,19 +122,16 @@ class CameraBindSettingsMapperTest {
     }
 
     @Test
-    fun qrMode_bindsFourByThreeOnTheLensTheTargetChose() {
+    fun qrMode_bindsFourByThreeWithoutPhotoOrVideo() {
         val state = ViewfinderState(
             mode = CameraMode.QR_SCAN,
             requiresVideoModeOnly = false,
             settings = CameraSettings(aspectRatio = AspectRatio.RATIO_16_9),
         )
 
-        val settings = mapper.map(
-            state = state,
-            target = ViewfinderBindTarget(qrLensFacing = LensFacing.FRONT),
-        )
+        val settings = mapper.map(state)
 
-        assertEquals(LensFacing.FRONT, settings.qr?.lensFacing)
+        assertNotNull(settings.qr)
         assertEquals(AspectRatio.RATIO_4_3, settings.aspectRatio)
         assertNull(settings.photo)
         assertNull(settings.video)
@@ -156,10 +144,7 @@ class CameraBindSettingsMapperTest {
             requiresVideoModeOnly = true,
         )
 
-        val settings = mapper.map(
-            state = state,
-            target = ViewfinderBindTarget(qrLensFacing = null),
-        )
+        val settings = mapper.map(state)
 
         assertEquals(CameraMode.VIDEO, settings.mode)
         assertNotNull(settings.video)

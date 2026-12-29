@@ -74,7 +74,7 @@ internal class FocusControlImpl @Inject constructor(
     }
 
     override fun focus(request: CameraFocusRequest) {
-        releaseRequest()
+        cancel()
 
         val attached = attachment
         if (attached == null) {
@@ -107,10 +107,11 @@ internal class FocusControlImpl @Inject constructor(
     }
 
     override fun cancel() {
-        if (activeRequest == null) return
+        val attached = attachment
+        if (attached == null || activeRequest == null) return
 
         releaseRequest()
-        attachment?.control?.cancelFocusAndMetering()
+        attached.lensRelease = attached.control.cancelFocusAndMetering()
     }
 
     private fun releaseRequest() {
@@ -135,8 +136,18 @@ internal class FocusControlImpl @Inject constructor(
         autoCancelJob = null
     }
 
+    // A Pixel often ignores a new focus until a cancel unlocks the lens. The cancel ends some
+    // frames later by resetting the metered areas, so nothing is metered before that.
     private fun submit(request: ActiveRequest) {
-        val control = attachment?.control ?: return
+        when (val lensRelease = attachment?.lensRelease) {
+            null -> startFocus(request)
+            else -> lensRelease.addListener({ startFocus(request) }, mainExecutor)
+        }
+    }
+
+    private fun startFocus(request: ActiveRequest) {
+        val control = attachment?.control
+        if (control == null || activeRequest !== request) return
 
         val result = control.startFocusAndMetering(fixedFocusAction(request.point))
         val deliverResult = { onResult(request = request, result = result) }
@@ -187,10 +198,12 @@ internal class FocusControlImpl @Inject constructor(
         CANCELLED,
     }
 
-    private data class Attachment(
+    private class Attachment(
         val control: CameraControl,
         val meteringPointFactory: MeteringPointFactory,
-    )
+    ) {
+        var lensRelease: ListenableFuture<*>? = null
+    }
 
     private data class ActiveRequest(
         val id: Long,

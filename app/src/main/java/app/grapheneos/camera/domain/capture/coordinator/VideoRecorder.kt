@@ -23,6 +23,7 @@ import app.grapheneos.camera.domain.capture.usecase.DiscardRecording
 import app.grapheneos.camera.domain.capture.usecase.PublishRecording
 import app.grapheneos.camera.domain.capture.usecase.ResolveCaptureLocation
 import app.grapheneos.camera.domain.sound.usecase.PlayCameraSound
+import app.grapheneos.camera.domain.sound.usecase.PlayRecordingStartSound
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Duration
@@ -54,10 +55,8 @@ interface VideoRecorder {
     /** Returns false, and prepares nothing, while another recording is underway. */
     fun prepare(request: RecordVideoRequest): Boolean
 
-    /** Returns the recording ID to pass to [onStartSoundPlayed], or null if it did not start. */
-    fun startPaused(includeAudio: Boolean): Int?
-
-    fun onStartSoundPlayed(recordingId: Int)
+    /** Recording begins once the start sound has played. */
+    fun start(includeAudio: Boolean)
 
     fun setPaused(paused: Boolean)
 
@@ -73,6 +72,7 @@ internal class VideoRecorderImpl @Inject constructor(
     private val discardRecording: DiscardRecording,
     private val resolveCaptureLocation: ResolveCaptureLocation,
     private val playCameraSound: PlayCameraSound,
+    private val playRecordingStartSound: PlayRecordingStartSound,
     private val capturedItemRepository: CapturedItemRepository,
     @ApplicationScope private val applicationScope: CoroutineScope,
     @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
@@ -142,7 +142,6 @@ internal class VideoRecorderImpl @Inject constructor(
                     _events.trySend(RecordedVideoEvent.LocationUnavailable)
                 }
                 pendingRecording = PendingRecording(
-                    id = recordingId,
                     output = output,
                     location = (location as? CaptureLocation.Found)?.location,
                 )
@@ -151,8 +150,8 @@ internal class VideoRecorderImpl @Inject constructor(
         }
     }
 
-    override fun startPaused(includeAudio: Boolean): Int? {
-        val pending = pendingRecording?.takeIf { it.phase == Phase.PREPARED } ?: return null
+    override fun start(includeAudio: Boolean) {
+        val pending = pendingRecording?.takeIf { it.phase == Phase.PREPARED } ?: return
 
         if (!includeAudio) {
             markWithoutAudio()
@@ -172,35 +171,19 @@ internal class VideoRecorderImpl @Inject constructor(
             },
         )
 
-        return when {
+        when {
             isSessionStarted -> {
                 pending.phase = Phase.WAITING_FOR_SOUND
                 recordingSession.setPaused(true)
                 // CameraX duplicates the output descriptor when the recording starts.
                 closeOutput(pending.output)
-                pending.id
+                applicationScope.launch(mainDispatcher) {
+                    playRecordingStartSound()
+                    resumeAfterStartSound(pending)
+                }
             }
 
-            else -> {
-                abandon(pending)
-                null
-            }
-        }
-    }
-
-    override fun onStartSoundPlayed(recordingId: Int) {
-        val pending = pendingRecording?.takeIf { pending ->
-            pending.id == recordingId && pending.phase == Phase.WAITING_FOR_SOUND
-        }
-        val active = _state.value as? VideoRecordingState.Active
-
-        if (pending == null || active == null) return
-
-        pending.phase = Phase.STARTED
-        recordingSession.setMuted(active.audio == RecordingAudio.MUTED)
-
-        if (!active.isPaused) {
-            recordingSession.setPaused(false)
+            else -> abandon(pending)
         }
     }
 
@@ -240,6 +223,19 @@ internal class VideoRecorderImpl @Inject constructor(
             pending.phase == Phase.PREPARED -> abandon(pending)
             pending.phase == Phase.WAITING_FOR_SOUND -> cancelBeforeStartSoundEnds(pending)
             else -> recordingSession.stop()
+        }
+    }
+
+    private fun resumeAfterStartSound(pending: PendingRecording) {
+        val active = _state.value as? VideoRecordingState.Active
+
+        if (pending !== pendingRecording || active == null) return
+
+        pending.phase = Phase.STARTED
+        recordingSession.setMuted(active.audio == RecordingAudio.MUTED)
+
+        if (!active.isPaused) {
+            recordingSession.setPaused(false)
         }
     }
 
@@ -427,7 +423,6 @@ internal class VideoRecorderImpl @Inject constructor(
     }
 
     private class PendingRecording(
-        val id: Int,
         val output: RecordingOutput,
         val location: Location?,
     ) {

@@ -3,29 +3,34 @@ package app.grapheneos.camera
 import android.Manifest
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import app.grapheneos.camera.data.camera.model.SnapshotProbeKey
 import app.grapheneos.camera.data.camera.session.CameraProbeCache
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.VideoQuality
-import app.grapheneos.camera.di.camera.CameraProbeCacheEntryPoint
 import app.grapheneos.camera.ui.activities.MainActivity
 import app.grapheneos.camera.ui.previewoverlays.screen.model.ui.PreviewControlUiModel
 import app.grapheneos.camera.ui.quicksettings.screen.model.QuickSettingsAction.RequiresIdleRecorder
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.CameraAction
-import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
 class ModeSwitchLatencyRegressionTest {
+
+    @get:Rule
+    val hiltRule = HiltAndroidRule(this)
 
     @get:Rule
     val grantPermissions: GrantPermissionRule = GrantPermissionRule.grant(
@@ -35,13 +40,12 @@ class ModeSwitchLatencyRegressionTest {
     @get:Rule
     val screenAwake = ScreenAwakeRule()
 
-    private val cameraProbeCache: CameraProbeCache by lazy {
-        EntryPointAccessors
-            .fromApplication(
-                InstrumentationRegistry.getInstrumentation().targetContext.applicationContext,
-                CameraProbeCacheEntryPoint::class.java,
-            )
-            .cameraProbeCache()
+    @Inject
+    internal lateinit var cameraProbeCache: CameraProbeCache
+
+    @Before
+    fun inject() {
+        hiltRule.inject()
     }
 
     /**

@@ -46,8 +46,6 @@ interface ViewfinderRecordingDelegate {
     fun holdVolumeKey(key: VolumeKey)
     fun releaseVolumeKey(key: VolumeKey)
 
-    fun onStartSoundPlayed(recordingId: Int)
-
     fun setPaused(paused: Boolean)
     fun setMuted(muted: Boolean)
 
@@ -116,18 +114,8 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
     // Without the microphone a recording is made silent rather than asked about: only one that
     // starts from a tap waits for the permission before it is prepared.
     override fun startPreparedRecording() {
-        val recordingId = videoRecorder.startPaused(includeAudio = state.includesAudio())
-
+        videoRecorder.start(includeAudio = state.includesAudio())
         syncWithRecorder()
-
-        if (recordingId != null) {
-            postEffect(
-                Effect.Recording.PlayStartSound(
-                    recordingId = recordingId,
-                    soundEnabled = state.settings.enableCameraSounds,
-                ),
-            )
-        }
     }
 
     override fun startQuickVideo(input: QuickVideoInput) {
@@ -167,10 +155,6 @@ internal class ViewfinderRecordingDelegateImpl @Inject constructor(
 
         update { it.copy(heldVolumeKey = null) }
         releaseQuickVideo(QuickVideoInput.VOLUME_KEY)
-    }
-
-    override fun onStartSoundPlayed(recordingId: Int) {
-        videoRecorder.onStartSoundPlayed(recordingId)
     }
 
     override fun setPaused(paused: Boolean) {

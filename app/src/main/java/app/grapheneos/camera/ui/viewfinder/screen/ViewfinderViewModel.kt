@@ -5,13 +5,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.grapheneos.camera.R
 import app.grapheneos.camera.data.camera.model.BindOutcome
+import app.grapheneos.camera.data.camera.model.CameraBindSettings
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
+import app.grapheneos.camera.data.core.model.ExtensionMode
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.data.permission.model.AppPermission
 import app.grapheneos.camera.data.settings.model.VolumeKeyAction
 import app.grapheneos.camera.domain.core.model.CameraEntryPoint
+import app.grapheneos.camera.ui.camerabinding.CameraBinding
+import app.grapheneos.camera.ui.camerabinding.CameraBindingFactory
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderCameraDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderCaptureDelegate
 import app.grapheneos.camera.ui.viewfinder.screen.delegate.ViewfinderDialogDelegate
@@ -40,7 +44,6 @@ import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderAction.Setting
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderNavEvent as NavEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderScreenEffect as Effect
 import app.grapheneos.camera.ui.viewfinder.screen.model.ViewfinderUiState
-import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCameraEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderCaptureEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.delegate.ViewfinderRecordingEvent
 import app.grapheneos.camera.ui.viewfinder.screen.model.input.CaptureControl
@@ -75,6 +78,7 @@ class ViewfinderViewModel @AssistedInject constructor(
     @Assisted private val initialLensFacing: LensFacing?,
     @Assisted private val outputUri: Uri?,
     private val entryPoint: CameraEntryPoint,
+    cameraBindingFactory: CameraBindingFactory,
     private val settingsDelegate: ViewfinderSettingsDelegate,
     private val modeDelegate: ViewfinderModeDelegate,
     private val cameraDelegate: ViewfinderCameraDelegate,
@@ -87,7 +91,7 @@ class ViewfinderViewModel @AssistedInject constructor(
     private val galleryDelegate: ViewfinderGalleryDelegate,
     private val dialogDelegate: ViewfinderDialogDelegate,
     private val modeSwitchDelegate: ViewfinderModeSwitchDelegate,
-    private val cameraBindSettingsMapper: CameraBindSettingsMapper,
+    cameraBindSettingsMapper: CameraBindSettingsMapper,
     private val swipeOutcomeMapper: SwipeOutcomeMapper,
     interactionsMapper: ViewfinderInteractionsMapper,
     uiStateMapper: ViewfinderUiStateMapper,
@@ -121,6 +125,57 @@ class ViewfinderViewModel @AssistedInject constructor(
         get() = stateHolder.interactions.value
 
     private var resumedWork: Job? = null
+
+    private val cameraBindingClient = object : CameraBinding.Client {
+
+        override val extensionMode: ExtensionMode?
+            get() {
+                return state.mode.extensionMode
+            }
+
+        // The scanner reads codes with the rear lens, whichever lens the camera used last.
+        override val preferredLensFacing: LensFacing
+            get() {
+                return when {
+                    state.isQrMode() -> LensFacing.BACK
+                    else -> cameraDelegate.lensFacing
+                }
+            }
+
+        override fun onCameraUnavailable() {
+            emitEffect(Effect.ShowMessage(R.string.camera_provider_init_failure))
+        }
+
+        override fun prepareBind(): CameraBindSettings? {
+            // A recording can be saved while the screen is away, and its result is shown before the
+            // screen resumes: binding then would put the camera back to work behind the result.
+            if (state.capture.hasResult()) return null
+
+            captureDelegate.cancelPictureCapture()
+
+            // Before the mapper reads it: the mode just slotted may store a different flash mode
+            // than the one that was bound, and the ImageCapture is configured once, at build time.
+            applyModeSettings()
+
+            return cameraBindSettingsMapper.map(state)
+        }
+
+        // Only the scanner says it had to take the other lens.
+        override fun onLensSelected(lensFacing: LensFacing) {
+            if (state.isQrMode() && lensFacing != LensFacing.BACK) {
+                emitEffect(Effect.ShowMessage(R.string.qr_rear_camera_unavailable))
+            }
+
+            cameraDelegate.holdPreviewFrame()
+        }
+
+        override fun onBindOutcome(outcome: BindOutcome) {
+            cameraDelegate.refreshSessionState()
+            handleBindOutcome(outcome)
+        }
+    }
+
+    private val cameraBinding = cameraBindingFactory.create(cameraBindingClient)
 
     init {
         bindDelegates()
@@ -184,12 +239,6 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun collectDelegateEvents() {
         viewModelScope.launch {
-            cameraDelegate.cameraEvents.collect { event ->
-                onCameraEvent(event)
-            }
-        }
-
-        viewModelScope.launch {
             captureDelegate.captureEvents.collect { event ->
                 onCaptureEvent(event)
             }
@@ -250,10 +299,6 @@ class ViewfinderViewModel @AssistedInject constructor(
             is RecordingAction.RecordingStopRequested -> recordingDelegate.requestStop()
             is RecordingAction.MuteToggled -> recordingDelegate.setMuted(action.muted)
             is RecordingAction.RecordingPauseToggled -> recordingDelegate.setPaused(action.paused)
-
-            is RecordingAction.StartSoundPlayed -> {
-                recordingDelegate.onStartSoundPlayed(action.recordingId)
-            }
         }
     }
 
@@ -400,12 +445,6 @@ class ViewfinderViewModel @AssistedInject constructor(
         }
     }
 
-    private fun onCameraEvent(event: ViewfinderCameraEvent) {
-        when (event) {
-            is ViewfinderCameraEvent.ProviderReady -> startCamera(forced = event.forced)
-        }
-    }
-
     private fun onCaptureEvent(event: ViewfinderCaptureEvent) {
         when (event) {
             is ViewfinderCaptureEvent.SelfTimerFinished -> takePicture()
@@ -461,7 +500,7 @@ class ViewfinderViewModel @AssistedInject constructor(
     }
 
     private fun onDisplayRotationChanged(rotation: DeviceOrientation) {
-        cameraDelegate.setPreviewRotation(rotation)
+        cameraBinding.setPreviewRotation(rotation)
         orientationDelegate.setDisplayRotation(rotation)
     }
 
@@ -474,11 +513,11 @@ class ViewfinderViewModel @AssistedInject constructor(
     private fun switchMode(mode: CameraMode) {
         if (!modeDelegate.select(mode)) return
 
-        startCamera(forced = true)
+        cameraBinding.rebind()
 
         // A mode can change with no touch involved, so the strip follows the camera and not the
         // other way round - the camera's mode, because an extension that fails to bind falls back
-        // to another mode from inside startCamera(). Left until after that rebind, which blocks
+        // to another mode from inside the rebind. Left until after that rebind, which blocks
         // the main thread for long enough to swallow the animation whole.
         modeSwitchDelegate.followCamera()
     }
@@ -515,9 +554,13 @@ class ViewfinderViewModel @AssistedInject constructor(
     }
 
     private fun switchLens() {
-        if (interactions.canSwitchLens && cameraDelegate.switchLens(state.mode.extensionMode)) {
-            startCamera(forced = true)
+        if (!interactions.canSwitchLens || cameraBinding.switchLens()) return
+
+        val message = when (cameraDelegate.lensFacing.opposite()) {
+            LensFacing.BACK -> R.string.rear_camera_unavailable
+            LensFacing.FRONT -> R.string.front_camera_unavailable
         }
+        emitEffect(Effect.ShowMessage(message))
     }
 
     private fun onCaptureButtonClicked() {
@@ -590,7 +633,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
     private fun retake() {
         captureDelegate.discardResult()
-        startCamera(forced = true)
+        cameraBinding.rebind()
     }
 
     private fun startRecording() {
@@ -614,7 +657,7 @@ class ViewfinderViewModel @AssistedInject constructor(
 
             else -> {
                 recordingDelegate.retryOnceStreaming()
-                startCamera(forced = true)
+                cameraBinding.rebind()
             }
         }
     }
@@ -626,12 +669,14 @@ class ViewfinderViewModel @AssistedInject constructor(
     }
 
     private fun onScreenCreated(host: ViewfinderHost) {
+        cameraBinding.onScreenCreated(host.previewTarget)
         cameraDelegate.onScreenCreated(host)
         captureDelegate.onScreenCreated(host)
         galleryDelegate.onScreenCreated(host)
     }
 
     private fun onScreenDestroyed() {
+        cameraBinding.onScreenDestroyed()
         cameraDelegate.onScreenDestroyed()
         captureDelegate.onScreenDestroyed()
         galleryDelegate.onScreenDestroyed()
@@ -666,7 +711,7 @@ class ViewfinderViewModel @AssistedInject constructor(
                 val keepsBoundCamera = state.session.isQrResultShown ||
                     state.isReviewingRecordedVideo()
 
-                initializeCamera(forced = !keepsBoundCamera)
+                cameraBinding.start(forced = !keepsBoundCamera)
             }
         }
     }
@@ -677,7 +722,7 @@ class ViewfinderViewModel @AssistedInject constructor(
             launch { orientationDelegate.trackOrientation() }
             launch { locationDelegate.trackLocation() }
             launch { screenWakeDelegate.keepScreenAwake() }
-            launch { settingsDelegate.rebindRequests().collect { startCamera(forced = true) } }
+            launch { settingsDelegate.rebindRequests().collect { cameraBinding.rebind() } }
         }
     }
 
@@ -702,16 +747,6 @@ class ViewfinderViewModel @AssistedInject constructor(
         }
     }
 
-    private fun initializeCamera(forced: Boolean) {
-        when {
-            cameraDelegate.isProviderReady -> startCamera(forced = forced)
-            else -> cameraDelegate.initialize(
-                forced = forced,
-                extensionMode = state.mode.extensionMode,
-            )
-        }
-    }
-
     private fun onPreviewStreamingStarted() {
         modeSwitchDelegate.onPreviewStreaming(true)
         applyModeSettings()
@@ -730,44 +765,10 @@ class ViewfinderViewModel @AssistedInject constructor(
     private fun dismissQrResult() {
         cameraDelegate.dismissQrResult()
 
-        startCamera(forced = true)
+        cameraBinding.rebind()
     }
 
-    private fun startCamera(forced: Boolean) {
-        // A recording can be saved while the screen is away, and its result is shown before the
-        // screen resumes: binding then would put the camera back to work behind the result.
-        if (state.capture.hasResult() || !cameraDelegate.canBeginBind(forced)) return
-
-        captureDelegate.cancelPictureCapture()
-
-        slotCurrentMode()
-
-        // Before the builder below reads it: the mode just slotted may store a different flash mode
-        // than the one that was bound, and the ImageCapture is configured once, at build time.
-        cameraDelegate.applyFlashMode(state.modeSettings.flashMode)
-
-        val bindState = state
-
-        val target = cameraDelegate.selectLens(
-            isQrMode = bindState.isQrMode(),
-            extensionMode = bindState.mode.extensionMode,
-        ) ?: return
-
-        if (target.qrLensFacing == LensFacing.FRONT) {
-            emitEffect(Effect.ShowMessage(R.string.qr_rear_camera_unavailable))
-        }
-
-        val outcome = cameraDelegate.bindCamera(
-            cameraBindSettingsMapper.map(
-                state = bindState,
-                target = target,
-            ),
-        )
-
-        onBindOutcome(outcome)
-    }
-
-    private fun onBindOutcome(outcome: BindOutcome) {
+    private fun handleBindOutcome(outcome: BindOutcome) {
         when (outcome) {
             BindOutcome.FAILED -> emitEffect(Effect.ShowMessage(R.string.bind_failure))
 

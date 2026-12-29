@@ -1,6 +1,5 @@
 package app.grapheneos.camera.ui.viewfinder.screen.delegate
 
-import app.grapheneos.camera.R
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.domain.clipboard.model.CopyTextResult
 import app.grapheneos.camera.domain.clipboard.usecase.CopyText
@@ -89,7 +88,7 @@ class ViewfinderDialogDelegateTest {
 
             delegate.copy("text")
 
-            assertEquals(listOf(Effect.ShowMessage(R.string.copied_text_to_clipboard)), effects)
+            assertEquals(listOf(Effect.TextCopied), effects)
         }
     }
 
