@@ -332,6 +332,7 @@ class SettingsWireFormatTest {
                 CameraMode.HDR to "HDR",
                 CameraMode.PHOTO to "PHOTO",
                 CameraMode.VIDEO to "VIDEO",
+                CameraMode.MANUAL to "MANUAL",
             ),
             CameraMode.entries.associateWith(::storedModeName),
         )

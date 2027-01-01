@@ -34,6 +34,7 @@
     <string name="exposure_decrease">Decrease brightness</string>
     <string name="exposure_increase">Increase brightness</string>
     <string name="exposure_reset">Reset brightness</string>
+    <string name="manual_mode">Manual</string>
     <string name="flip_camera">Flip Camera</string>
     <string name="loading_camera">Loading camera</string>
     <string name="mute_audio">Mute audio</string>
