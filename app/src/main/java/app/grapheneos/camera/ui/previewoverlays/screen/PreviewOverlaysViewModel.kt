@@ -8,12 +8,14 @@ import app.grapheneos.camera.ui.core.screen.StateHolder
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ExposureDelegate
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.FocusDelegate
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.LevelDelegate
+import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ManualDelegate
 import app.grapheneos.camera.ui.previewoverlays.screen.delegate.ZoomDelegate
 import app.grapheneos.camera.ui.previewoverlays.screen.mapper.PreviewOverlaysUiStateMapper
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction as Action
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.FocusAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.LifecycleAction
+import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ManualAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.PreviewAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ZoomAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
@@ -45,6 +47,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
     private val levelDelegate: LevelDelegate,
     private val zoomDelegate: ZoomDelegate,
     private val exposureDelegate: ExposureDelegate,
+    private val manualDelegate: ManualDelegate,
 ) : ViewModel(),
     PreviewOverlaysScreenModel {
 
@@ -78,6 +81,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
         focusDelegate.bind(stateHolder)
         zoomDelegate.bind(stateHolder)
         exposureDelegate.bind(stateHolder)
+        manualDelegate.bind(stateHolder)
 
         viewModelScope.launch {
             settingsRepository.settings.collect { settings ->
@@ -98,6 +102,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
             is FocusAction -> focusDelegate.onAction(action)
             is ZoomAction -> zoomDelegate.onAction(action)
             is ExposureAction -> exposureDelegate.onAction(action)
+            is ManualAction -> manualDelegate.onAction(action)
         }
     }
 
@@ -165,6 +170,7 @@ internal class PreviewOverlaysViewModel @Inject constructor(
             launch { focusDelegate.trackFocus() }
             launch { zoomDelegate.trackZoom() }
             launch { exposureDelegate.trackExposure() }
+            launch { manualDelegate.trackManual() }
         }
     }
 

@@ -4,16 +4,20 @@ import app.grapheneos.camera.data.camera.model.CameraAdjustments
 import app.grapheneos.camera.data.camera.model.CameraExposure
 import app.grapheneos.camera.data.camera.model.CameraZoom
 import app.grapheneos.camera.data.camera.model.LensAdjustments
+import app.grapheneos.camera.data.camera.model.ManualCamera
+import app.grapheneos.camera.data.camera.model.ManualCapabilities
 import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.core.model.DeviceOrientation
 import app.grapheneos.camera.data.core.model.LensFacing
 import app.grapheneos.camera.data.core.model.ModeSlot
 import app.grapheneos.camera.data.settings.model.CameraSettings
 import app.grapheneos.camera.data.settings.model.GridType
+import app.grapheneos.camera.domain.camera.mapper.ManualStopsMapperImpl
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.ui.components.compositiongrid.model.CompositionGridPattern
 import app.grapheneos.camera.ui.components.focusindicator.model.FocusIndicatorAppearance
 import app.grapheneos.camera.ui.components.levelindicator.model.LevelIndicatorMode
+import app.grapheneos.camera.ui.previewoverlays.screen.mapper.ManualUiStateMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.input.ZoomKey
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ExposureState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusPhase
@@ -22,6 +26,7 @@ import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusSelectio
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.FocusState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.LevelPose
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.LevelState
+import app.grapheneos.camera.ui.previewoverlays.screen.model.state.ManualState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewControl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
@@ -47,6 +52,7 @@ class PreviewOverlaysUiStateMapperTest {
 
     private val mapper: PreviewOverlaysUiStateMapper = PreviewOverlaysUiStateMapperImpl(
         zoomPresetsMapper = ZoomPresetsMapperImpl(),
+        manualUiStateMapper = ManualUiStateMapperImpl(ManualStopsMapperImpl()),
     )
 
     @Test
@@ -582,6 +588,100 @@ class PreviewOverlaysUiStateMapperTest {
         assertTrue(mapper.mapLevel(shown).visible)
         assertTrue(mapper.mapLevel(shown.copy(isPreviewFlashVisible = true)).visible)
         hiddenStates.forEach { state -> assertFalse(mapper.mapLevel(state).visible) }
+    }
+
+    @Test
+    fun manualMode_replacesTheBrightnessButtonWithTheManualOne() {
+        val adjustable = CameraAdjustments(
+            byLens = mapOf(LensFacing.BACK to LensAdjustments(isExposureAdjustable = true)),
+        )
+
+        val mapped = mapper.map(manualState().copy(cameraAdjustments = adjustable))
+
+        assertTrue(mapped.isManualAvailable)
+        assertTrue(mapped.isManualExpanded)
+        assertFalse(mapped.isExposureAvailable)
+    }
+
+    @Test
+    fun manualButton_staysWhileTheManualCameraIsBeingBound() {
+        val mapped = mapper.map(manualState().copy(manual = ManualState()))
+
+        assertTrue(mapped.isManualAvailable)
+        assertNull(mapped.manual)
+    }
+
+    @Test
+    fun outsideManualMode_thereIsNoManualButton() {
+        assertFalse(mapper.map(zoomState()).isManualAvailable)
+    }
+
+    @Test
+    fun collapsedOrHiddenControls_keepTheManualPanelForItsExitAnimation() {
+        val shown = manualState()
+        val content = requireNotNull(shown.previewContent)
+        val notExpanded = listOf(
+            shown.copy(manual = shown.manual.copy(isCollapsed = true)),
+            shown.copy(previewContent = content.copy(controlsHidden = true)),
+        )
+
+        notExpanded.forEach { state ->
+            val mapped = mapper.map(state)
+
+            assertFalse(mapped.isManualExpanded)
+            assertNotNull(mapped.manual)
+        }
+    }
+
+    @Test
+    fun coveredPreview_keepsTheManualPanelSoItCanFade() {
+        assertNotNull(mapper.map(manualState().copy(isPreviewCovered = true)).manual)
+    }
+
+    @Test
+    fun captureFlashAndRebind_keepTheManualControlsInPlace() {
+        val shown = manualState()
+        val content = requireNotNull(shown.previewContent)
+        val momentary = listOf(
+            shown.copy(isPreviewFlashVisible = true),
+            shown.copy(previewContent = content.copy(isPreviewStreaming = false)),
+            shown.copy(previewContent = content.copy(isTransitionFrameVisible = true)),
+        )
+
+        momentary.forEach { state -> assertNotNull(mapper.map(state).manual) }
+    }
+
+    @Test
+    fun manualMode_leavesNoExposureSliderBehindFromPhoto() {
+        val state = zoomState().copy(
+            previewContent = requireNotNull(manualState().previewContent),
+            requestedControl = PreviewControl.Exposure,
+            exposure = ExposureState(
+                value = CameraExposure(
+                    compensationIndex = 0,
+                    compensationRange = -6..6,
+                    compensationStep = 0.5f,
+                    isCompensationSupported = true,
+                ),
+            ),
+        )
+
+        val mapped = mapper.map(state)
+
+        assertNull(mapped.exposure)
+        assertNotNull(mapped.zoom)
+    }
+
+    private fun manualState(): PreviewOverlaysState {
+        return PreviewOverlaysState(
+            previewContent = PreviewContentState(
+                mode = CameraMode.MANUAL,
+                isPreviewStreaming = true,
+            ),
+            manual = ManualState(
+                camera = ManualCamera(ManualCapabilities(minimumFocusDistance = 10f)),
+            ),
+        )
     }
 
     private fun focusState(

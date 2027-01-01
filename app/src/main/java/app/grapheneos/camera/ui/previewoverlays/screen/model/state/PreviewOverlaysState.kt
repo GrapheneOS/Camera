@@ -22,7 +22,42 @@ internal data class PreviewOverlaysState(
     val requestedControl: PreviewControl = PreviewControl.Zoom,
     val zoom: ZoomState = ZoomState(),
     val exposure: ExposureState = ExposureState(),
+    val manual: ManualState = ManualState(),
 ) {
+
+    fun isManualVisible(): Boolean {
+        return isManualShown() && isPreviewInteractive() && !isPreviewFlashVisible &&
+            !isPreviewCovered
+    }
+
+    /** Holds through a capture, a rebind and Quick Settings, so the controls do not jump. */
+    fun isManualShown(): Boolean {
+        return isManualAvailable() && manual.camera != null &&
+            previewContent?.isCaptureResultVisible != true
+    }
+
+    fun isManualAvailable(): Boolean {
+        return previewContent?.mode == CameraMode.MANUAL
+    }
+
+    fun isManualExpanded(): Boolean {
+        return isManualAvailable() && !manual.isCollapsed &&
+            previewContent?.controlsHidden != true
+    }
+
+    /**
+     * Manual mode meters through its own controls, not through taps. A lens that cannot be
+     * moved has nothing else to meter, so its taps stay as they are.
+     */
+    fun isTapForFocusOnly(): Boolean {
+        return previewContent?.mode == CameraMode.MANUAL &&
+            manual.camera?.capabilities?.minimumFocusDistance != null
+    }
+
+    fun isManualFocus(): Boolean {
+        return previewContent?.mode == CameraMode.MANUAL &&
+            manual.camera?.settings?.focusDistance != null
+    }
 
     fun isPreviewInteractive(): Boolean {
         val content = previewContent ?: return false
@@ -88,7 +123,8 @@ internal data class PreviewOverlaysState(
         return when (requestedControl) {
             PreviewControl.Zoom -> defaultControl
             PreviewControl.Exposure -> PreviewControl.Exposure.takeIf {
-                isPreviewInteractive() && exposure.value?.isAdjustable() == true
+                !isManualAvailable() && isPreviewInteractive() &&
+                    exposure.value?.isAdjustable() == true
             } ?: defaultControl
         }
     }

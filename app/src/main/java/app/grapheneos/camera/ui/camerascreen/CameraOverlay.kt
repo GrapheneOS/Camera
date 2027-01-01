@@ -109,6 +109,8 @@ private fun BoxScope.PreviewControls(
         previewBottomInset = insets.previewBottomInset,
         layout = layout,
         exposureButtonVisible = previewOverlaysUiState.isExposureAvailable,
+        manualExpanded = previewOverlaysUiState.isManualExpanded
+            .takeIf { previewOverlaysUiState.isManualAvailable },
         sheetState = sheetState,
         onSheetOpenChange = onSheetOpenChange,
         onAction = onAction,

@@ -1,5 +1,6 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.mapper
 
+import app.grapheneos.camera.data.core.model.CameraMode
 import app.grapheneos.camera.data.settings.model.GridType
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapper
 import app.grapheneos.camera.ui.components.compositiongrid.model.CompositionGridPattern
@@ -28,14 +29,21 @@ internal interface PreviewOverlaysUiStateMapper {
 
 internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
     private val zoomPresetsMapper: ZoomPresetsMapper,
+    private val manualUiStateMapper: ManualUiStateMapper,
 ) : PreviewOverlaysUiStateMapper {
 
     override fun map(state: PreviewOverlaysState): PreviewOverlaysUiState {
         return PreviewOverlaysUiState(
             focus = focus(state),
             control = control(state),
+            manual = when {
+                state.isManualShown() -> manualUiStateMapper.map(state.manual)
+                else -> null
+            },
+            isManualAvailable = state.isManualAvailable(),
+            isManualExpanded = state.isManualExpanded(),
             gridPattern = gridPattern(state),
-            isExposureAvailable = state.adjustments().isExposureAdjustable,
+            isExposureAvailable = isExposureAvailable(state),
             selfTimerRemaining = state.visibleSelfTimerRemaining(),
         )
     }
@@ -64,6 +72,11 @@ internal class PreviewOverlaysUiStateMapperImpl @Inject constructor(
             ratio == null || !state.zoom.isAdjustable() -> DEFAULT_ZOOM_RATIO
             else -> ratio
         }
+    }
+
+    private fun isExposureAvailable(state: PreviewOverlaysState): Boolean {
+        return state.previewContent?.mode != CameraMode.MANUAL &&
+            state.adjustments().isExposureAdjustable
     }
 
     private fun gridPattern(state: PreviewOverlaysState): CompositionGridPattern? {

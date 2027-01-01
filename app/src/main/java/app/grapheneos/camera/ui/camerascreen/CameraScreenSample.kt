@@ -231,10 +231,12 @@ private fun SampleBottomRow(
         modeGroup = SAMPLE_MODES[state.modeIndex].group,
         subSetting = null,
         exposureButtonVisible = true,
+        manualExpanded = null,
         onQuickSettingsClick = { state.openSheet(highlight = null) },
         onQuickSettingsLongClick = {},
         onSubSettingClick = {},
         onExposureClick = {},
+        onManualClick = {},
         modifier = modifier,
         buttonColors = animatePanelIconButtonColors(onPanel = true),
     )
