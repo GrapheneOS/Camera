@@ -3965,6 +3965,9 @@ public class ExifInterface {
     // Identifier for XMP APP1 segment in JPEG
     private static final byte[] IDENTIFIER_XMP_APP1 =
             "http://ns.adobe.com/xap/1.0/\0".getBytes(ASCII);
+    // androidxc: identifier for extended XMP APP1 segments in JPEG
+    private static final byte[] IDENTIFIER_EXTENDED_XMP_APP1 =
+            "http://ns.adobe.com/xmp/extension/\0".getBytes(ASCII);
     // JPEG segment markers, that each marker consumes two bytes beginning with 0xff and ending with
     // the indicator. There is no SOF4, SOF8, SOF16 markers in JPEG and SOFx markers indicates start
     // of frame(baseline DCT) and the image size info exists in its beginning part.
@@ -6604,7 +6607,9 @@ public class ExifInterface {
                     // If the length is long enough, we read enough bytes for the XMP identifier,
                     // because it's longer than the EXIF one.
                     byte[] identifier;
-                    if (length >= IDENTIFIER_XMP_APP1.length) {
+                    if (length >= IDENTIFIER_EXTENDED_XMP_APP1.length) {
+                        identifier = new byte[IDENTIFIER_EXTENDED_XMP_APP1.length];
+                    } else if (length >= IDENTIFIER_XMP_APP1.length) {
                         identifier = new byte[IDENTIFIER_XMP_APP1.length];
                     } else if (length >= IDENTIFIER_EXIF_APP1.length) {
                         identifier = new byte[IDENTIFIER_EXIF_APP1.length];
@@ -6614,7 +6619,10 @@ public class ExifInterface {
                     if (identifier != null) {
                         dataInputStream.readFully(identifier);
                         if (startsWith(identifier, IDENTIFIER_EXIF_APP1)
-                                || startsWith(identifier, IDENTIFIER_XMP_APP1)) {
+                                || startsWith(identifier, IDENTIFIER_XMP_APP1)
+                                // androidxc: clear extended XMP when the main XMP was removed
+                                || (mXmpFromSeparateMarker == null
+                                        && startsWith(identifier, IDENTIFIER_EXTENDED_XMP_APP1))) {
                             // Skip the original EXIF or XMP APP1 segment.
                             dataInputStream.skipFully(length - identifier.length);
                             break;
