@@ -14,6 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction
 import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ExposureAction
+import app.grapheneos.camera.ui.previewoverlays.screen.model.PreviewOverlaysAction.ManualAction
 import app.grapheneos.camera.ui.quicksettings.components.QuickSettingsSheetState
 import app.grapheneos.camera.ui.quicksettings.components.gesture.quickSettingsSheetDrag
 import app.grapheneos.camera.ui.viewfinder.components.ViewfinderBottomRow
@@ -31,6 +32,7 @@ internal fun BoxScope.SettingsButtonLayer(
     previewBottomInset: Dp,
     layout: CaptureControlsLayout,
     exposureButtonVisible: Boolean,
+    manualExpanded: Boolean?,
     sheetState: QuickSettingsSheetState,
     onSheetOpenChange: (open: Boolean) -> Unit,
     onAction: (ViewfinderAction) -> Unit,
@@ -64,12 +66,14 @@ internal fun BoxScope.SettingsButtonLayer(
                 modeGroup = uiState.modeTabs.selectedGroup,
                 subSetting = uiState.subSetting,
                 exposureButtonVisible = exposureButtonVisible,
+                manualExpanded = manualExpanded,
                 onQuickSettingsClick = { onAction(SettingsAction.QuickSettingsButtonClicked) },
                 onQuickSettingsLongClick = {
                     onAction(SettingsAction.QuickSettingsButtonLongClicked)
                 },
                 onSubSettingClick = { subSetting -> onAction(subSettingClicked(subSetting)) },
                 onExposureClick = { onPreviewOverlaysAction(ExposureAction.ButtonClicked) },
+                onManualClick = { onPreviewOverlaysAction(ManualAction.ToggleClicked) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = layout.settingsRowBottomInset),

@@ -1,16 +1,21 @@
 package app.grapheneos.camera.ui.viewfinder.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrightnessMedium
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,10 +40,12 @@ internal fun ViewfinderBottomRow(
     modeGroup: ModeGroup,
     subSetting: SubSettingUiModel?,
     exposureButtonVisible: Boolean,
+    manualExpanded: Boolean?,
     onQuickSettingsClick: () -> Unit,
     onQuickSettingsLongClick: () -> Unit,
     onSubSettingClick: (SubSettingUiModel) -> Unit,
     onExposureClick: () -> Unit,
+    onManualClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     buttonColors: OverlayIconButtonColors = OverlayIconButtonColors.fromTheme(),
@@ -81,16 +88,53 @@ internal fun ViewfinderBottomRow(
             )
         }
         if (exposureButtonVisible) {
-            OverlayIconButton(
+            EndButton(
                 onClick = onExposureClick,
                 icon = Icons.Outlined.BrightnessMedium,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .semantics { contentDescription = exposureDescription },
+                description = exposureDescription,
                 enabled = enabled,
                 colors = buttonColors,
             )
         }
+        manualExpanded?.let { expanded ->
+            EndButton(
+                onClick = onManualClick,
+                icon = when {
+                    expanded -> Icons.Outlined.Close
+                    else -> Icons.Outlined.Tune
+                },
+                description = stringResource(manualToggleLabel(expanded)),
+                enabled = enabled,
+                colors = buttonColors,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.EndButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    colors: OverlayIconButtonColors,
+) {
+    OverlayIconButton(
+        onClick = onClick,
+        icon = icon,
+        modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .semantics { contentDescription = description },
+        enabled = enabled,
+        colors = colors,
+    )
+}
+
+@StringRes
+private fun manualToggleLabel(expanded: Boolean): Int {
+    return when {
+        expanded -> R.string.manual_controls_hide
+        else -> R.string.manual_controls_show
     }
 }
 
@@ -114,10 +158,12 @@ private fun ViewfinderBottomRowPreview() {
             modeGroup = ModeGroup.VIDEO,
             subSetting = SubSettingUiModel.Audio(isMuted = false),
             exposureButtonVisible = true,
+            manualExpanded = null,
             onQuickSettingsClick = {},
             onQuickSettingsLongClick = {},
             onSubSettingClick = {},
             onExposureClick = {},
+            onManualClick = {},
         )
     }
 }

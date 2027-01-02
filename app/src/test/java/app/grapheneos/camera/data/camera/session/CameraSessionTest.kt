@@ -496,6 +496,7 @@ class CameraSessionTest {
             zoomControl = zoomControl,
             focusControl = focusControl,
             exposureControl = exposureControl,
+            manualControl = mockk(relaxed = true),
             sceneLightControl = sceneLightControl,
             mainDispatcher = dispatcher,
             qrAnalysisDispatcher = dispatcher,

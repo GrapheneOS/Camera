@@ -86,6 +86,7 @@ internal class FocusControlImpl @Inject constructor(
             id = request.id,
             point = attached.meteringPointFactory.createPoint(request.x, request.y),
             isLocked = request.isLocked,
+            isAutoFocusOnly = request.isAutoFocusOnly,
         )
         activeRequest = active
         emit(CameraFocusEvent.Started(requestId = active.id))
@@ -138,7 +139,7 @@ internal class FocusControlImpl @Inject constructor(
     private fun submit(request: ActiveRequest) {
         val control = attachment?.control ?: return
 
-        val result = control.startFocusAndMetering(fixedFocusAction(request.point))
+        val result = control.startFocusAndMetering(fixedFocusAction(request))
         val deliverResult = { onResult(request = request, result = result) }
 
         result.addListener(deliverResult, mainExecutor)
@@ -161,8 +162,16 @@ internal class FocusControlImpl @Inject constructor(
         _events.tryEmit(event)
     }
 
-    private fun fixedFocusAction(point: MeteringPoint): FocusMeteringAction {
-        return FocusMeteringAction.Builder(point).disableAutoCancel().build()
+    private fun fixedFocusAction(request: ActiveRequest): FocusMeteringAction {
+        val builder = when {
+            request.isAutoFocusOnly -> FocusMeteringAction.Builder(
+                request.point,
+                FocusMeteringAction.FLAG_AF,
+            )
+            else -> FocusMeteringAction.Builder(request.point)
+        }
+
+        return builder.disableAutoCancel().build()
     }
 
     private fun outcomeOf(result: ListenableFuture<FocusMeteringResult>): FocusOutcome {
@@ -196,5 +205,6 @@ internal class FocusControlImpl @Inject constructor(
         val id: Long,
         val point: MeteringPoint,
         val isLocked: Boolean,
+        val isAutoFocusOnly: Boolean,
     )
 }

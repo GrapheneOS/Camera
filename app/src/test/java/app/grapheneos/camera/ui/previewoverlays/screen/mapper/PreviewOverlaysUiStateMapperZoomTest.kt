@@ -1,6 +1,7 @@
 package app.grapheneos.camera.ui.previewoverlays.screen.mapper
 
 import app.grapheneos.camera.data.camera.model.CameraZoom
+import app.grapheneos.camera.domain.camera.mapper.ManualStopsMapperImpl
 import app.grapheneos.camera.domain.camera.mapper.ZoomPresetsMapperImpl
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewContentState
 import app.grapheneos.camera.ui.previewoverlays.screen.model.state.PreviewOverlaysState
@@ -14,6 +15,7 @@ class PreviewOverlaysUiStateMapperZoomTest {
 
     private val mapper: PreviewOverlaysUiStateMapper = PreviewOverlaysUiStateMapperImpl(
         zoomPresetsMapper = ZoomPresetsMapperImpl(),
+        manualUiStateMapper = ManualUiStateMapperImpl(ManualStopsMapperImpl()),
     )
 
     @Test

@@ -11,6 +11,7 @@ enum class CameraMode(
     HDR(ExtensionMode.HDR),
     PHOTO(null),
     VIDEO(null),
+    MANUAL(null),
     ;
 
     val category: CameraModeCategory
@@ -24,6 +25,7 @@ enum class CameraMode(
                 HDR -> CameraModeCategory.PHOTO
                 PHOTO -> CameraModeCategory.PHOTO
                 VIDEO -> CameraModeCategory.VIDEO
+                MANUAL -> CameraModeCategory.PHOTO
             }
         }
 

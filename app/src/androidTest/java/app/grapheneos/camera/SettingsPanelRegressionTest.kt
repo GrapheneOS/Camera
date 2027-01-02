@@ -100,8 +100,9 @@ class SettingsPanelRegressionTest {
                 swipeLeft(startX = centerX, endX = centerX - SWIPE_PX)
             }
 
-            waitUntil(scenario, "the strip switched to video") {
-                it.viewfinder.uiState.value.mode == CameraMode.VIDEO
+            waitUntil(scenario, "the strip moved to the tab after photo") {
+                val modes = it.viewfinder.uiState.value.modeTabs.modes
+                it.viewfinder.uiState.value.mode == modes[modes.indexOf(CameraMode.PHOTO) + 1]
             }
             scenario.onActivity { assertFalse(interceptsBack(it)) }
         }
